@@ -1,5 +1,21 @@
 # Cambios
 
+## 1.7.0 — 2026-11-29
+
+### Carpetas de red (SMB)
+- **Corregido el fallo que impedía montar**: `IFS='\t'` en `sh` no es un tabulador, así que
+  las líneas de `mounts.json` se partían mal. Ahora se calcula con `printf '\t'`.
+- Montaje **por fichero de credenciales**, de modo que comas, espacios o comillas en la
+  contraseña ya no rompen las opciones del montaje.
+- Se prueban los dialectos SMB **3.0, 2.1 y 1.0** y NFS **4.1, 4.0 y 3**.
+- El compose necesita además `DAC_READ_SEARCH` y `apparmor:unconfined`, sin lo cual
+  `mount.cifs` aborta con «Unable to apply new capability set».
+- **«Guardar y montar»**: tras guardar, el contenedor se reinicia solo para aplicar los
+  montajes (a través del proxy de Docker) y la página se recarga.
+- **Credenciales** en una ventana propia por recurso, guardadas y enmascaradas.
+- **Registro de montaje** visible desde Ajustes (`/data/mounts.log`) con el motivo exacto de
+  cada fallo.
+
 ## 1.6.5 — 2026-11-29
 
 - **El año de la carpeta también cuenta**: cuando el nombre del fichero no lleva año, se toma

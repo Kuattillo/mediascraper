@@ -1349,6 +1349,24 @@ def _read_shares() -> list[dict]:
     return salida
 
 
+def _restart_container() -> bool:
+    """Reinicia este contenedor con el proxy de Docker para aplicar los montajes."""
+    import socket
+    import threading
+
+    def _hacer():
+        try:
+            import httpx
+            time.sleep(1.5)          # deja salir la respuesta HTTP antes de caer
+            httpx.post(f"http://127.0.0.1:2375/containers/{socket.gethostname()}/restart",
+                       params={"t": 5}, timeout=25)
+        except Exception:  # noqa: BLE001
+            pass
+
+    threading.Thread(target=_hacer, daemon=True).start()
+    return True
+
+
 @app.get("/api/shares")
 def shares_list():
     items = []
@@ -1357,7 +1375,12 @@ def shares_list():
         items.append({**s_, "destino": destino,
                       "clave": "•" * 6 if s_["clave"] else "",
                       "montado": os.path.ismount(destino)})
-    return {"items": items}
+    registro = ""
+    try:
+        registro = (config.DATA_DIR / "mounts.log").read_text(encoding="utf-8")[-3000:]
+    except OSError:
+        pass
+    return {"items": items, "log": registro}
 
 
 @app.post("/api/shares")
@@ -1381,7 +1404,11 @@ async def shares_save(request: Request):
         pass
     config.journal({"action": "shares", "src": "", "dst": str(MOUNTS_FILE),
                     "detail": f"{len(lineas)} recursos"})
-    return {"ok": True, "guardados": len(lineas), "necesita_reinicio": True}
+    reiniciado = False
+    if body.get("mount") and lineas:
+        reiniciado = _restart_container()
+    return {"ok": True, "guardados": len(lineas), "reiniciado": reiniciado,
+            "necesita_reinicio": not reiniciado}
 
 
 # ---------------------------------------------------------- revisión asistida

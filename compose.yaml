@@ -6,6 +6,9 @@ services:
     # arranca como root para montar las carpetas de red y luego baja a PUID:PGID
     cap_add:
       - SYS_ADMIN
+      - DAC_READ_SEARCH
+    security_opt:
+      - apparmor:unconfined
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
