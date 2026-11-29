@@ -143,7 +143,8 @@ nav.tabs button.on{color:var(--texto);border-bottom-color:var(--acento)}
 .mcard .noart{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
               color:var(--texto-3);font-size:30px}
 .mcard .badge{position:absolute;top:6px;left:6px;background:#000a;backdrop-filter:blur(4px);
-              padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;color:#dfe7ee}
+              padding:2px 6px;border-radius:4px;font-size:9.5px;font-weight:700;color:#dfe7ee;
+              letter-spacing:.2px;max-width:calc(100% - 34px);overflow:hidden;white-space:nowrap}
 .mcard .noartflag{position:absolute;top:6px;right:28px;background:var(--aviso);color:#180f00;
               padding:2px 6px;border-radius:4px;font-size:9.5px;font-weight:800}
 .mcard .pick{position:absolute;top:6px;right:6px;width:17px;height:17px;accent-color:var(--acento);cursor:pointer}
@@ -631,7 +632,7 @@ async function loadLibrary(){
   if (LIB.letter) setTimeout(() => scrollToLetter(LIB.letter), 60);
   if (!d.items.length){ $("#libGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">Nada que mostrar.</div>`; return; }
   $("#libGrid").innerHTML = d.items.map(i=>{
-    const b = i.kind==='movie'?'PELI':i.kind==='series'?'SERIE':'MÚSICA';
+    const b = i.kind==='movie'?'PELÍCULA':i.kind==='series'?'SERIE':'MÚSICA';
     const sub = (i.kind==='series')
       ? `${i.files} ep${(i.seasons||[]).length?` · T${i.seasons.join(',')}`:''}`
       : (i.kind==='music' ? `${i.files} pista${i.files>1?'s':''}` : i.library);

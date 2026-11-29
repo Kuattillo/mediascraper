@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.4.3 — 2026-11-29
+
+- La etiqueta superpuesta en cada carátula dice ahora **PELÍCULA** en lugar de *PELI*, con el
+  año al lado. Se ajustó el cuerpo de la insignia para que quepa en tarjetas estrechas.
+
 ## 1.4.2 — 2026-11-29
 
 - Botón **Inferir** en la revisión asistida: deduce temporada y episodio desde la numeración
