@@ -543,7 +543,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
           placeholder="(?i)/sample/&#10;(?i)\.iso$"></textarea>
         <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Apprise (aviso al terminar tareas)</label>
-        <input id="sApprise" style="width:100%" placeholder="http://192.0.2.100:8000/notify/token">
+        <input id="sApprise" style="width:100%" placeholder="http://192.168.1.100:8000/notify/token">
         <div class="row" style="margin-top:10px">
           <button onclick="openStats()">Informe de espacio</button>
         </div>
@@ -1428,7 +1428,7 @@ async function loadShares(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
@@ -1445,7 +1445,7 @@ function loadSharesRender(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>

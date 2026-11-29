@@ -10,6 +10,13 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.8.1 — 2026-11-29
+
+- **La música se agrupa por sus etiquetas** (título, artista, álbum, año y pista) y no por la
+  ruta. Una carpeta plana con 300 pistas de David Bowie producía 300 «álbumes» de una canción;
+  ahora es el álbum que dicen las etiquetas. Si el fichero no tiene etiquetas, se sigue usando
+  la ruta como antes.
+
 ## 1.8.0 — 2026-11-29
 
 ### Carpetas de red

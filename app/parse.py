@@ -205,8 +205,51 @@ def parse_name(name: str, parent_hint: str | None = None) -> dict:
     return info
 
 
+def _tags(path: str) -> dict:
+    """Etiquetas del fichero (ID3, Vorbis, MP4). Devuelve {} si no se pueden leer."""
+    try:
+        import mutagen
+        from mutagen.easyid3 import EasyID3
+    except ImportError:
+        return {}
+    try:
+        audio = EasyID3(path) if path.lower().endswith(".mp3") else mutagen.File(path, easy=True)
+        if not audio:
+            return {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+    def uno(clave):
+        valor = audio.get(clave)
+        if isinstance(valor, list):
+            return valor[0] if valor else None
+        return valor
+
+    salida = {}
+    if uno("title"):
+        salida["title"] = uno("title")
+    if uno("album"):
+        salida["album"] = uno("album")
+    if uno("albumartist") or uno("artist"):
+        salida["artist"] = uno("albumartist") or uno("artist")
+    fecha = uno("date") or uno("year") or ""
+    m = re.match(r"(\d{4})", str(fecha))
+    if m:
+        salida["year"] = int(m.group(1))
+    numero = str(uno("tracknumber") or "").split("/")[0]
+    if numero.isdigit():
+        salida["track"] = int(numero)
+    return salida
+
+
 def parse_music(path: str) -> dict:
     """Dirección típica: /Artista/Álbum (Año)/01 - Tema.flac"""
+    etiquetas = _tags(path)
+    if etiquetas.get("album"):
+        # las etiquetas manda: una carpeta plana de pistas es un álbum, no 300 álbumes
+        etiquetas.setdefault("raw", path.rsplit("/", 1)[-1])
+        return etiquetas
+
     parts = path.split("/")
     name = parts[-1]
     out: dict = {"raw": name}
