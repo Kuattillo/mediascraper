@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.4.4 — 2026-11-29
+
+- La rejilla memoriza durante 2 minutos el resultado de comprobar carátulas en disco: con
+  40.000 ficheros sobre NFS la respuesta baja de 8-25 s a ~1,2 s en carga repetida. Asignar
+  una carátula invalida esa carpeta al momento.
+
 ## 1.4.3 — 2026-11-29
 
 - La etiqueta superpuesta en cada carátula dice ahora **PELÍCULA** en lugar de *PELI*, con el

@@ -659,6 +659,27 @@ def _media_dir(row) -> str:
     return d
 
 
+_ART_CACHE: dict[tuple[str, str], tuple[float, str | None]] = {}
+_ART_TTL = 120.0
+
+
+def _has_art_cached(folder: str, atype: str = "poster") -> str | None:
+    """Igual que `_has_art` pero memorizada: cada stat sobre NFS cuesta milisegundos."""
+    clave = (folder, atype)
+    ahora = time.time()
+    guardado = _ART_CACHE.get(clave)
+    if guardado and ahora - guardado[0] < _ART_TTL:
+        return guardado[1]
+    valor = _has_art(folder, atype)
+    _ART_CACHE[clave] = (ahora, valor)
+    return valor
+
+
+def _invalidate_art(folder: str) -> None:
+    for clave in [k for k in _ART_CACHE if k[0] == folder]:
+        _ART_CACHE.pop(clave, None)
+
+
 def _has_art(folder: str, atype: str) -> str | None:
     for name in ART_FILES.get(atype, ("poster.jpg",))[1]:
         full = os.path.join(folder, name)
@@ -740,7 +761,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             if row["season"] is not None:
                 groups[key]["seasons"].add(row["season"])
             continue
-        local = _has_art(folder, "poster") if os.path.isdir(folder) else None
+        local = _has_art_cached(folder)
         remote = payload.get("poster")
         if remote and "/original/" in remote:
             remote = remote.replace("/original/", "/w342/")
@@ -840,6 +861,7 @@ async def set_artwork(file_id: int, request: Request):
     from pathlib import Path
     if not download(url, Path(dest)):
         return {"ok": False, "detail": "no se pudo descargar la imagen"}
+    _invalidate_art(folder)
     with config.connect() as conn:
         conn.execute(
             "INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
@@ -1031,7 +1053,7 @@ def title_sheet(file_id: int, force: int = 0):
     folder = _media_dir(row)
     local_art = {}
     for atype in ("poster", "fanart", "logo"):
-        found = _has_art(folder, atype) if os.path.isdir(folder) else None
+        found = _has_art_cached(folder, atype)
         local_art[atype] = (f"/api/thumb?path={quote(found, safe='')}&v={int(os.path.getmtime(found))}"
                             if found else None)
 
