@@ -15,7 +15,7 @@ def _should_skip_dir(name: str) -> bool:
     return name == config.REVIEW_DIRNAME
 
 
-def walk_library(lib: dict, max_depth: int = 6):
+def walk_library(lib: dict, max_depth: int = 6, on_dir=None):
     root = lib["path"]
     if not os.path.isdir(root):
         return
@@ -25,6 +25,11 @@ def walk_library(lib: dict, max_depth: int = 6):
             dirnames[:] = []
         dirnames[:] = [d for d in dirnames
                        if not _should_skip_dir(d) and not parse.is_extra_folder(d)]
+        if on_dir is not None:
+            bajos = {f.lower() for f in filenames}
+            poster = next((f for f in ("poster.jpg", "folder.jpg", "cover.jpg") if f in bajos), None)
+            fanart = next((f for f in ("fanart.jpg", "backdrop.jpg", "background.jpg") if f in bajos), None)
+            on_dir(dirpath, poster, fanart)
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
             if ext in config.SKIP_EXT:
@@ -52,10 +57,14 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
     conn = config.connect()
     try:
         total = 0
+        arte: dict[str, tuple] = {}
         for lib in libs:
             if job:
                 job.say(f"recorriendo {lib['path']}")
-            for path, name, ext in walk_library(lib):
+            def _anota(dirpath, poster, fanart):
+                arte[dirpath] = (poster, fanart)
+
+            for path, name, ext in walk_library(lib, on_dir=_anota):
                 total += 1
                 if job:
                     job.set_total(total)
@@ -89,6 +98,15 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
                 if progress and stats["seen"] % 250 == 0:
                     conn.commit()
                     progress(stats)
+        # arte por carpeta: evita cientos de stat al cargar la rejilla
+        ahora = time.time()
+        for dirpath, (poster, fanart) in arte.items():
+            conn.execute(
+                "INSERT INTO folder_art(path, poster, fanart, ts) VALUES (?,?,?,?)"
+                " ON CONFLICT(path) DO UPDATE SET poster=excluded.poster,"
+                " fanart=excluded.fanart, ts=excluded.ts",
+                (dirpath, poster, fanart, ahora))
+        conn.commit()
         # Bajas: no se borran registros, se marcan como ausentes.
         if root_ids:
             marks = ",".join("?" * len(root_ids))

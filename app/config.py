@@ -108,6 +108,9 @@ CREATE TABLE IF NOT EXISTS runs (
     planned INTEGER DEFAULT 0, applied INTEGER DEFAULT 0,
     errors INTEGER DEFAULT 0, log TEXT
 );
+CREATE TABLE IF NOT EXISTS folder_art (
+    path TEXT PRIMARY KEY, poster TEXT, fanart TEXT, ts REAL
+);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS ignored_titles (
     key TEXT PRIMARY KEY,

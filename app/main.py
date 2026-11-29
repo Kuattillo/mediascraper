@@ -736,6 +736,9 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             f"SELECT * FROM files{clause} ORDER BY title COLLATE NOCASE LIMIT 20000", params
         ).fetchall()
     libs = {lib["id"]: lib for lib in config.libraries()}
+    with config.connect(busy=2000) as conn:
+        arte_carpetas = {r["path"]: (r["poster"], int(r["ts"] or 0))
+                         for r in conn.execute("SELECT path, poster, ts FROM folder_art")}
     extra_keys: set[str] = set()
     if q:
         with config.connect(busy=2000) as conn:
@@ -761,7 +764,12 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             if row["season"] is not None:
                 groups[key]["seasons"].add(row["season"])
             continue
-        local = _has_art_cached(folder)
+        if folder in arte_carpetas:
+            nombre, sello = arte_carpetas[folder]
+            local = os.path.join(folder, nombre) if nombre else None
+        else:
+            local = _has_art_cached(folder)
+            sello = int(os.path.getmtime(local)) if local else 0
         remote = payload.get("poster")
         if remote and "/original/" in remote:
             remote = remote.replace("/original/", "/w342/")
@@ -775,7 +783,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             "episode": row["episode"],
             "files": 1,
             "seasons": {row["season"]} if row["season"] is not None else set(),
-            "poster": (f"/api/thumb?path={quote(local, safe='')}&v={int(os.path.getmtime(local))}"
+            "poster": (f"/api/thumb?path={quote(local, safe='')}&v={sello}"
                        if local else remote),
             "has_poster": bool(local),
             "media_key": row["media_key"],

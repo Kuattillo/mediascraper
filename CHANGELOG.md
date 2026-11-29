@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.4.5 — 2026-11-29
+
+- **La rejilla ya no consulta el disco**: el escaneo anota qué carpeta tiene carátula y fondo
+  en una tabla (), y la biblioteca lee de ahí. Con los discos del NAS dormidos, la
+  primera carga pasaba de 90 s a ~1,3 s.
+
 ## 1.4.4 — 2026-11-29
 
 - La rejilla memoriza durante 2 minutos el resultado de comprobar carátulas en disco: con
