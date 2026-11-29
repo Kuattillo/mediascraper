@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.4.6 — 2026-11-29
+
+- Documentación al día: manual con las secciones de revisión asistida, huecos, integridad,
+  subtítulos y mantenimiento; README con las funciones, la clave de OpenSubtitles y los
+  endpoints nuevos. Solo cambian los documentos, no el código.
+
 ## 1.4.5 — 2026-11-29
 
 - **La rejilla ya no consulta el disco**: el escaneo anota qué carpeta tiene carátula y fondo

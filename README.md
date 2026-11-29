@@ -37,6 +37,11 @@ con metadatos, carátulas y tema musical.
 - **Biblioteca visual** con carátulas, buscador, abecedario y ficha completa por título
   (reparto con fotos, equipo, temporadas y estado de cada episodio).
 - **Tareas** con progreso en directo, ejecución inmediata o en cola, y cancelación.
+- **Revisión asistida**: lo pendiente agrupado por título, con asignación de temporada en
+  bloque, renumeración, inferencia por numeración absoluta y exclusión por título.
+- **Series incompletas** e **integridad de ficheros** (`ffprobe`), con informes guardados.
+- **Espacio y calidad** por biblioteca, **búsqueda por reparto o género** y **deshacer por sesión**.
+- **Subtítulos en español** desde OpenSubtitles y **avisos por Apprise** al terminar tareas largas.
 
 ## Seguridad de los datos
 
@@ -146,6 +151,7 @@ o se pasan por entorno como `MC_<NOMBRE>_KEY`.
 | **TVDB** | Series, títulos y sinopsis en español | https://thetvdb.com/api-information/signup |
 | **Fanart.tv** | Logos y fondos adicionales | https://fanart.tv/get-an-api-key/ |
 | **OMDb** | Puente con IMDb (miniseries, títulos que TMDB no tiene) | https://www.omdbapi.com/apikey.aspx |
+| **OpenSubtitles** (opcional) | Descargar subtítulos en español (necesita usuario y contraseña para descargar) | https://www.opensubtitles.com/es/consumers |
 | **Jellyfin** (opcional) | Refrescar la biblioteca tras scrapear | Panel de Jellyfin → Administración → API Keys |
 | **Plex** (opcional) | Refrescar la biblioteca tras scrapear | Plex → Ajustes → *Mostrar avanzado* → `X-Plex-Token` (también en la URL de un elemento) |
 
@@ -191,6 +197,11 @@ renombra**.
 | GET | `/api/jobs` | tareas en curso, progreso y cancelación |
 | GET | `/api/play/{id}` | streaming con `Range` (para vista previa) |
 | GET | `/api/duplicates` | duplicados con comparación de calidad |
+| GET | `/api/review` | pendiente agrupado por título |
+| POST | `/api/review/season` | asignar temporada a un lote |
+| GET | `/api/gaps` | series incompletas |
+| GET | `/api/stats/libraries` | espacio y calidad por biblioteca |
+| POST | `/api/subtitles` | descargar subtítulos en español |
 | GET | `/api/export` | inventario en CSV o HTML |
 
 ## Identificación: orden de fuentes

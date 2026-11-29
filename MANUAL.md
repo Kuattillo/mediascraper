@@ -267,7 +267,45 @@ Si una dirección redirige a otra (por ejemplo de `http` a `https`, o a otro pue
 prueba lo dice con la dirección exacta a la que apunta, en vez de devolver un 401 sin
 explicación.
 
-## 14. API rápida
+## 14. Revisión asistida
+
+Pestaña **Revisar**. Agrupa todo lo que está en revisión o sin coincidencia **por título**, no
+por fichero: *Tom and Jerry · 116 ficheros · sin temporada*. Cada fila ofrece cuatro acciones:
+
+| Acción | Qué hace |
+|---|---|
+| **Aplicar** | Asigna la temporada que escribas a todos los ficheros del grupo |
+| **Inferir** | Deduce temporada y episodio con la numeración absoluta y los recuentos del proveedor |
+| **Renumerar** | Numera los ficheros del grupo del 1 en adelante |
+| **Excluir** | Saca el título completo del catálogo |
+
+## 15. Huecos e integridad
+
+**Series incompletas**: episodios que el proveedor tiene y tú no, con `presentes/esperados` y
+porcentaje. Sirve para decidir si buscar lo que falta o dar la serie por cerrada.
+
+**Integridad**: revisión con `ffprobe` de todos los ficheros: menores de 1 MB, sin pista de
+vídeo, duración inferior a un minuto o ilegibles. El informe queda guardado con su fecha y se
+puede repetir cuando quieras.
+
+## 16. Subtítulos
+
+Con una clave de **OpenSubtitles** en Ajustes —y usuario y contraseña si vas a descargar, porque
+la API los exige— cada ficha muestra un botón **Subtítulos** que busca en español y guarda
+`<nombre>.es.srt` junto al vídeo. Si falta la clave, el aviso lo dice en vez de fallar en silencio.
+
+## 17. Mantenimiento
+
+- **Patrones de exclusión**: una expresión regular por línea; lo que case no se escanea. Útil
+  para `(?i)/sample/`, `\.iso$`, `(?i)trailers/`.
+- **Aviso por Apprise**: si indicas la URL, al terminar una tarea de más de dos minutos se envía
+  título, estado y duración.
+- **Espacio y calidad**: GB por biblioteca, reparto por resolución, títulos sin carátula y sin
+  subtítulos externos.
+- **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
+  se revierten en bloque.
+
+## 18. API rápida
 
 ```bash
 # estado y contadores
@@ -283,6 +321,19 @@ curl -s -X POST localhost:8890/api/apply -H 'Content-Type: application/json' \
 
 # tareas en curso
 curl -s localhost:8890/api/jobs
+
+# lo que está en revisión, agrupado por título
+curl -s localhost:8890/api/review
+
+# asignar temporada a un lote y planificar
+curl -s -X POST localhost:8890/api/review/season -H 'Content-Type: application/json' \
+     -d '{"titles":[101,102,103],"season":2}'
+
+# huecos, integridad, espacio y subtítulos
+curl -s localhost:8890/api/gaps
+curl -s localhost:8890/api/stats/libraries
+curl -s -X POST localhost:8890/api/subtitles -H 'Content-Type: application/json' \
+     -d '{"titles":[101]}'
 ```
 
 Todas las rutas están en el README.
