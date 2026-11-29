@@ -1226,6 +1226,60 @@ def export(format: str = "csv"):
                     headers={"Content-Disposition": 'attachment; filename="biblioteca.csv"'})
 
 
+# ------------------------------------------------------------ carpetas de red
+MOUNTS_FILE = config.DATA_DIR / "mounts.json"
+
+
+def _read_shares() -> list[dict]:
+    """Formato: tipo<TAB>nombre<TAB>servidor<TAB>ruta<TAB>usuario<TAB>clave"""
+    if not MOUNTS_FILE.exists():
+        return []
+    salida = []
+    for linea in MOUNTS_FILE.read_text(encoding="utf-8").splitlines():
+        campos = linea.split("\t")
+        if len(campos) < 4 or not campos[0]:
+            continue
+        campos += [""] * (6 - len(campos))
+        salida.append({"tipo": campos[0], "nombre": campos[1], "servidor": campos[2],
+                       "ruta": campos[3], "usuario": campos[4], "clave": campos[5]})
+    return salida
+
+
+@app.get("/api/shares")
+def shares_list():
+    items = []
+    for s_ in _read_shares():
+        destino = f"/mnt/{s_['nombre']}"
+        items.append({**s_, "destino": destino,
+                      "clave": "•" * 6 if s_["clave"] else "",
+                      "montado": os.path.ismount(destino)})
+    return {"items": items}
+
+
+@app.post("/api/shares")
+async def shares_save(request: Request):
+    body = await request.json()
+    actuales = {s["nombre"]: s for s in _read_shares()}
+    lineas = []
+    for s_ in body.get("shares") or []:
+        nombre = (s_.get("nombre") or "").strip().replace("/", "_")
+        if not nombre or not s_.get("servidor") or not s_.get("ruta"):
+            continue
+        clave = s_.get("clave") or ""
+        if clave.startswith("••"):        # llega enmascarada: se conserva la guardada
+            clave = (actuales.get(nombre) or {}).get("clave", "")
+        lineas.append("\t".join([s_.get("tipo", "smb"), nombre, s_["servidor"].strip(),
+                                  s_["ruta"].strip(), (s_.get("usuario") or "").strip(), clave]))
+    MOUNTS_FILE.write_text("\n".join(lineas) + ("\n" if lineas else ""), encoding="utf-8")
+    try:
+        os.chmod(MOUNTS_FILE, 0o600)
+    except OSError:
+        pass
+    config.journal({"action": "shares", "src": "", "dst": str(MOUNTS_FILE),
+                    "detail": f"{len(lineas)} recursos"})
+    return {"ok": True, "guardados": len(lineas), "necesita_reinicio": True}
+
+
 # ---------------------------------------------------------- revisión asistida
 @app.get("/api/review")
 def review():

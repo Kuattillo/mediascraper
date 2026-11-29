@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.5.0 — 2026-11-29
+
+### Carpetas de red
+- Se pueden declarar **carpetas compartidas de otros equipos** (SMB/CIFS o NFS) desde Ajustes
+  sin montarlas en el servidor. El contenedor las monta al arrancar en `/mnt/<nombre>`,
+  informa por el log de los fallos y continúa, y después baja privilegios a `PUID:PGID`.
+- El compose necesita `cap_add: [SYS_ADMIN]`; las credenciales se guardan en
+  `/data/mounts.json` con permisos 600.
+
 ## 1.4.8 — 2026-11-29
 
 - **Selección múltiple en los listados** de Pendientes y Plan: casilla por fila, casilla

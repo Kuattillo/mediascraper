@@ -33,7 +33,30 @@ Si en la cabecera aparece **«Falta la clave de TMDB»**, ve a *Ajustes → Clav
 pégala. Las claves se guardan en la base de datos (`/data`), así que sobreviven a
 reinicios y no hace falta tocar el compose.
 
-## 3. Declarar bibliotecas
+## 3. Carpetas de red de otros equipos
+
+Además de las rutas montadas en el servidor, puedes declarar **recursos compartidos de otros
+equipos** de la red local en *Ajustes → Carpetas de red*:
+
+| Campo | Ejemplo |
+|---|---|
+| Tipo | `SMB` (Windows, Synology, QNAP) o `NFS` |
+| Nombre | `peliculas-pc` → queda montado en `/mnt/peliculas-pc` |
+| Servidor | `192.168.1.50` |
+| Ruta | SMB: `Peliculas` · NFS: `/volume1/video` |
+| Usuario y contraseña | solo SMB |
+
+Al guardar, los datos quedan en `/data/mounts.json` (permisos 600). **Reinicia el stack** y el
+contenedor montará cada recurso antes de arrancar; si alguno falla lo anota en el log y sigue.
+Después, `/mnt/<nombre>` se añade como biblioteca normal.
+
+Requiere `cap_add: [SYS_ADMIN]` en el compose, porque montar es una operación privilegiada.
+El proceso de la aplicación sigue ejecutándose como `PUID:PGID`.
+
+> Con NFS, el servidor debe permitir este equipo en la exportación. Si responde
+> «access denied by server», el problema está en los permisos del NAS, no en el contenedor.
+
+## 4. Declarar bibliotecas
 
 *Ajustes → Bibliotecas*. Cada fila es una ubicación con cuatro datos:
 
@@ -48,7 +71,7 @@ reinicios y no hace falta tocar el compose.
 scrapear ni descargar carátulas: solo bloquea el renombrado, y si lo intentas desde el
 botón de esa ubicación te pedirá una confirmación extra.
 
-## 4. El flujo de trabajo
+## 5. El flujo de trabajo
 
 ### 4.1 Escanear
 
@@ -122,7 +145,7 @@ Si la tarea supera 2.000 ficheros, se ofrece **Ejecutar ahora / Encolar / Cancel
 
 ---
 
-## 5. Tareas
+## 6. Tareas
 
 Cada acción abre un panel a la derecha (no tapa el contenido) con:
 
@@ -137,7 +160,7 @@ Se ejecutan hasta **3 en paralelo**. Las que llegan cuando ya hay tres esperan e
 
 ---
 
-## 6. Plantillas de renombrado
+## 7. Plantillas de renombrado
 
 *Ajustes → Plantillas*. Definen el **nombre del fichero**; la carpeta del título siempre es
 `Título (Año)` porque Plex y Jellyfin la necesitan así.
@@ -171,7 +194,7 @@ Los tokens vacíos no dejan guiones sueltos. En series, si tu plantilla no inclu
 
 ---
 
-## 7. Artwork y temas
+## 8. Artwork y temas
 
 - **Descargar artwork**: rellena carteles, fondos y logos que falten, sin sobrescribir.
   Se puede lanzar por título o global (con o sin filtro de ubicación).
@@ -183,7 +206,7 @@ Los tokens vacíos no dejan guiones sueltos. En series, si tu plantilla no inclu
 
 ---
 
-## 8. Reproducir para identificar
+## 9. Reproducir para identificar
 
 El botón ▶ de la cabecera y el de cada episodio sirven el fichero por HTTP con soporte de
 *Range*. Si el navegador soporta el códec, se reproduce ahí; si no (MKV/HEVC), lo descarga
@@ -192,7 +215,7 @@ instalado en tu equipo).
 
 ---
 
-## 9. Operaciones y deshacer
+## 10. Operaciones y deshacer
 
 Pestaña **Actividad**: cada movimiento con fecha, origen, destino y botón **Deshacer**.
 También queda en `/data/journal.jsonl`.
@@ -203,7 +226,7 @@ decidas.
 
 ---
 
-## 10. Problemas frecuentes
+## 11. Problemas frecuentes
 
 **No encuentra una serie que sí existe.**
 Comprueba el nombre de la carpeta: si el título está traducido y TMDB/TVDB no lo tienen así,
@@ -231,7 +254,7 @@ ficheros.
 
 ---
 
-## 11. NFO completo, colecciones y extras
+## 12. NFO completo, colecciones y extras
 
 Cada película recibe un `movie.nfo` con **título original, argumento, tagline, certificación
 por edad, país, estudio, género, colección y edición**, además de los ids de TMDB/IMDb.
@@ -244,7 +267,7 @@ Junto al título se guardan `poster.jpg`, `fanart.jpg`, `landscape.jpg` (16:9),
 Las ediciones se detectan en el nombre del fichero (*Director's Cut*, *Extended*, *Uncut*,
 *Remastered*) y quedan reflejadas en el NFO.
 
-## 12. Duplicados e informes
+## 13. Duplicados e informes
 
 **Pendientes → Duplicados con calidad** compara los ficheros repetidos de cada título:
 resolución, fuente, códec y tamaño, con una recomendación de cuál conservar y el ahorro
@@ -253,7 +276,7 @@ potencial. Es solo un informe: **no mueve ni borra nada**.
 **Ajustes → Exportar inventario** genera un CSV (separador `;`, para Excel en español) o un
 HTML con toda la biblioteca: título, año, temporada, episodio, estado, destino y ruta.
 
-## 13. Servidores multimedia
+## 14. Servidores multimedia
 
 Al terminar un scrapeo o un renombrado, Mediascraper avisa a **todas las instancias** de Plex
 y Jellyfin que tengas dadas de alta, para que refresquen sus bibliotecas sin esperar a su
@@ -267,7 +290,7 @@ Si una dirección redirige a otra (por ejemplo de `http` a `https`, o a otro pue
 prueba lo dice con la dirección exacta a la que apunta, en vez de devolver un 401 sin
 explicación.
 
-## 14. Revisión asistida
+## 15. Revisión asistida
 
 Pestaña **Revisar**. Agrupa todo lo que está en revisión o sin coincidencia **por título**, no
 por fichero: *Tom and Jerry · 116 ficheros · sin temporada*. Cada fila ofrece cuatro acciones:
@@ -279,7 +302,7 @@ por fichero: *Tom and Jerry · 116 ficheros · sin temporada*. Cada fila ofrece 
 | **Renumerar** | Numera los ficheros del grupo del 1 en adelante |
 | **Excluir** | Saca el título completo del catálogo |
 
-## 15. Huecos e integridad
+## 16. Huecos e integridad
 
 **Series incompletas**: episodios que el proveedor tiene y tú no, con `presentes/esperados` y
 porcentaje. Sirve para decidir si buscar lo que falta o dar la serie por cerrada.
@@ -288,13 +311,13 @@ porcentaje. Sirve para decidir si buscar lo que falta o dar la serie por cerrada
 vídeo, duración inferior a un minuto o ilegibles. El informe queda guardado con su fecha y se
 puede repetir cuando quieras.
 
-## 16. Subtítulos
+## 17. Subtítulos
 
 Con una clave de **OpenSubtitles** en Ajustes —y usuario y contraseña si vas a descargar, porque
 la API los exige— cada ficha muestra un botón **Subtítulos** que busca en español y guarda
 `<nombre>.es.srt` junto al vídeo. Si falta la clave, el aviso lo dice en vez de fallar en silencio.
 
-## 17. Mantenimiento
+## 18. Mantenimiento
 
 - **Patrones de exclusión**: una expresión regular por línea; lo que case no se escanea. Útil
   para `(?i)/sample/`, `\.iso$`, `(?i)trailers/`.
@@ -305,7 +328,7 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
-## 18. API rápida
+## 19. API rápida
 
 ```bash
 # estado y contadores

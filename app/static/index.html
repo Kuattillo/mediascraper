@@ -523,6 +523,19 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       </div>
 
       <div class="card2">
+        <h3>Carpetas de red</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Comparte carpetas de otros equipos sin montarlas en el servidor: se montan al
+          arrancar el contenedor en <code>/mnt/&lt;nombre&gt;</code>.</p>
+        <div id="shrList"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnAddShr">Añadir recurso</button>
+          <button id="btnSaveShr" class="primary">Guardar</button>
+        </div>
+        <p class="dim" style="font-size:11px;margin-top:8px" id="shrHint"></p>
+      </div>
+
+      <div class="card2">
         <h3>Mantenimiento</h3>
         <label style="font-size:12px;color:var(--texto-3)">Patrones excluidos (uno por línea, regex)</label>
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
@@ -1231,7 +1244,7 @@ async function loadSettings(){
   $("#sTvdb").placeholder = s.keys.tvdb ? "clave guardada" : "uuid";
   $("#sFanart").placeholder = s.keys.fanart ? "clave guardada" : "clave personal";
   $("#sOmdb").placeholder = s.keys.omdb ? "clave guardada" : "8 caracteres";
-  loadServers();
+  loadServers(); loadShares();
   $("#sTrailers").checked = s.trailers === true;
   $("#sCookies").value = s.ytdlp_cookies || "";
   $("#sOs").value = ""; $("#sOs").placeholder = s.keys.opensubtitles ? "clave guardada" : "clave de la API";
@@ -1313,6 +1326,58 @@ $("#btnSaveLibs").onclick = async ()=>{
   if(!d.ok){ toast(d.detail); return; }
   await refreshStatus(); toast("Bibliotecas guardadas.");
 };
+let SHR = [];
+async function loadShares(){
+  const d = await api("/api/shares");
+  SHR = d.items || [];
+  $("#shrList").innerHTML = SHR.map((v,i)=>`<div class="lib shr">
+    <select class="shrType" style="width:78px">
+      <option value="smb" ${v.tipo==="smb"?"selected":""}>SMB</option>
+      <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
+    </select>
+    <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
+    <input class="shrUser" value="${esc(v.usuario||"")}" placeholder="usuario" style="width:100px">
+    <input class="shrPass" value="${esc(v.clave||"")}" placeholder="contraseña" style="width:110px">
+    <span class="dim" style="font-size:11px">${v.montado?"montado":""}</span>
+    <button onclick="SHR.splice(${i},1);renderShares()">×</button>
+  </div>`).join("") || `<div class="dim" style="font-size:12px">Sin carpetas de red.</div>`;
+  $("#shrHint").textContent = SHR.some(x=>x.montado) ? "" : "";
+}
+function renderShares(){ const l = SHR; SHR = l; loadSharesRender(); }
+function loadSharesRender(){
+  $("#shrList").innerHTML = SHR.map((v,i)=>`<div class="lib shr">
+    <select class="shrType" style="width:78px">
+      <option value="smb" ${v.tipo==="smb"?"selected":""}>SMB</option>
+      <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
+    </select>
+    <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
+    <input class="shrUser" value="${esc(v.usuario||"")}" placeholder="usuario" style="width:100px">
+    <input class="shrPass" value="${esc(v.clave||"")}" placeholder="contraseña" style="width:110px">
+    <span class="dim" style="font-size:11px">${v.montado?"montado":""}</span>
+    <button onclick="SHR.splice(${i},1);loadSharesRender()">×</button>
+  </div>`).join("") || `<div class="dim" style="font-size:12px">Sin carpetas de red.</div>`;
+}
+function readShares(){
+  return [...document.querySelectorAll("#shrList .shr")].map(d=>({
+    tipo: d.querySelector(".shrType").value,
+    nombre: d.querySelector(".shrName").value.trim(),
+    servidor: d.querySelector(".shrHost").value.trim(),
+    ruta: d.querySelector(".shrPath").value.trim(),
+    usuario: d.querySelector(".shrUser").value.trim(),
+    clave: d.querySelector(".shrPass").value})).filter(s=>s.servidor||s.ruta);
+}
+$("#btnAddShr").onclick = ()=>{ SHR.push({tipo:"smb",nombre:"",servidor:"",ruta:"",usuario:"",clave:""}); loadSharesRender(); };
+$("#btnSaveShr").onclick = async ()=>{
+  const d = await post("/api/shares", {shares: readShares()});
+  toast(d.ok ? `${d.guardados} recursos guardados · reinicia el contenedor para montarlos` : d.detail, d.ok?"":"err");
+  if(d.ok) $("#shrHint").textContent = "Reinicia el stack desde Dockhand (o docker compose restart) para montarlos.";
+  loadShares();
+};
+
 async function openStats(){
   const card = $("#statsCard"); card.hidden = false;
   $("#statsBody").innerHTML = `<div class="dim">calculando…</div>`;

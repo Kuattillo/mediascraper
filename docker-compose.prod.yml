@@ -12,7 +12,9 @@ services:
     container_name: mediascraper
     pull_policy: always            # busca imagen nueva en cada arranque
     network_mode: host             # uvicorn escucha en el puerto 8890
-    user: "${PUID:-1000}:${PGID:-1000}"
+    # arranca como root para montar las carpetas de red y luego baja a PUID:PGID
+    cap_add:
+      - SYS_ADMIN
     environment:
       - PUID=${PUID:-1000}
       - PGID=${PGID:-1000}

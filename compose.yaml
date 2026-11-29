@@ -1,22 +1,29 @@
 services:
   mediascraper:
-    build: .
-    image: mediascraper:latest
+    image: mediascraper:1.0.0
     container_name: mediascraper
-    network_mode: host            # uvicorn escucha en el puerto 8890
-    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    # arranca como root para montar las carpetas de red y luego baja a PUID:PGID
+    cap_add:
+      - SYS_ADMIN
     environment:
-      - PUID=${PUID:-1000}
-      - PGID=${PGID:-1000}
-      - TZ=${TZ:-Europe/Madrid}
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
       - MC_LANG=${MC_LANG:-es-ES}
       - MC_FALLBACK_LANG=${MC_FALLBACK_LANG:-en-US}
+      - MC_MODE=${MC_MODE:-dry-run}
       - MC_SCAN_INTERVAL=${MC_SCAN_INTERVAL:-1800}
+      - MC_TMDB_KEY=${MC_TMDB_KEY:-}
       - MC_AUTH=${MC_AUTH:-}
     volumes:
-      # datos propios: base de datos, registro de operaciones y ajustes
-      - ./data:/data
-      # adapta estas rutas a tus bibliotecas
-      - /mnt/peliculas:/mnt/peliculas
-      - /mnt/series:/mnt/series
+      # datos propios (BD, journal)
+      - ${DOCKERS}/mediascraper:/data
+      # bibliotecas de red, con las mismas rutas que ven Plex y Jellyfin
+      - /mnt/media:/mnt/media
+      - /mnt/media5:/mnt/media5
+      - /mnt/media2:/mnt/media2
+      - /mnt/media3:/mnt/media3
+      - /mnt/media4:/mnt/media4
     restart: always
+    pull_policy: never
