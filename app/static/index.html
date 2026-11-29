@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="oscuro" data-acento="teal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mediascraper</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="apple-touch-icon" href="/static/logo-256.png">
+<style>
+/* ============ tokens: mismos que NARAINCIDENCIAS / NARASINIESTROS ============ */
+:root{
+  --fondo:#f4f6f8; --fondo-alt:#eceff3; --superficie:#fff; --superficie-2:#f7f9fb;
+  --borde:#e2e8ef; --borde-fuerte:#cbd5e1; --texto:#0f1722; --texto-2:#475569; --texto-3:#6b7a8d;
+  --acento:#0f766e; --acento-claro:#14b8a6; --acento-suave:#e6f5f3; --acento-texto:#0a5a53;
+  --sobre-acento:#fff; --peligro:#c0392b; --peligro-suave:#fdecea; --aviso:#b45309;
+  --aviso-suave:#fef3c7; --info:#1d4ed8; --info-suave:#e8effd; --violeta:#6d28d9;
+  --violeta-suave:#f1eafe; --ok:#15803d; --ok-suave:#e7f6ec; --gris-suave:#eef1f5;
+  --campo-fondo:#fff; --campo-texto:#0f1722; --campo-borde:#cbd5e1;
+  --sombra:0 1px 2px rgba(15,23,34,.05),0 1px 3px rgba(15,23,34,.07);
+  --sombra-2:0 12px 34px rgba(15,23,34,.13),0 2px 8px rgba(15,23,34,.07);
+  --radio:12px; --radio-s:8px;
+  --fuente:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+[data-acento="teal"]{--acento:#0f766e;--acento-claro:#14b8a6}
+[data-acento="azul"]{--acento:#1d4ed8;--acento-claro:#3b82f6}
+[data-acento="cian"]{--acento:#0e7490;--acento-claro:#06b6d4}
+[data-acento="violeta"]{--acento:#6d28d9;--acento-claro:#8b5cf6}
+[data-acento="verde"]{--acento:#15803d;--acento-claro:#22c55e}
+[data-acento="purpura"]{--acento:#7e22ce;--acento-claro:#a855f7}
+[data-acento="rosa"]{--acento:#be185d;--acento-claro:#ec4899}
+[data-acento="ambar"]{--acento:#b45309;--acento-claro:#f59e0b}
+[data-acento="rojo"]{--acento:#b91c1c;--acento-claro:#ef4444}
+[data-acento="naranja"]{--acento:#c2410c;--acento-claro:#f97316}
+[data-acento="grafito"]{--acento:#334155;--acento-claro:#64748b}
+:root{--acento-suave:color-mix(in srgb,var(--acento) 10%,#fff);
+      --acento-texto:color-mix(in srgb,var(--acento) 82%,#000);
+      --fondo:color-mix(in srgb,var(--acento) 3%,#f4f6f8)}
+[data-tema="oscuro"]{
+  --fondo:color-mix(in srgb,var(--acento) 6%,#0b1016);
+  --fondo-alt:color-mix(in srgb,var(--acento) 8%,#11181f);
+  --superficie:color-mix(in srgb,var(--acento) 4%,#131a22);
+  --superficie-2:color-mix(in srgb,var(--acento) 6%,#18202a);
+  --borde:color-mix(in srgb,var(--acento) 13%,#232d38);
+  --borde-fuerte:color-mix(in srgb,var(--acento) 20%,#33414f);
+  --texto:#e9eff6; --texto-2:#aab8c7; --texto-3:#7f8ea1;
+  --acento:color-mix(in srgb,var(--acento-claro) 82%,#fff);
+  --acento-suave:color-mix(in srgb,var(--acento) 17%,#0e151c);
+  --acento-texto:color-mix(in srgb,var(--acento) 68%,#fff);
+  --sobre-acento:#06121a;
+  --peligro:#f87171;--peligro-suave:#34191b;--aviso:#fbbf24;--aviso-suave:#33260c;
+  --info:#93b4ff;--info-suave:#17233d;--violeta:#c4b5fd;--violeta-suave:#241a3d;
+  --ok:#4ade80;--ok-suave:#10291b;--gris-suave:#1e2833;
+  --campo-fondo:#0d141b;--campo-texto:#edf3fa;--campo-borde:#36434f;
+  --sombra:0 1px 2px rgba(0,0,0,.4);--sombra-2:0 18px 44px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+[data-tema="oled"]{
+  --fondo:#000;--fondo-alt:color-mix(in srgb,var(--acento) 8%,#06090c);
+  --superficie:#080b0f;--superficie-2:#0d1116;
+  --borde:color-mix(in srgb,var(--acento) 14%,#1a2129);
+  --borde-fuerte:color-mix(in srgb,var(--acento) 24%,#2a3541);
+  --texto:#f1f5f9;--texto-2:#a8b6c5;--texto-3:#78889a;
+  --acento:color-mix(in srgb,var(--acento-claro) 85%,#fff);
+  --acento-suave:color-mix(in srgb,var(--acento) 14%,#000);
+  --acento-texto:color-mix(in srgb,var(--acento) 70%,#fff);
+  --sobre-acento:#000;--peligro:#f87171;--peligro-suave:#2a1414;--aviso:#fbbf24;
+  --aviso-suave:#2a1f08;--info:#93b4ff;--info-suave:#101a2e;--violeta:#c4b5fd;
+  --violeta-suave:#1c1430;--ok:#4ade80;--ok-suave:#0b2116;--gris-suave:#141b22;
+  --campo-fondo:#000;--campo-texto:#f1f5f9;--campo-borde:#303c48;
+  --sombra:none;--sombra-2:0 18px 44px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--fuente);background:var(--fondo);color:var(--texto);
+     font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;font-weight:650;letter-spacing:-.015em}
+a{color:var(--acento);text-decoration:none}
+button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
+button{background:var(--superficie-2);border:1px solid var(--borde);padding:7px 13px;
+       border-radius:var(--radio-s);cursor:pointer;font-weight:500;transition:.14s}
+button:hover{border-color:var(--borde-fuerte);background:var(--gris-suave)}
+button.primary{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento);font-weight:650}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--peligro);border-color:color-mix(in srgb,var(--peligro) 40%,var(--borde))}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{background:var(--campo-fondo);border:1px solid var(--campo-borde);
+      border-radius:var(--radio-s);padding:7px 10px;color:var(--campo-texto)}
+input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acento) 35%,transparent);border-color:var(--acento)}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--superficie);
+       border-bottom:1px solid var(--borde);position:sticky;top:0;z-index:30}
+header h1{font-size:17px;font-weight:600}
+header h1 b{color:var(--acento)}
+.brand{width:38px;height:30px;display:block;flex:none}
+.brandname{font-size:15.5px;font-weight:650;letter-spacing:-.01em;color:var(--texto-2)}
+.pill{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:650;border:1px solid var(--borde);
+      color:var(--texto-2);background:var(--superficie-2)}
+.pill.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--borde));background:var(--ok-suave)}
+.pill.warn{color:var(--aviso);border-color:color-mix(in srgb,var(--aviso) 40%,var(--borde));background:var(--aviso-suave)}
+.spacer{flex:1}
+.themebtn{display:flex;gap:2px;background:var(--superficie-2);border:1px solid var(--borde);
+          border-radius:999px;padding:2px}
+.themebtn button{border:none;background:transparent;padding:5px 9px;border-radius:999px;font-size:12px}
+.themebtn button.on{background:var(--acento);color:var(--sobre-acento)}
+.swatches{display:none;position:fixed;right:20px;top:56px;background:var(--superficie);
+          border:1px solid var(--borde);border-radius:var(--radio);padding:10px;box-shadow:var(--sombra-2);
+          grid-template-columns:repeat(6,22px);gap:8px;z-index:90}
+.swatches.show{display:grid}
+.swatches i{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.swatches i.on{border-color:var(--texto)}
+main{padding:18px 20px 70px;max-width:1560px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+      padding:11px 13px;box-shadow:var(--sombra)}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat span{font-size:10.5px;color:var(--texto-3);text-transform:uppercase;letter-spacing:.5px}
+.banner{border-radius:var(--radio);padding:10px 14px;margin-bottom:14px;font-size:13px;display:none}
+.banner.show{display:block}
+.banner.warn{background:var(--aviso-suave);border:1px solid color-mix(in srgb,var(--aviso) 35%,var(--borde));color:var(--aviso)}
+.banner.info{background:var(--info-suave);border:1px solid color-mix(in srgb,var(--info) 30%,var(--borde));color:var(--info)}
+nav.tabs{display:flex;gap:2px;border-bottom:1px solid var(--borde);margin-bottom:14px}
+nav.tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;
+                padding:9px 14px;color:var(--texto-3)}
+nav.tabs button.on{color:var(--texto);border-bottom-color:var(--acento)}
+.panel{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+       overflow:hidden;box-shadow:var(--sombra)}
+.filters{display:flex;gap:8px;padding:11px 13px;border-bottom:1px solid var(--borde);flex-wrap:wrap;align-items:center}
+.filters > *{min-width:0}
+.searchbar{display:flex;gap:6px;padding:11px 13px 0;align-items:center}
+.searchbar input{flex:1;min-width:0;width:100%}
+.searchbar button{padding:7px 12px;flex:none}
+.kindbar{display:flex;gap:4px;flex-wrap:wrap}
+.kindbar button.on{background:var(--acento);color:var(--sobre-acento);border-color:var(--acento);font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;
+      padding:16px 56px 16px 16px;background:var(--fondo-alt)}
+.mcard{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-s);
+       overflow:hidden;cursor:pointer;transition:.14s;position:relative;box-shadow:var(--sombra)}
+.mcard:hover{transform:translateY(-3px);border-color:var(--acento);box-shadow:var(--sombra-2)}
+.mcard .sh{position:relative;aspect-ratio:2/3;background:var(--gris-suave);overflow:hidden}
+.mcard img{width:100%;height:100%;object-fit:cover;display:block}
+.mcard .noart{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+              color:var(--texto-3);font-size:30px}
+.mcard .badge{position:absolute;top:6px;left:6px;background:#000a;backdrop-filter:blur(4px);
+              padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;color:#dfe7ee}
+.mcard .noartflag{position:absolute;top:6px;right:28px;background:var(--aviso);color:#180f00;
+              padding:2px 6px;border-radius:4px;font-size:9.5px;font-weight:800}
+.mcard .pick{position:absolute;top:6px;right:6px;width:17px;height:17px;accent-color:var(--acento);cursor:pointer}
+.mcard .pick:not(:checked){opacity:.35}
+.mcard .meta{padding:8px}
+.mcard .tt{font-size:12.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;
+           -webkit-box-orient:vertical;overflow:hidden}
+.mcard .yy{font-size:10.5px;color:var(--texto-3);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;padding:9px 11px;color:var(--texto-3);font-weight:650;font-size:10.5px;
+   text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--borde);background:var(--superficie-2)}
+td{padding:8px 11px;border-bottom:1px solid var(--borde);vertical-align:top}
+tr:hover td{background:var(--fondo-alt)}
+.tag{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;
+     text-transform:uppercase;letter-spacing:.3px}
+.s-scrapeado,.s-applied{background:var(--ok-suave);color:var(--ok)}
+.s-identificado,.s-planned,.s-matched{background:var(--info-suave);color:var(--info)}
+.s-pendiente,.s-review,.s-new{background:var(--aviso-suave);color:var(--aviso)}
+.s-faltante,.s-missing{background:var(--gris-suave);color:var(--texto-3)}
+.s-duplicado,.s-conflicto,.s-duplicate,.s-conflict,.s-unmatched,.s-error{background:var(--peligro-suave);color:var(--peligro)}
+.s-ignorado,.s-ignored{background:var(--gris-suave);color:var(--texto-3)}
+.s-ok{background:var(--ok-suave);color:var(--ok)}
+.mono{font-family:var(--mono);font-size:11.5px}
+.dim{color:var(--texto-3)}
+.path{max-width:430px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:34px;text-align:center;color:var(--texto-3)}
+.sheet{position:fixed;inset:0;background:var(--fondo);z-index:60;overflow:auto;display:none}
+.sheet.on{display:block}
+.hero{position:relative;min-height:330px;background-size:cover;background-position:center 20%}
+.hero::after{content:"";position:absolute;inset:0;
+   background:linear-gradient(180deg,color-mix(in srgb,var(--fondo) 25%,transparent) 0%,
+              color-mix(in srgb,var(--fondo) 75%,transparent) 55%,var(--fondo) 100%)}
+.hero .inner{position:relative;z-index:2;display:flex;gap:22px;padding:28px 30px 10px;align-items:flex-end;
+             max-width:1560px;margin:0 auto}
+.hero .poster{width:190px;border-radius:var(--radio);box-shadow:var(--sombra-2);
+              border:1px solid var(--borde);flex:none}
+.hero h2{font-size:30px;letter-spacing:-.03em}
+.hero .orig{color:var(--texto-2);font-size:13px;margin-top:2px}
+.hero .tagline{color:var(--acento-texto);font-style:italic;margin-top:8px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:color-mix(in srgb,var(--superficie) 80%,transparent);border:1px solid var(--borde);
+      padding:3px 9px;border-radius:999px;font-size:11.5px;color:var(--texto-2);backdrop-filter:blur(6px)}
+.chip.hi{border-color:var(--acento);color:var(--acento-texto);background:var(--acento-suave)}
+.sheetbody{max-width:1560px;margin:0 auto;padding:0 30px 60px}
+.sheetcols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:1050px){.sheetcols{grid-template-columns:1fr}.hero .inner{flex-direction:column;align-items:flex-start}
+  .hero .poster{width:140px}}
+.card2{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+       padding:16px;box-shadow:var(--sombra);margin-bottom:16px}
+.card2 h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-3);margin-bottom:12px}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.person{text-align:center}
+.person img,.person .ph{width:74px;height:74px;border-radius:50%;object-fit:cover;background:var(--gris-suave);
+      border:1px solid var(--borde);display:flex;align-items:center;justify-content:center;
+      color:var(--texto-3);font-size:22px;margin:0 auto 6px}
+.person b{display:block;font-size:12px;font-weight:600;line-height:1.25}
+.person span{font-size:10.5px;color:var(--texto-3);display:block}
+.crewrow{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--borde);font-size:12.5px}
+.crewrow:last-child{border:none}
+.crewrow b{min-width:105px;color:var(--texto-3);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:12.5px;margin:0}
+.kv dt{color:var(--texto-3);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+.kv dd{margin:0}
+.season{border:1px solid var(--borde);border-radius:var(--radio-s);margin-bottom:8px;overflow:hidden;
+        background:var(--superficie)}
+.season summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;font-weight:600;
+        font-size:13px;list-style:none;background:var(--superficie-2)}
+.season summary::-webkit-details-marker{display:none}
+.season summary .cnt{margin-left:auto;font-size:11px;color:var(--texto-3);font-weight:500}
+.ep{display:flex;align-items:center;gap:9px;padding:7px 12px;border-top:1px solid var(--borde);font-size:12.5px}
+.ep:hover{background:var(--fondo-alt)}
+.ep .num{font-family:var(--mono);font-size:11px;color:var(--texto-3);min-width:46px}
+.ep a.play,.ep a.vlc{text-decoration:none;color:var(--texto-3);font-size:12px;padding:0 4px;
+   border-radius:5px;border:1px solid transparent}
+.ep a.play:hover,.ep a.vlc:hover{color:var(--acento-texto);border-color:var(--borde);background:var(--superficie-2)}
+.playbtn{display:inline-flex;align-items:center;gap:6px}
+.playbtn svg{width:14px;height:14px}
+.ep .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep input[type=checkbox]{accent-color:var(--acento)}
+.ep .absent{color:var(--texto-3);font-style:italic}
+.scrapebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.artgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:10px;
+         align-items:start}
+.artpick{border:2px solid var(--borde);border-radius:6px;overflow:hidden;cursor:pointer;position:relative;
+         background:var(--gris-suave)}
+.artpick:hover{border-color:var(--acento)}
+.artpick img{width:100%;height:auto;object-fit:contain;display:block;background:var(--gris-suave)}
+.artpick span{position:absolute;bottom:0;left:0;right:0;background:#000b;font-size:9px;padding:2px 4px;
+         display:flex;justify-content:space-between;color:#dfe7ee}
+.cand{display:flex;gap:10px;padding:8px;border:1px solid var(--borde);border-radius:8px;margin-bottom:7px;
+      cursor:pointer;align-items:center;background:var(--superficie-2)}
+.cand:hover{border-color:var(--acento)}
+.cand img{width:36px;height:54px;object-fit:cover;border-radius:4px;background:var(--gris-suave)}
+.selsum{display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:70;
+        background:var(--superficie);border:1px solid var(--acento);border-radius:var(--radio);
+        padding:9px 14px;gap:10px;align-items:center;box-shadow:var(--sombra-2)}
+.selsum.show{display:flex}
+.progress{position:fixed;bottom:0;left:0;right:0;background:var(--superficie-2);border-top:1px solid var(--borde);
+          padding:9px 20px;font-size:12.5px;display:none;z-index:65}
+.progress.show{display:flex;gap:10px;align-items:center}
+.spin{width:13px;height:13px;border:2px solid var(--borde);border-top-color:var(--acento);
+      border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.closeX{position:fixed;top:14px;right:20px;z-index:80;font-size:22px;line-height:1;padding:6px 12px;
+        border-radius:999px;background:var(--superficie);border:1px solid var(--borde)}
+.lightbox{position:fixed;inset:0;z-index:95;background:color-mix(in srgb,#000 78%,transparent);
+   display:none;align-items:center;justify-content:center;padding:26px;backdrop-filter:blur(3px)}
+.lightbox.show{display:flex}
+.lightbox .frame{max-width:min(92vw,1100px);max-height:92vh;display:flex;gap:16px;align-items:flex-start}
+.lightbox img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:var(--radio);
+   box-shadow:0 20px 60px #000c;border:1px solid var(--borde);background:var(--superficie)}
+.lightbox .side{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+   padding:14px;min-width:190px;max-width:240px}
+.lightbox .side b{display:block;font-size:13px;margin-bottom:6px}
+.lightbox .side p{font-size:12px;color:var(--texto-2);margin:0 0 10px}
+.lightbox .side button{width:100%;margin-bottom:6px}
+.alpha{position:fixed;right:10px;top:50%;transform:translateY(-50%);width:34px;display:none;flex-direction:column;
+       justify-content:center;gap:0;z-index:26;user-select:none;touch-action:none;padding:6px 0;
+       background:color-mix(in srgb,var(--superficie) 70%,transparent);border-radius:999px;
+       backdrop-filter:blur(6px);box-shadow:var(--sombra)}
+.alpha.show{display:flex}
+body.hasjobs .alpha{right:324px}
+.alpha b{display:none;position:absolute;right:38px;top:50%;transform:translateY(-50%);
+         background:var(--acento);color:var(--sobre-acento);font-size:22px;padding:8px 14px;
+         border-radius:12px;box-shadow:var(--sombra-2)}
+.alpha.drag b{display:block}
+.alpha span{font-size:13px;line-height:19px;text-align:center;color:var(--texto-3);cursor:pointer;
+            border-radius:6px;font-weight:600}
+.alpha span.on{color:var(--acento-texto);background:var(--acento-suave)}
+.alpha span.nol{opacity:.22}
+/* panel lateral de tareas */
+.jobpanel{position:fixed;right:0;top:0;bottom:0;width:312px;background:var(--superficie);
+   border-left:1px solid var(--borde);padding:14px;overflow:auto;z-index:55;display:none;
+   box-shadow:var(--sombra-2)}
+body.hasjobs .jobpanel{display:block}
+body.hasjobs main,body.hasjobs header{margin-right:312px}
+.jobpanel h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-3);margin-bottom:10px}
+.job{border:1px solid var(--borde);border-radius:10px;padding:10px;margin-bottom:9px;background:var(--superficie-2)}
+.job .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.job .top b{font-size:12.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .bar{height:5px;background:var(--gris-suave);border-radius:3px;overflow:hidden;margin:6px 0}
+.job .bar i{display:block;height:100%;background:var(--acento);transition:width .3s}
+.job small{color:var(--texto-3);font-size:11px;display:block;line-height:1.4}
+.job .acts{display:flex;gap:6px;margin-top:8px}
+.job .acts button{padding:4px 9px;font-size:11.5px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.dot.run{background:var(--acento);animation:pulse 1.4s infinite}
+.dot.q{background:var(--aviso)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:99}
+.modal.show{display:flex}
+.modal .box{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+   padding:20px;max-width:440px;box-shadow:var(--sombra-2)}
+.modal .box h3{margin-bottom:8px;font-size:15px}
+.modal .box p{font-size:13px;color:var(--texto-2);margin:0 0 14px;line-height:1.5}
+.modal .box .row{display:flex;gap:8px;flex-wrap:wrap}
+.lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.lib input{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <img class="brand" src="/static/logo-mark.svg" alt="Mediascraper">
+  <h1 class="brandname">Mediascraper</h1>
+  <span id="keyPill" class="pill">TMDB</span>
+  <div class="spacer"></div>
+  <div class="themebtn">
+    <button data-tema="claro">Claro</button>
+    <button data-tema="oscuro">Oscuro</button>
+    <button data-tema="oled">OLED</button>
+    <button id="btnAccent" title="Color de acento">●</button>
+  </div>
+  <button id="btnScan">Escanear</button>
+  <button id="btnMatch">Analizar</button>
+  <button id="btnPlan">Calcular plan</button>
+  <button id="btnApply" class="primary">Renombrar…</button>
+</header>
+<div class="swatches" id="swatches"></div>
+
+<main>
+  <div class="stats" id="stats"></div>
+  <div class="filters" id="resetBar" style="border:1px solid var(--borde);border-radius:var(--radio);
+       background:var(--superficie);margin-bottom:14px">
+    <span class="dim" style="font-size:12px">Cola de trabajo:</span>
+    <button id="btnUnplan">Desplanificar (<span id="nPlanned">0</span>)</button>
+    <button id="btnClearQueue">Vaciar cola de nuevos (<span id="nNew">0</span>)</button>
+    <span class="dim" style="font-size:11.5px">Desplanificar devuelve al estado «emparejado», sin ruta destino.</span>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="library" class="on">Biblioteca</button>
+    <button data-tab="queue">Cola</button>
+    <button data-tab="plan">Plan</button>
+    <button data-tab="activity">Actividad</button>
+    <button data-tab="settings">Ajustes</button>
+  </nav>
+
+  <section id="tab-library">
+    <div class="panel">
+      <div class="searchbar">
+        <input id="libQuery" placeholder="Buscar película o serie por título…">
+        <button id="libClear" title="Limpiar búsqueda">×</button>
+      </div>
+      <div class="filters">
+        <div class="kindbar">
+          <button class="kbtn on" data-kind="">Todo</button>
+          <button class="kbtn" data-kind="movie">Películas</button>
+          <button class="kbtn" data-kind="series">Series</button>
+          <button class="kbtn" data-kind="music">Música</button>
+        </div>
+        <select id="libSel"><option value="0">Todas las ubicaciones</option></select>
+        <button id="btnScrapeLib">Scrapear ubicación</button>
+        <button id="btnRenameLib" class="danger">Renombrar ubicación</button>
+        <button id="btnArtAll" title="Descargar carteles y fondos que falten">Artwork faltante (<span id="artPending">…</span>)</button>
+        <div class="kindbar">
+          <button class="abtn on" data-aud="">Todo</button>
+          <button class="abtn" data-aud="kids">Infantil</button>
+          <button class="abtn" data-aud="adult">Adultos</button>
+        </div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--texto-2)">
+          <input type="checkbox" id="libMissing" style="accent-color:var(--acento)"> Sin carátula
+          (<span id="missingCount">0</span>)</label>
+        <button id="btnLibRefresh">Refrescar</button>
+      </div>
+      <div id="libGrid" class="grid"></div>
+      <div class="filters" style="border-top:1px solid var(--borde);border-bottom:none">
+        <span class="dim" id="libInfo"></span><span class="spacer"></span>
+
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-queue" hidden>
+    <div class="panel">
+      <div class="filters">
+        <select id="fStatus">
+          <option value="review,unmatched,conflict">Necesitan revisión</option>
+          <option value="new">Nuevos</option>
+          <option value="matched">Emparejados</option>
+          <option value="planned">Planificados</option>
+          <option value="applied">Aplicados</option>
+          <option value="duplicate">Duplicados</option>
+          <option value="ignored">Ignorados</option>
+          <option value="">Todos</option>
+        </select>
+        <input id="fQuery" placeholder="Buscar…" style="flex:1;min-width:200px">
+        <button id="btnRefreshQ">Refrescar</button>
+      </div>
+      <div id="queueBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-plan" hidden>
+    <div class="panel">
+      <div class="filters"><span class="dim" id="planInfo">Solo se ejecuta cuando tú lo pides.</span></div>
+      <div id="planBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-activity" hidden>
+    <div class="panel"><div id="opsBody"></div></div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div class="card2">
+        <h3>Claves de API</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <label style="font-size:12px;color:var(--texto-3)">TMDB v3<input id="sTmdb" style="width:100%" placeholder="32 hex"></label>
+          <label style="font-size:12px;color:var(--texto-3)">TVDB v4<input id="sTvdb" style="width:100%" placeholder="uuid"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Fanart.tv<input id="sFanart" style="width:100%" placeholder="clave personal"></label>
+          <label style="font-size:12px;color:var(--texto-3)">OMDb<input id="sOmdb" style="width:100%" placeholder="8 caracteres"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Jellyfin URL<input id="sJfUrl" style="width:100%" placeholder="http://192.0.2.10:8096"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Jellyfin API key<input id="sJf" style="width:100%" placeholder="opcional"></label>
+        </div>
+        <div class="filters" style="border:none;padding:12px 0 0">
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+            <input type="checkbox" id="sThemes" style="accent-color:var(--acento)"> Tema musical</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+            <input type="checkbox" id="sAuto" style="accent-color:var(--acento)"> Escaneo automático</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">cada
+            <input id="sInterval" type="number" min="5" style="width:70px"> min</label>
+        </div>
+        <button id="btnSave" class="primary" style="margin-top:12px">Guardar</button>
+      </div>
+      <div class="card2">
+        <h3>Plantillas de renombrado</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Solo se aplican cuando tú pulsas «Renombrar». La carpeta del título
+          (<code>Título (Año)</code>) no cambia; esto define el nombre del fichero.</p>
+        <label style="font-size:12px;color:var(--texto-3)">Películas
+          <input id="tplMovie" style="width:100%;font-family:var(--mono);font-size:12px"></label>
+        <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Series / episodios
+          <input id="tplEpisode" style="width:100%;font-family:var(--mono);font-size:12px"></label>
+        <p class="dim" style="font-size:11px;margin:10px 0 4px">Tokens disponibles:</p>
+        <div class="chips" id="tplTokens"></div>
+      </div>
+
+      <div class="card2">
+        <h3>Bibliotecas</h3>
+        <div id="libs"></div>
+        <div class="filters" style="border:none;padding:10px 0 0">
+          <input id="newLibPath" placeholder="/mnt/media/NUEVA" style="flex:1">
+          <select id="newLibKind">
+            <option value="movie">Películas</option><option value="series">Series</option>
+            <option value="music">Música</option>
+          </select>
+          <button id="btnAddLib">Añadir</button>
+        </div>
+        <button id="btnSaveLibs" style="margin-top:10px">Guardar bibliotecas</button>
+        <p class="dim" style="font-size:11.5px;margin-top:10px;line-height:1.5">
+          <b>No renombrar</b>: en esa ubicación el programa solo escribe metadatos
+          (NFO, carátulas, <code>theme.mp3</code>); los ficheros de vídeo no se mueven ni se
+          renombran, ni siquiera desde «Renombrar» global. Ahora mismo está activo en PELIS y DIBUJOS.</p>
+      </div>
+      <div class="card2" style="grid-column:1/-1">
+        <h3>Títulos ignorados</h3>
+        <div id="ignoredBody" class="dim">—</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="alpha" id="alpha"><b id="alphaBubble">A</b></div>
+
+<aside class="jobpanel" id="jobPanel">
+  <h3>Tareas</h3>
+  <div id="jobList"><div class="dim" style="font-size:12px">Sin tareas en curso.</div></div>
+</aside>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="mdTitle">Tarea grande</h3>
+    <p id="mdText"></p>
+    <div class="row" id="mdActions"></div>
+  </div>
+</div>
+
+<div class="selsum" id="selBar">
+  <span id="selInfo">0 seleccionados</span>
+  <button class="primary" onclick="applySelection()">Renombrar selección</button>
+  <button onclick="clearSel()">Quitar</button>
+</div>
+
+<div class="sheet" id="sheet">
+  <button class="closeX" onclick="closeSheet()">×</button>
+  <div id="sheetBody"></div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="if(event.target===this)closeLightbox()">
+  <div class="frame">
+    <img id="lbImg" src="">
+    <div class="side">
+      <b id="lbTitle">Vista previa</b>
+      <p id="lbMeta"></p>
+      <button class="primary" id="lbApply">Aplicar esta imagen</button>
+      <button onclick="closeLightbox()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="progress" id="progress"><div class="spin"></div><span id="progressText">trabajando…</span></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => (s ?? "").toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let STATUS = {}, LIBM = {}, SEL = new Set(), EPS = new Set(), CUR = null;
+const api = (p, o) => fetch(p, o).then(r => r.json());
+const post = (p, b) => api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(b||{})});
+
+/* ---------------- tema (tokens de NARAINCIDENCIAS) ---------------- */
+const ACCENTS = {teal:"#0f766e",azul:"#1d4ed8",cian:"#0e7490",violeta:"#6d28d9",verde:"#15803d",
+  purpura:"#7e22ce",rosa:"#be185d",ambar:"#b45309",rojo:"#b91c1c",naranja:"#c2410c",grafito:"#334155"};
+function setTema(t){ document.documentElement.dataset.tema = t; localStorage.setItem("ms-tema", t);
+  $$(".themebtn button[data-tema]").forEach(b => b.classList.toggle("on", b.dataset.tema === t)); }
+function setAcento(a){ document.documentElement.dataset.acento = a; localStorage.setItem("ms-acento", a);
+  $$("#swatches i").forEach(i => i.classList.toggle("on", i.dataset.a === a)); }
+$("#swatches").innerHTML = Object.entries(ACCENTS).map(([k,v]) =>
+  `<i data-a="${k}" style="background:${v}" onclick="setAcento('${k}')"></i>`).join("");
+$$(".themebtn button[data-tema]").forEach(b => b.onclick = () => setTema(b.dataset.tema));
+$("#btnAccent").onclick = () => $("#swatches").classList.toggle("show");
+setTema(localStorage.getItem("ms-tema") || "oscuro");
+setAcento(localStorage.getItem("ms-acento") || "teal");
+
+/* ---------------- estado ---------------- */
+async function refreshStatus(){
+  STATUS = await api("/api/status");
+  const c = STATUS.counts || {}, sum = Object.values(c).reduce((a,b)=>a+b,0);
+  $("#stats").innerHTML = [
+    ["Total", sum], ["Nuevos", c.new||0],
+    ["Emparejados", (c.matched||0)+(c.planned||0)+(c.ok||0)+(c.applied||0)],
+    ["Planificados", c.planned||0], ["Renombrados", c.applied||0],
+    ["Revisión", (c.review||0)+(c.conflict||0)],
+    ["Sin match", (c.unmatched||0)+(c.error||0)], ["Duplicados", c.duplicate||0],
+  ].map(([k,v])=>`<div class="stat"><b>${v.toLocaleString("es-ES")}</b><span>${k}</span></div>`).join("");
+  const k = $("#keyPill");
+  const falta = !STATUS.keys.tmdb;
+  k.style.display = falta ? "" : "none";
+  k.textContent = "Falta la clave de TMDB";
+  k.className = "pill warn";
+  fillLibSelect();
+  if ($("#nPlanned")) $("#nPlanned").textContent = (c.planned||0).toLocaleString("es-ES");
+  if ($("#nNew")) $("#nNew").textContent = (c.new||0).toLocaleString("es-ES");
+}
+function fillLibSelect(){
+  const sel = $("#libSel"); if (!sel) return;
+  const cur = LIB.lib;
+  sel.innerHTML = '<option value="0">Todas las ubicaciones</option>' +
+    (STATUS.libraries||[]).map(l=>`<option value="${l.id}" ${l.id===cur?"selected":""}>${esc(l.label||l.path)} · ${l.audience==='kids'?'infantil':'adultos'}</option>`).join("");
+}
+
+/* ---------------- biblioteca ---------------- */
+let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:""};
+async function loadLibrary(){
+  const d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
+    + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}`);
+  LIBM = {}; d.items.forEach(i => LIBM[i.id] = i);
+  $("#missingCount").textContent = d.missing.toLocaleString("es-ES");
+  $("#libInfo").textContent = `${d.total.toLocaleString("es-ES")} títulos`;
+  renderAlpha(d.letters || {});
+  if (LIB.letter) setTimeout(() => scrollToLetter(LIB.letter), 60);
+  if (!d.items.length){ $("#libGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">Nada que mostrar.</div>`; return; }
+  $("#libGrid").innerHTML = d.items.map(i=>{
+    const b = i.kind==='movie'?'PELI':i.kind==='series'?'SERIE':'MÚSICA';
+    const sub = (i.kind==='series')
+      ? `${i.files} ep${(i.seasons||[]).length?` · T${i.seasons.join(',')}`:''}`
+      : (i.kind==='music' ? `${i.files} pista${i.files>1?'s':''}` : i.library);
+    return `<div class="mcard" data-letter="${i.letter}" onclick="openSheet(${i.id})">
+      <div class="sh">
+        ${i.poster?`<img loading="lazy" src="${esc(i.poster)}" onerror="this.style.display='none'">`:`<div class="noart">▢</div>`}
+        <span class="badge">${b}${i.year?` · ${i.year}`:''}</span>
+        ${i.has_poster?'':'<span class="noartflag">SIN CARTEL</span>'}
+        <input type="checkbox" class="pick" data-id="${i.id}" onclick="event.stopPropagation();togglePick(${i.id},this.checked)" ${SEL.has(i.id)?'checked':''}>
+      </div>
+      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${esc(sub||'')}</div></div>
+    </div>`;
+  }).join("");
+}
+function renderAlpha(letters){
+  const rail = $("#alpha");
+  const all = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
+  rail.querySelectorAll("span").forEach(s=>s.remove());
+  all.forEach(L=>{
+    const n = letters[L] || 0;
+    const el = document.createElement("span");
+    el.textContent = L; el.dataset.l = L;
+    el.className = (n ? "" : "nol") + (LIB.letter === L ? " on" : "");
+    el.onclick = ()=> gotoLetter(L);
+    rail.appendChild(el);
+  });
+  rail.classList.toggle("show", !!Object.keys(letters).length);
+}
+let lastLetter = "";
+function gotoLetter(L){
+  if(!L) return;
+  LIB.letter = L;
+  $("#alphaBubble").textContent = L;
+  $$("#alpha span").forEach(x => x.classList.toggle("on", x.dataset.l === L));
+  scrollToLetter(L);
+}
+function scrollToLetter(L){
+  const card = document.querySelector(`.mcard[data-letter="${L}"]`);
+  if (card) card.scrollIntoView({behavior:"smooth", block:"start"});
+}
+(function alphaDrag(){
+  const rail = $("#alpha");
+  let dragging = false;
+  const pick = (y)=>{
+    const items = [...rail.querySelectorAll("span")];
+    if(!items.length) return;
+    let best = null, bestD = Infinity;
+    for(const el of items){
+      const r = el.getBoundingClientRect();
+      const d = Math.abs((r.top + r.height / 2) - y);
+      if(d < bestD){ bestD = d; best = el; }
+    }
+    const L = best && best.dataset.l;
+    if(L && L !== LIB.letter) gotoLetter(L);
+  };
+  rail.addEventListener("pointerdown", e=>{
+    dragging = true; rail.classList.add("drag");
+    try { rail.setPointerCapture(e.pointerId); } catch(_){}
+    pick(e.clientY); e.preventDefault();
+  });
+  rail.addEventListener("pointermove", e=>{ if(dragging) pick(e.clientY); });
+  const end = ()=>{ dragging = false; rail.classList.remove("drag"); };
+  rail.addEventListener("pointerup", end);
+  rail.addEventListener("pointercancel", end);
+})();
+
+function togglePick(id,on){ on?SEL.add(id):SEL.delete(id);
+  $("#selInfo").textContent = `${SEL.size} seleccionado${SEL.size===1?"":"s"}`;
+  $("#selBar").classList.toggle("show", SEL.size>0); }
+function clearSel(){ SEL.clear(); $$(".pick").forEach(c=>c.checked=false); $("#selBar").classList.remove("show"); }
+async function applySelection(){
+  if (!SEL.size) return;
+  if (!confirm(`Se renombrarán ${SEL.size} fichero(s). Nada se borra ni se sobrescribe. ¿Continuar?`)) return;
+  const d = await post("/api/apply", {scope:"titles", titles:[...SEL]});
+  if(!d.ok) alert(d.detail); clearSel(); pollJobs(); refreshStatus();
+}
+$$(".kbtn").forEach(b=>b.onclick=()=>{ $$(".kbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  LIB.kind=b.dataset.kind; LIB.offset=0; loadLibrary(); });
+$$(".abtn").forEach(b=>b.onclick=()=>{ $$(".abtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  LIB.audience=b.dataset.aud; LIB.offset=0; loadLibrary(); });
+$("#libSel").onchange=()=>{ LIB.lib=+$("#libSel").value; LIB.offset=0; loadLibrary(); };
+$("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; loadLibrary(); };
+$("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
+  LIB.q=$("#libQuery").value; LIB.offset=0;
+  if(LIB.q) LIB.letter="";
+  loadLibrary();},300);};})();
+$("#libClear").onclick = ()=>{ $("#libQuery").value=""; LIB.q=""; LIB.offset=0; LIB.letter=""; loadLibrary(); };
+$("#btnLibRefresh").onclick=()=>{LIB.offset=0;loadLibrary();};
+
+
+/* ---------------- ficha ---------------- */
+async function openSheet(id){
+  $("#sheet").classList.add("on"); document.body.style.overflow="hidden";
+  $("#sheetBody").innerHTML = `<div class="empty" style="padding-top:120px">cargando ficha…</div>`;
+  const d = await api(`/api/title/${id}`);
+  CUR = d; EPS.clear();
+  renderSheet(d);
+}
+function closeSheet(){ $("#sheet").classList.remove("on"); document.body.style.overflow=""; CUR=null; loadLibrary(); }
+const crewRow = (label, arr) => (arr && arr.filter(x=>x && x.name).length)
+  ? `<div class="crewrow"><b>${label}</b><span>${arr.filter(x=>x.name).slice(0,6).map(x=>esc(x.name)).join(', ')}</span></div>` : '';
+
+function renderSheet(d){
+  const p = d.payload || {}, det = d.details || {};
+  const isSeries = d.kind !== "movie";
+  const poster = d.local?.poster || det.poster || p.poster || (LIBM[d.file_id]||{}).poster;
+  const fanart = d.local?.fanart || det.fanart || p.fanart;
+  const ESTADO = {"Returning Series":"En emisión","Ended":"Finalizada","Canceled":"Cancelada",
+    "In Production":"En producción","Planned":"Anunciada","Released":"Estrenada",
+    "Post Production":"Postproducción","Rumored":"Rumoreada"};
+  const chips = [ det.year || p.year, ESTADO[det.status] || det.status,
+    isSeries && det.seasons_n ? `${det.seasons_n} temp.` : null,
+    isSeries && det.episodes_n ? `${det.episodes_n} ep.` : null,
+    det.runtime ? `${det.runtime} min` : null,
+    det.rating ? `★ ${det.rating}` : null,
+    ...(det.genres||[]).filter(Boolean) ].filter(Boolean);
+  const cnt = d.counts || {};
+  $("#sheetBody").innerHTML = `
+  <div class="themebtn" style="position:fixed;top:16px;right:78px;z-index:80;background:var(--superficie)">
+    <button onclick="setTema('claro')" data-tema="claro">Claro</button>
+    <button onclick="setTema('oscuro')" data-tema="oscuro">Oscuro</button>
+    <button onclick="setTema('oled')" data-tema="oled">OLED</button>
+  </div>
+  <div class="hero" style="${fanart?`background-image:url('${esc(fanart)}')`:''}">
+    <div class="inner">
+      ${poster?`<img class="poster" src="${esc(poster)}">`:''}
+      <div style="min-width:0">
+        <h2>${esc(det.title || p.title || '')}</h2>
+        ${det.original_title && det.original_title!==det.title?`<div class="orig">${esc(det.original_title)}${det.countries?.[0]?` · ${esc(det.countries[0])}`:''}</div>`:''}
+        ${det.tagline?`<div class="tagline">“${esc(det.tagline)}”</div>`:''}
+        <div class="chips">${chips.map((c,i)=>`<span class="chip ${i===0?'hi':''}">${esc(c)}</span>`).join("")}</div>
+        <div class="chips" style="margin-top:12px">
+          <button class="primary playbtn" onclick="playFile(${d.file_id})">▶ Reproducir</button>
+          <button onclick="playVlc(${d.file_id})" title="Abrir en VLC si lo tienes instalado">VLC</button>
+          <button onclick="refreshTitle(${d.file_id})">Refrescar datos</button>
+          <button onclick="toggleReidentify()">Re-identificar</button>
+          ${isSeries?`<button onclick="scrapeSelected()">Scrapear seleccionados (${EPS.size})</button>`:''}
+          <button onclick="changeArt(${d.file_id},'poster')">Cartel</button>
+          <button onclick="changeArt(${d.file_id},'fanart')">Fondo</button>
+          <button onclick="fetchArtTitle(${d.file_id})">Descargar artwork</button>
+          <button onclick="fetchTheme(${d.file_id})">Tema</button>
+          <button class="danger" onclick="ignoreTitle(${d.file_id})">Ignorar título</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="sheetbody">
+    <div class="stats" style="margin:0 0 16px">
+      <div class="stat"><b>${cnt.scrapeado||0}</b><span>scrapeados</span></div>
+      <div class="stat"><b>${cnt.identificado||0}</b><span>identificados</span></div>
+      <div class="stat"><b>${cnt.pendiente||0}</b><span>pendientes</span></div>
+      <div class="stat"><b>${cnt.faltante||0}</b><span>faltantes</span></div>
+      <div class="stat"><b>${cnt.ignorado||0}</b><span>ignorados</span></div>
+    </div>
+    <div id="reid" style="display:none" class="card2">
+      <h3>Re-identificar</h3>
+      <div class="filters" style="border:none;padding:0 0 10px">
+        <input id="reidQ" value="${esc(det.title||p.title||'')}" style="flex:1">
+        <button onclick="searchCands(${d.file_id})">Buscar</button>
+      </div>
+      <div id="cands"></div>
+    </div>
+    <div id="artPicker" class="card2" style="display:none"></div>
+    <div class="sheetcols" style="${isSeries?'':'grid-template-columns:1fr'}">
+      <div>
+        <div class="card2"><h3>Argumento</h3>
+          <p style="margin:0;font-size:13.5px;line-height:1.65">${esc(det.overview || p.overview || 'Sin sinopsis disponible.')}</p></div>
+        ${(det.cast||[]).length?`<div class="card2"><h3>Reparto</h3><div class="cast">
+          ${det.cast.map(c=>`<div class="person">
+            ${c.photo?`<img loading="lazy" src="${esc(c.photo)}" onerror="this.style.display='none'">`:`<div class="ph">${esc((c.name||'?')[0])}</div>`}
+            <b>${esc(c.name)}</b><span>${esc(c.character||'')}</span></div>`).join("")}</div></div>`:''}
+        <div class="card2"><h3>Equipo y producción</h3>
+          ${crewRow('Dirección', det.crew?.direccion)}
+          ${crewRow('Guion', det.crew?.guion)}
+          ${crewRow('Producción', det.crew?.produccion)}
+          ${crewRow('Música', det.crew?.musica)}
+          ${crewRow('Creada por', (det.created_by||[]).map(n=>({name:n})))}
+          ${crewRow('Cadena', (det.networks||[]).map(n=>({name:n})))}
+          ${crewRow('Estudio', (det.companies||[]).map(n=>({name:n})))}
+        </div>
+        <div class="card2"><h3>Fichero</h3>
+          <dl class="kv">
+            <dt>Ubicación</dt><dd>${esc(d.library||'')}</dd>
+            <dt>Ruta</dt><dd class="mono" style="word-break:break-all">${esc(d.path)}</dd>
+            ${d.target?`<dt>Destino plan</dt><dd class="mono" style="word-break:break-all">${esc(d.target)}</dd>`:''}
+            ${(p.ids?Object.entries(p.ids):[]).map(([k,v])=>`<dt>${esc(k.toUpperCase())}</dt><dd class="mono">${esc(v)}</dd>`).join("")}
+          </dl>
+        </div>
+      </div>
+      <div>
+        ${isSeries?`<div class="card2">
+          <h3>Episodios</h3>
+          <div class="scrapebar">
+            <button onclick="scrapeSelected()" class="primary">Scrapear seleccionados (${EPS.size})</button>
+            <button onclick="selectSeason('all')">Todo</button>
+            <button onclick="selectSeason('none')">Nada</button>
+          </div>
+          ${d.seasons.map(s=>`<details class="season" ${s.season===1?'open':''}>
+            <summary>Temporada ${s.season}
+              <span class="cnt">${s.episodes.filter(e=>e.state==='scrapeado').length}/${s.expected||s.episodes.length}</span></summary>
+            ${s.episodes.map(e=>`<div class="ep">
+              ${e.file_id?`<input type="checkbox" ${EPS.has(e.file_id)?'checked':''} onchange="toggleEp(${e.file_id},this.checked)">`:`<span style="width:13px"></span>`}
+              <span class="num">T${String(s.season).padStart(2,'0')}E${String(e.episode).padStart(2,'0')}</span>
+              <span class="nm ${e.file_id?'':'absent'}">${esc(e.title || e.name || 'sin fichero')}</span>
+              ${e.file_id?`<a class="play" href="/api/play/${e.file_id}" target="_blank"
+                 rel="noopener" onclick="event.stopPropagation()" title="Reproducir este episodio">▶</a>`:''}
+              <span class="tag s-${e.state}">${e.state}</span>
+            </div>`).join("")}
+          </details>`).join("") || '<div class="dim">Sin episodios emparejados.</div>'}
+        </div>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+function toggleEp(id,on){ on?EPS.add(id):EPS.delete(id);
+  const b = $("#sheetBody .scrapebar button.primary"); if(b) b.textContent = `Scrapear seleccionados (${EPS.size})`; }
+function selectSeason(mode){
+  if(!CUR) return;
+  CUR.seasons.forEach(s=>s.episodes.forEach(e=>{
+    if(!e.file_id) return;
+    if(mode==='all' && e.state!=='scrapeado') EPS.add(e.file_id);
+    if(mode==='none') EPS.delete(e.file_id);
+  }));
+  renderSheet(CUR);
+}
+async function scrapeSelected(){
+  if(!EPS.size){ alert("Marca algún episodio primero."); return; }
+  if(!confirm(`Se scrapearán ${EPS.size} episodio(s): NFO, carátulas y tema en su carpeta actual.\\nNo se renombra ni se mueve nada. ¿Continuar?`)) return;
+  const d = await post("/api/episodes/scrape", {titles:[...EPS]});
+  if(!d.ok){ alert(d.detail); return; }
+  alert("Scrapeo encolado."); const id = CUR.file_id; EPS.clear(); setTimeout(()=>openSheet(id), 5000);
+}
+function toggleReidentify(){ const el=$("#reid"); el.style.display = el.style.display==='none'?'block':'none'; }
+async function searchCands(id){
+  const q = $("#reidQ").value; $("#cands").innerHTML = `<div class="dim">buscando…</div>`;
+  const d = await post(`/api/files/${id}/candidates`, {title:q});
+  if(!d.items.length){ $("#cands").innerHTML = `<div class="dim">Sin resultados.</div>`; return; }
+  $("#cands").innerHTML = d.items.map(c=>`<div class="cand" onclick='chooseCand(${id}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>
+    ${c.poster?`<img src="${esc(c.poster)}">`:`<div style="width:36px;height:54px;background:var(--gris-suave);border-radius:4px"></div>`}
+    <div><b>${esc(c.title)}</b> <span class="dim">${c.year||''}</span>
+    <div class="dim" style="font-size:11px">${esc((c.overview||'').slice(0,110))}</div></div></div>`).join("");
+}
+async function chooseCand(id, cand){
+  const d = await post(`/api/files/${id}/choose`, {candidate:cand});
+  if(d.ok){ alert("Identificación actualizada."); openSheet(id); } else alert(d.detail||"error");
+}
+async function refreshTitle(id){
+  const d = await post(`/api/files/${id}/refresh`, {});
+  alert(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail);
+  openSheet(id);
+}
+async function changeArt(id, type){
+  const box = $("#artPicker"); box.style.display='block';
+  box.innerHTML = `<h3>${type==='poster'?'Cartel':'Fondo'}</h3><div class="dim">buscando en TMDB, Fanart.tv y TVDB…</div>`;
+  box.scrollIntoView({behavior:"smooth", block:"center"});
+  const d = await api(`/api/files/${id}/artwork?type=${type}`);
+  if(!d.items?.length){ box.innerHTML = `<h3>${type==='poster'?'Cartel':'Fondo'}</h3><div class="dim">Sin propuestas.</div>`; return; }
+  box.innerHTML = `<h3>${type==='poster'?'Cartel':'Fondo'} · ${d.items.length} propuestas</h3>
+    <div class="artgrid">${d.items.map(it=>`<div class="artpick" onclick='previewArt(${id},"${type}",${JSON.stringify(it)})'>
+      <img loading="lazy" src="${esc(it.thumb||it.url)}"><span><em>${esc(it.source)}</em><em>${esc(it.lang)}</em></span></div>`).join("")}</div>`;
+}
+let LB = {id:null, type:"poster", url:null};
+function previewArt(id, type, item){
+  LB = {id, type, url:item.url};
+  $("#lbImg").src = item.url;
+  $("#lbTitle").textContent = type==='poster' ? 'Cartel' : type==='fanart' ? 'Fondo' : 'Logo';
+  const dims = item.width && item.height ? `${item.width}×${item.height} px · ` : '';
+  $("#lbMeta").innerHTML = `${dims}${esc(item.source)} · ${esc(item.lang)}`
+    + (item.votes ? ` · ★ ${item.votes}` : '');
+  $("#lightbox").classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+function closeLightbox(){
+  $("#lightbox").classList.remove("show"); $("#lbImg").src = "";
+  if(!$("#sheet").classList.contains("on")) document.body.style.overflow = "";
+}
+$("#lbApply").onclick = async ()=>{
+  const {id, type, url} = LB;
+  $("#lbApply").disabled = true; $("#lbApply").textContent = "Aplicando…";
+  const d = await post(`/api/files/${id}/artwork`, {type, url});
+  $("#lbApply").disabled = false; $("#lbApply").textContent = "Aplicar esta imagen";
+  if(!d.ok){ alert("No se pudo asignar: " + d.detail); return; }
+  closeLightbox();
+  $("#artPicker").style.display = 'none';
+  // recarga la ficha (usa ya el artwork local) y la rejilla con la nueva versión
+  await openSheet(id);
+  await loadLibrary();
+};
+function playFile(id){
+  const url = `${location.origin}/api/play/${id}`;
+  const win = window.open(url, "_blank", "noopener");
+  if(!win) location.href = url;
+}
+function playVlc(id){
+  const url = `${location.origin}/api/play/${id}`;
+  location.href = "vlc://" + url;
+}
+async function fetchArtTitle(id){
+  const d = await post("/api/artwork/fetch", {scope:"titles", titles:[id]});
+  if(!d.ok){ alert(d.detail); return; }
+  alert("Descarga de artwork encolada para este título.");
+  setTimeout(()=>openSheet(id), 4000);
+}
+async function loadArtPending(){
+  try { const d = await api("/api/artwork/pending");
+    $("#artPending").textContent = d.incomplete.toLocaleString("es-ES"); } catch(e){}
+}
+async function fetchTheme(id){
+  const d = await post(`/api/files/${id}/theme`, {});
+  alert(d.ok ? "Tema descargado: " + d.file : "Sin tema: " + d.detail);
+}
+async function ignoreTitle(id){
+  if(!confirm("Se ignorará el título completo y sus episodios futuros. ¿Continuar?")) return;
+  const d = await post(`/api/files/${id}/ignore-title`, {});
+  alert(d.ok ? `${d.files} ficheros ignorados` : d.detail); closeSheet();
+}
+
+/* ---------------- cola / plan / actividad ---------------- */
+async function loadQueue(){
+  const st = $("#fStatus").value, q = $("#fQuery").value;
+  const d = await api(`/api/files?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}&limit=200`);
+  $("#queueBody").innerHTML = table(d.items, d.total);
+}
+async function loadPlan(){
+  const d = await api(`/api/files?status=planned,conflict,ok&limit=300`);
+  $("#planInfo").textContent = `${d.total.toLocaleString("es-ES")} ficheros en el plan · nada se ejecuta hasta que lo pidas`;
+  $("#planBody").innerHTML = table(d.items, d.total);
+}
+function table(items, total){
+  if(!items.length) return `<div class="empty">Sin registros.</div>`;
+  return `<table><thead><tr><th>Estado</th><th>Fichero / destino</th><th>Título</th><th>Conf.</th></tr></thead><tbody>
+  ${items.map(f=>`<tr onclick="openSheet(${f.id})">
+    <td><span class="tag s-${f.status}">${f.status}</span></td>
+    <td><div class="path mono" title="${esc(f.path)}">${esc(f.name)}</div>
+        <div class="path mono dim">${f.target?'→ '+esc(f.target):''}</div></td>
+    <td>${esc(f.title||'—')} ${f.year?`<span class="dim">(${f.year})</span>`:''}
+        ${f.season!=null?`<span class="dim mono">T${f.season}E${f.episode??''}</span>`:''}</td>
+    <td class="dim">${Math.round((f.confidence||0)*100)}%</td></tr>`).join("")}</tbody></table>
+  <div class="filters dim">Mostrando ${items.length} de ${total.toLocaleString("es-ES")}</div>`;
+}
+async function loadOps(){
+  const d = await api("/api/ops?limit=150");
+  $("#opsBody").innerHTML = d.items.length ? `<table><thead><tr><th>Fecha</th><th>Acción</th><th>Origen → destino</th><th></th></tr></thead><tbody>
+    ${d.items.map(o=>`<tr><td class="dim mono">${new Date(o.ts*1000).toLocaleString("es-ES")}</td>
+      <td><span class="tag s-${o.action==='quarantine'?'conflicto':'scrapeado'}">${o.action}</span></td>
+      <td><div class="path mono">${esc(o.src)}</div><div class="path mono dim">→ ${esc(o.dst)}</div></td>
+      <td>${o.undone?'<span class="dim">deshecho</span>':`<button onclick="event.stopPropagation();undoOp(${o.id})">Deshacer</button>`}</td></tr>`).join("")}
+    </tbody></table>` : `<div class="empty">Sin movimientos.</div>`;
+}
+async function undoOp(id){
+  const d = await post(`/api/undo/${id}`, {});
+  alert(d.ok ? "Deshecho: " + d.detail : d.detail); loadOps(); refreshStatus();
+}
+
+/* ---------------- ajustes ---------------- */
+async function loadSettings(){
+  const s = STATUS;
+  $("#sTmdb").placeholder = s.keys.tmdb ? "clave guardada" : "32 hex";
+  $("#sTvdb").placeholder = s.keys.tvdb ? "clave guardada" : "uuid";
+  $("#sFanart").placeholder = s.keys.fanart ? "clave guardada" : "clave personal";
+  $("#sOmdb").placeholder = s.keys.omdb ? "clave guardada" : "8 caracteres";
+  $("#sJf").placeholder = s.keys.jellyfin ? "clave guardada" : "opcional";
+  $("#sThemes").checked = s.themes !== false;
+  $("#tplMovie").value = s.movie_template || "{title} ({year})";
+  $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
+  $("#tplTokens").innerHTML = ["{title}","{year}","{season:02}","{episode:02}","{episode_title}",
+    "{resolution}","{source}","{vcodec}","{acodec}","{audio}","{lang}","{group}","{quality}",
+    "{ext}","{tmdb}","{imdb}","{tvdb}"]
+    .map(t=>`<span class="chip" style="cursor:pointer" onclick="navigator.clipboard.writeText('${t}')">${t}</span>`).join("");
+  $("#sAuto").checked = s.auto; $("#sInterval").value = Math.round(s.interval/60);
+  renderLibs(s.libraries);
+  const ig = await api("/api/ignored");
+  $("#ignoredBody").innerHTML = ig.items.length ? ig.items.map(i=>`<div class="lib">
+      <span style="flex:1">${esc(i.title)} <span class="dim">(${esc(i.kind)})</span></span>
+      <button onclick="restoreIgnored('${esc(i.key)}')">Restaurar</button></div>`).join("")
+    : "Ningún título ignorado.";
+}
+function renderLibs(libs){
+  $("#libs").innerHTML = libs.map((l,i)=>`<div class="lib">
+    <input value="${esc(l.path)}" class="libPath">
+    <select class="libKind">${["movie","series","music"].map(k=>`<option value="${k}" ${k===l.kind?"selected":""}>${k}</option>`).join("")}</select>
+    <select class="libAud"><option value="kids" ${l.audience==="kids"?"selected":""}>infantil</option>
+      <option value="adult" ${l.audience!=="kids"?"selected":""}>adultos</option></select>
+    <label style="display:flex;gap:4px;align-items:center;font-size:11.5px"
+           title="Solo se escriben metadatos (NFO, carátulas, tema). Los ficheros de vídeo no se mueven ni se renombran.">
+      <input type="checkbox" class="libRest" ${l.restructure?"":"checked"}> No renombrar</label>
+    <button onclick="this.parentNode.remove()">×</button></div>`).join("");
+}
+$("#btnAddLib").onclick = ()=>{
+  const p = $("#newLibPath").value.trim(); if(!p) return;
+  const d = document.createElement("div"); d.className="lib";
+  d.innerHTML = `<input value="${esc(p)}" class="libPath">
+    <select class="libKind">${["movie","series","music"].map(k=>`<option ${k===$("#newLibKind").value?"selected":""}>${k}</option>`).join("")}</select>
+    <select class="libAud"><option value="" selected>¿infantil o adultos?</option>
+      <option value="kids">infantil</option><option value="adult">adultos</option></select>
+    <label style="display:flex;gap:4px;align-items:center;font-size:11.5px"
+           title="Solo se escriben metadatos (NFO, carátulas, tema). Los ficheros de vídeo no se mueven ni se renombran.">
+      <input type="checkbox" class="libRest"> No renombrar</label>
+    <button onclick="this.parentNode.remove()">×</button>`;
+  $("#libs").appendChild(d); $("#newLibPath").value="";
+};
+$("#btnSave").onclick = async ()=>{
+  const body = {auto:$("#sAuto").checked, themes:$("#sThemes").checked,
+                movie_template:$("#tplMovie").value.trim(),
+                episode_template:$("#tplEpisode").value.trim(),
+                interval: Math.max(5,+$("#sInterval").value||30)*60};
+  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",jellyfin:"#sJf",jellyfin_url:"#sJfUrl"};
+  Object.entries(map).forEach(([k,v])=>{ if($(v).value) body[k]=$(v).value; });
+  await post("/api/settings", body);
+  await refreshStatus(); loadSettings(); alert("Guardado.");
+};
+$("#btnSaveLibs").onclick = async ()=>{
+  const libs = $$("#libs .lib").map(d=>({
+    path: d.querySelector(".libPath").value.trim(),
+    kind: d.querySelector(".libKind").value,
+    audience: d.querySelector(".libAud").value,
+    restructure: d.querySelector(".libRest").checked ? 0 : 1 })).filter(l=>l.path);
+  const sinAud = libs.filter(l=>!l.audience);
+  if(sinAud.length){ alert("Indica si cada ubicación es infantil o de adultos: " + sinAud.map(l=>l.path).join(", ")); return; }
+  const d = await post("/api/libraries", {libraries:libs});
+  if(!d.ok){ alert(d.detail); return; }
+  await refreshStatus(); alert("Bibliotecas guardadas.");
+};
+async function restoreIgnored(key){
+  const d = await post("/api/ignored/restore", {key});
+  alert(d.ok ? `${d.files} ficheros devueltos a la cola` : d.detail); loadSettings(); refreshStatus();
+}
+
+/* ---------------- tareas ---------------- */
+let JOBS = [];
+async function pollJobs(){
+  try {
+    const d = await api("/api/jobs");
+    JOBS = d.items || [];
+  } catch(e){ return; }
+  const active = JOBS.filter(j => j.status === "running" || j.status === "queued");
+  document.body.classList.toggle("hasjobs", active.length > 0);
+  renderJobs();
+}
+function renderJobs(){
+  const list = JOBS.filter(j => ["running","queued","cancelled","error"].includes(j.status)
+                             || (j.finished && Date.now()/1000 - j.finished < 300));
+  if(!list.length){ $("#jobList").innerHTML = `<div class="dim" style="font-size:12px">Sin tareas.</div>`; return; }
+  $("#jobList").innerHTML = list.map(j=>{
+    const cls = j.status==="running"?"run":j.status==="queued"?"q":"";
+    const pct = j.percent==null ? null : Math.max(3, j.percent);
+    const estado = j.status==="running"?"en curso":j.status==="queued"?"en cola":
+                   j.status==="done"?"terminada":j.status==="cancelled"?"cancelada":"error";
+    return `<div class="job">
+      <div class="top"><span class="dot ${cls}"></span><b>${esc(j.label)}</b></div>
+      <small>${estado} · ${j.elapsed}s${j.total?` · ${j.done}/${j.total}`:""}</small>
+      ${pct!=null?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}
+      <small>${esc(j.message||"")}</small>
+      ${j.error?`<small style="color:var(--peligro)">${esc(j.error)}</small>`:""}
+      ${(j.status==="running"||j.status==="queued")?
+        `<div class="acts"><button class="danger" onclick="cancelJob('${j.id}')">Cancelar</button></div>`:""}
+    </div>`;
+  }).join("");
+}
+async function cancelJob(id){
+  await post(`/api/jobs/${id}/cancel`, {});
+  pollJobs();
+}
+
+function modalAsk(title, text, options){
+  return new Promise(resolve=>{
+    $("#mdTitle").textContent = title;
+    $("#mdText").innerHTML = text;
+    $("#mdActions").innerHTML = "";
+    options.forEach(o=>{
+      const b = document.createElement("button");
+      b.textContent = o.text; if(o.cls) b.className = o.cls;
+      b.onclick = ()=>{ $("#modal").classList.remove("show"); resolve(o.value); };
+      $("#mdActions").appendChild(b);
+    });
+    $("#modal").classList.add("show");
+  });
+}
+
+async function launchTask(steps, label, extra = {}, estimate = 0){
+  let queue = false;
+  if(estimate > 2000){
+    const pick = await modalAsk("Tarea grande",
+      `«${esc(label)}» afecta a unas <b>${estimate.toLocaleString("es-ES")}</b> entradas.<br><br>
+       Puedes lanzarla ahora, dejarla en cola para cuando haya hueco, o cancelar.`,
+      [{text:"Ejecutar ahora", cls:"primary", value:"now"},
+       {text:"Encolar", value:"queue"},
+       {text:"Cancelar", cls:"danger", value:null}]);
+    if(!pick) return;
+    queue = pick === "queue";
+  }
+  const d = await post("/api/run", {steps, label, queue, ...extra});
+  if(!d.ok){ alert(d.detail || "no se pudo lanzar"); return; }
+  pollJobs(); refreshStatus();
+}
+
+/* ---------------- acciones globales ---------------- */
+const C = () => STATUS.counts || {};
+$("#btnScan").onclick = ()=>launchTask(["scan"], "escaneo de bibliotecas",
+  {}, Object.values(C()).reduce((a,b)=>a+b,0));
+$("#btnMatch").onclick = ()=>launchTask(["match"], "análisis de metadatos", {}, C().new||0);
+$("#btnPlan").onclick = ()=>launchTask(["plan"], "cálculo del plan",
+  {}, (C().matched||0)+(C().planned||0));
+$("#btnUnplan").onclick = async ()=>{
+  const n = C().planned||0;
+  if(!n) return;
+  if(!confirm(`Se desplanificarán ${n.toLocaleString("es-ES")} ficheros (vuelven a «emparejado», sin destino). ¿Continuar?`)) return;
+  const d = await post("/api/reset", {what:"planned"}); alert(`${d.files} ficheros desplanificados`); refreshStatus();
+};
+$("#btnClearQueue").onclick = async ()=>{
+  const n = C().new||0;
+  if(!n) return;
+  if(!confirm(`Se sacarán ${n.toLocaleString("es-ES")} ficheros de la cola (quedan como ignorados). ¿Continuar?`)) return;
+  const d = await post("/api/reset", {what:"queue"}); alert(`${d.files} ficheros fuera de la cola`); refreshStatus();
+};
+$("#btnApply").onclick = async ()=>{
+  const n = (STATUS.counts?.planned)||0;
+  if(!n){ alert("No hay nada planificado."); return; }
+  const pick = await modalAsk("Renombrar",
+    `Se renombrarán <b>${n.toLocaleString("es-ES")}</b> ficheros del plan. Las ubicaciones con
+     «No renombrar» quedan fuera.<br><br>Nada se borra ni se sobrescribe.`,
+    [{text:"Ejecutar ahora", cls:"primary", value:"now"},
+     {text:"Encolar", value:"queue"},
+     {text:"Cancelar", cls:"danger", value:null}]);
+  if(!pick) return;
+  const d = await post("/api/apply", {scope:"all", queue: pick === "queue"});
+  if(!d.ok) alert(d.detail);
+  pollJobs(); refreshStatus();
+};
+$("#btnScrapeLib").onclick = ()=>{
+  const id = +$("#libSel").value; if(!id){ alert("Elige una ubicación."); return; }
+  post("/api/run", {steps:["scan","match","plan"], library:id}).then(d=>{
+    alert(d.ok ? "Scrapeo de la ubicación encolado." : d.detail); refreshStatus(); });
+};
+$("#btnArtAll").onclick = ()=>{
+  const id = +$("#libSel").value;
+  const scope = id ? "library" : "all";
+  const what = id ? "esa ubicación" : "todas las ubicaciones";
+  if(!confirm(`Se descargarán carteles, fondos y logos que falten en ${what}.\nNo se sobrescribe ninguna imagen existente. ¿Continuar?`)) return;
+  post("/api/artwork/fetch", {scope, library:id}).then(d=>{
+    alert(d.ok ? "Descarga encolada." : d.detail); refreshStatus(); });
+};
+$("#btnRenameLib").onclick = ()=>{
+  const id = +$("#libSel").value; if(!id){ alert("Elige una ubicación."); return; }
+  if(!confirm("Se renombrarán los ficheros planificados de esa ubicación. ¿Continuar?")) return;
+  const send = force => post("/api/apply", {scope:"library", library:id, force}).then(d=>{
+    if(!d.ok && /no renombrar/.test(d.detail)){ if(confirm(d.detail+"\n\n¿Forzar igualmente?")) return send(true); }
+    if(!d.ok) alert(d.detail);
+    pollJobs(); refreshStatus(); });
+  send(false);
+};
+
+$$("nav.tabs button").forEach(b=>b.onclick=()=>{
+  $$("nav.tabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  ["library","queue","plan","activity","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
+  if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
+  else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
+  if(b.dataset.tab==="library") loadLibrary();
+  if(b.dataset.tab==="plan") loadPlan();
+  if(b.dataset.tab==="activity") loadOps();
+  if(b.dataset.tab==="settings") loadSettings();
+});
+$("#btnRefreshQ").onclick = loadQueue;
+$("#fStatus").onchange = loadQueue;
+$("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQueue,350);};})();
+
+refreshStatus(); loadLibrary(); loadArtPending(); pollJobs();
+setInterval(pollJobs, 2000);
+setInterval(()=>{ if(!document.hidden && !$("#sheet").classList.contains("on")) refreshStatus(); }, 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+# Mediascraper
+
+Autoclasificador y scraper de bibliotecas multimedia para **Plex** y **Jellyfin**.
+Detecta películas, series, documentales, anime y música en varias ubicaciones de red,
+las identifica contra TMDB / IMDb / TVDB y deja cada título en su carpeta oficial,
+con metadatos, carátulas y tema musical.
+
+> No borra nada. No renombra nada sin que se lo pidas.
+
+![Biblioteca](docs/biblioteca.png)
+
+## Qué hace
+
+- **Escanea** varias raíces (NFS, SMB, discos locales) y detecta altas, cambios y bajas.
+- **Identifica** con una cadena de fuentes: metadatos locales → IMDb (OMDb) → TVDB → TMDB → TVmaze.
+  - Si otro programa ya scrapeó el título (`.plexmatch`, `tvshow.nfo`, `movie.nfo`), **se confía en sus ids**
+    en lugar de volver a adivinar.
+- **Ordena** con la estructura que Plex y Jellyfin entienden:
+  ```
+  Película (2024)/Película (2024).mkv
+  Serie (2023)/Season 01/Serie - S01E01 - Título del episodio.mkv
+  Serie (2023)/Specials/Serie - S00E01.mkv
+  Artista/Álbum (1991)/01 - Tema.flac
+  ```
+- **Escribe** `movie.nfo`, `tvshow.nfo`, NFO por episodio, `poster.jpg`, `fanart.jpg`,
+  `clearlogo.png`, `banner.jpg` y `theme.mp3`.
+- **Artwork en español** primero, inglés como respaldo, con selector manual entre TMDB,
+  Fanart.tv y TVDB.
+- **Biblioteca visual** con carátulas, buscador, abecedario y ficha completa por título
+  (reparto con fotos, equipo, temporadas y estado de cada episodio).
+- **Tareas** con progreso en directo, ejecución inmediata o en cola, y cancelación.
+
+## Seguridad de los datos
+
+- **Nunca borra** un fichero multimedia.
+- **Nunca sobrescribe**: si el destino existe, el fichero se queda donde está y se marca
+  `conflict`; si el título ya está en esa biblioteca, se marca `duplicate`.
+- Si el destino cae en otro volumen, **copia y conserva el original**.
+- **El renombrado nunca es automático**: se ejecuta solo desde un botón, con alcance global,
+  por ubicación, por título o por selección.
+- Cada ubicación puede marcarse como **«No renombrar»**: allí solo se escriben metadatos.
+- Todo movimiento queda en el registro (`ops` + `journal.jsonl`) y se puede **deshacer**.
+
+## Instalación con Docker
+
+```bash
+git clone https://github.com/Kuatto/mediascraper.git
+cd mediascraper
+cp .env.example .env      # revisa PUID/PGID/TZ y las rutas
+docker compose up -d --build
+```
+
+La interfaz queda en `http://IP-DEL-SERVIDOR:8890`.
+
+### compose.yaml de ejemplo
+
+```yaml
+services:
+  mediascraper:
+    build: .
+    image: mediascraper:1.0.0
+    container_name: mediascraper
+    network_mode: host          # uvicorn escucha en 8890
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - MC_LANG=${MC_LANG:-es-ES}
+      - MC_FALLBACK_LANG=${MC_FALLBACK_LANG:-en-US}
+      - MC_SCAN_INTERVAL=${MC_SCAN_INTERVAL:-1800}
+      - MC_AUTH=${MC_AUTH:-}    # "usuario:contraseña" para proteger la UI
+    volumes:
+      - ./data:/data           # base de datos, registro y ajustes
+      - /mnt/peliculas:/mnt/peliculas
+      - /mnt/series:/mnt/series
+    restart: always
+    user: "${PUID}:${PGID}"
+```
+
+`.env.example`:
+
+```dotenv
+PUID=1000
+PGID=1000
+TZ=Europe/Madrid
+MC_LANG=es-ES
+MC_SCAN_INTERVAL=1800
+MC_AUTH=
+```
+
+Las bibliotecas se declaran después en **Ajustes → Bibliotecas**, indicando ruta, tipo
+(`movie`, `series`, `music`) y si el contenido es **infantil o de adultos**.
+
+## Claves de API
+
+Todas son gratuitas. Se pegan en **Ajustes → Claves de API** (quedan en la base de datos)
+o se pasan por entorno como `MC_<NOMBRE>_KEY`.
+
+| Servicio | Para qué | Dónde se obtiene |
+|---|---|---|
+| **TMDB** | Películas, series, reparto, arte en español | https://www.themoviedb.org/settings/api → *API Key (v3 auth)* |
+| **TVDB** | Series, títulos y sinopsis en español | https://thetvdb.com/api-information/signup |
+| **Fanart.tv** | Logos y fondos adicionales | https://fanart.tv/get-an-api-key/ |
+| **OMDb** | Puente con IMDb (miniseries, títulos que TMDB no tiene) | https://www.omdbapi.com/apikey.aspx |
+| **Jellyfin** (opcional) | Refrescar la biblioteca tras scrapear | Panel de Jellyfin → Administración → API Keys |
+
+Sin TMDB la aplicación funciona en modo degradado: series por TVDB/TVmaze y música por
+MusicBrainz, pero sin películas ni reparto.
+
+## Cómo se usa
+
+1. **Bibliotecas** → añade tus rutas, tipo de contenido y audiencia.
+2. **Escanear** → indexa los ficheros. **Analizar** → los identifica.
+3. **Calcular plan** → propone destino para cada fichero.
+4. Revisa en **Biblioteca** (carátulas, ficha, reparto) y corrige lo que haga falta.
+5. Cuando estés conforme, **Renombrar…** con el alcance que elijas.
+
+El planificador automático (cada 30 min) solo escanea, identifica y planifica: **nunca
+renombra**.
+
+## Reanálisis y correcciones
+
+- `POST /api/run` con `{"steps":["match","plan"]}` reprocesa pendientes.
+- `POST /api/reset` con `{"what":"planned"}` desplanifica, con `{"what":"queue"}` vacía la cola.
+- La ficha de cada título permite **Refrescar datos**, **Re-identificar** (buscador de
+  candidatos) e **Ignorar título**.
+
+## API
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/status` | estado, contadores, claves, bibliotecas |
+| GET | `/api/library` | rejilla (`kind`, `lib`, `audience`, `missing`, `q`) |
+| GET | `/api/title/{id}` | ficha completa con reparto y episodios |
+| POST | `/api/run` | lanza `scan`/`match`/`plan` (+`queue`) |
+| POST | `/api/apply` | renombra (`all`, `library`, `audience`, `titles`) |
+| POST | `/api/episodes/scrape` | metadatos de episodios concretos |
+| GET | `/api/artwork/pending` | carpetas con arte incompleto |
+| POST | `/api/artwork/fetch` | descarga el arte que falte |
+| GET | `/api/jobs` | tareas en curso, progreso y cancelación |
+| GET | `/api/play/{id}` | streaming con `Range` (para vista previa) |
+
+## Identificación: orden de fuentes
+
+```
+metadatos locales (.plexmatch / tvshow.nfo / movie.nfo)
+      ↓ si no hay
+IMDb  (OMDb: título → imdbID → TMDB por imdb_id)
+      ↓
+TVDB  (búsqueda en español)
+      ↓
+TMDB / TVmaze
+      ↓
+MusicBrainz (música)
+```
+
+Los nombres de fichero se interpretan de forma tolerante: `S01E02`, `T03E05`, `1x02`,
+`Capítulo 7`, carpetas `S01`, `Temporada 3`, `3ª Temporada`, `Show S04`, y como último
+recurso el número inicial del fichero o su posición entre los no numerados.
+
+## Estructura
+
+```
+app/
+  config.py     ajustes, esquema SQLite, bibliotecas
+  parse.py      parser de nombres de release
+  template.py   plantillas de renombrado y tokens
+  providers.py  TMDB, IMDb/OMDb, TVDB, Fanart, MusicBrainz, TVmaze, AniList
+  localmeta.py  lectura de .plexmatch / NFO de otros scrapers
+  scan.py       recorrido de bibliotecas
+  match.py      identificación y caché
+  plan.py       rutas destino
+  apply.py      mover/renombrar, NFO, artwork, journal, undo
+  theme.py      theme.mp3
+  artwork.py    propuestas de carátulas
+  jobs.py       tareas concurrentes con cancelación
+  main.py       API FastAPI + planificador
+  static/       interfaz web
+```
+
+## Temas
+
+La interfaz usa el mismo sistema de diseño que otros proyectos del autor:
+**claro / oscuro / OLED** y 11 colores de acento, guardados en `localStorage`.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

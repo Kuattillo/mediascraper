@@ -1,0 +1,415 @@
+"""Emparejamiento de ficheros con metadatos oficiales."""
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+import re
+import time
+
+from . import config, localmeta, parse, scan
+from .providers import Providers, Result
+
+CACHE_TTL = 30 * 24 * 3600
+
+
+def _cache_get(key: str, conn=None):
+    own = conn is None
+    conn = conn or config.connect()
+    row = conn.execute("SELECT value, ts FROM match_cache WHERE key=?", (key,)).fetchone()
+    if own:
+        conn.close()
+    if not row or time.time() - (row["ts"] or 0) > CACHE_TTL:
+        return None
+    try:
+        return json.loads(row["value"])
+    except ValueError:
+        return None
+
+
+def _cache_put(key: str, value: dict, provider: str, conn=None) -> None:
+    own = conn is None
+    conn = conn or config.connect()
+    try:
+        conn.execute(
+            "INSERT INTO match_cache(key, value, provider, ts) VALUES (?,?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, ts=excluded.ts,"
+            " provider=excluded.provider",
+            (key, json.dumps(value, ensure_ascii=False), provider, time.time()),
+        )
+        conn.commit()
+    finally:
+        if own:
+            conn.close()
+
+
+def _asdict(res: Result) -> dict:
+    return dataclasses.asdict(res)
+
+
+def _from_dict(data: dict) -> Result:
+    """El payload guardado puede llevar claves extra (`via`, `episode_title`)."""
+    valid = {k: v for k, v in data.items() if k in Result.__dataclass_fields__}
+    res = Result(**valid)
+    if data.get("via"):
+        setattr(res, "via", data["via"])
+    return res
+
+
+def _primary(prov: Providers, kind: str, title: str, year: int | None) -> Result | None:
+    if kind == "movie":
+        res = prov.tmdb_search_movie(title, year)
+        if res is None:
+            art = prov.itunes_art(f"{title} {year or ''}".strip(), "movie")
+            if art:
+                res = Result(provider="itunes", kind="movie", title=title, year=year,
+                             poster=art, ids={"itunes": parse.title_key(title)[:40]},
+                             score=0.62, lang_used="es")
+        return res
+    if kind == "series":
+        return prov.tmdb_search_tv(title, year) or prov.tvmaze_search(title, year)
+    if kind == "anime":
+        res = prov.tmdb_search_tv(title, year) or prov.anilist_search(title, year)
+        if res and res.provider == "anilist":
+            res.kind = "anime"
+        return res
+    return None
+
+
+def _fallback(prov: Providers, kind: str, title: str, year: int | None):
+    """Título traducido que no aparece: sin año, idioma original (Wikipedia) y OMDb/IMDb."""
+    if year:
+        res = _primary(prov, kind, title, None)
+        if res and res.score >= 0.75:
+            return res, "sin-año"
+    try:
+        original = prov.wikipedia_original_title(title)
+    except Exception:  # noqa: BLE001
+        original = None
+    if original:
+        res = _primary(prov, kind, original, year) or _primary(prov, kind, original, None)
+        if res and res.score >= 0.7:
+            res.score = min(max(res.score, 0.8), 0.95)
+            return res, f"título original: {original}"
+    try:
+        imdb_hit = prov.imdb_search(title, year, kind)
+    except Exception:  # noqa: BLE001
+        imdb_hit = None
+    if imdb_hit:
+        res = prov.tmdb_find(imdb_hit.ids.get("imdb", ""), "imdb_id", kind) or imdb_hit
+        if res:
+            res.score = max(res.score, 0.9)
+            return res, f"IMDb {imdb_hit.ids.get('imdb', '')}"
+    hit = prov.omdb_search(title, year, kind)
+    if hit:
+        res = prov.tmdb_find_imdb(hit.get("imdbID", ""), kind)
+        if res:
+            res.score = max(res.score, 0.9)
+            return res, f"OMDb/IMDb {hit.get('imdbID')}"
+    return None, None
+
+
+def identify(prov: Providers, kind: str, title: str, year: int | None,
+             season: int | None = None, conn=None) -> Result | None:
+    ck = f"{kind}|{parse.title_key(title)}|{year or ''}|{config.LANG}"
+    cached = _cache_get(ck, conn)
+    if cached is not None:
+        return _from_dict(cached) if cached else None
+
+    res = _primary(prov, kind, title, year)
+    via = None
+    if res is None:
+        res, via = _fallback(prov, kind, title, year)
+    payload = _asdict(res) if res else {}
+    if payload and via:
+        payload["via"] = via
+    _cache_put(ck, payload, res.provider if res else "none", conn)
+    if res and via:
+        setattr(res, "via", via)
+    return res
+
+
+def _local_result(prov: Providers, folder: str, kind: str) -> Result | None:
+    """Si otro scraper ya identificó el título en disco, se confía en sus ids."""
+    local = localmeta.read_local(folder)
+    if not local:
+        return None
+    for key, source in (("tvdb", "tvdb_id"), ("tmdb", "tmdb_id"), ("imdb", "imdb_id")):
+        value = local.get(key)
+        if not value:
+            continue
+        res = prov.tmdb_find(value, source, kind)
+        if res:
+            res.ids.setdefault(key, str(value))
+            res.score = 1.0
+            setattr(res, "local_ids", True)
+            return res
+        if key == "tvdb" and kind != "movie":
+            res = prov.tvdb_series_by_id(str(value))
+            if res:
+                setattr(res, "local_ids", True)
+                return res
+    return None
+
+
+IMDB_RE = re.compile(r"(tt\d{7,9})")
+
+
+def _imdb_from_name(path: str) -> str | None:
+    m = IMDB_RE.search(path)
+    return m.group(1) if m else None
+
+
+LEADING_NUM = re.compile(r"^\s*(\d{1,3})\s*(?:[-._ ]|$)")
+
+
+def _guess_episode(path: str, info: dict) -> int | None:
+    """Último recurso: número al principio del nombre o posición entre los no numerados."""
+    if info.get("episode") is not None:
+        return info["episode"]
+    name = path.rsplit("/", 1)[-1]
+    m = LEADING_NUM.match(name)
+    if m and 0 < int(m.group(1)) < 400:
+        return int(m.group(1))
+    folder = os.path.dirname(path)
+    try:
+        hermanos = sorted(
+            f for f in os.listdir(folder)
+            if f.lower().endswith(tuple(config.VIDEO_EXT))
+            and not parse.is_episode_like(f))
+    except OSError:
+        return None
+    if len(hermanos) < 2:
+        return None
+    try:
+        return hermanos.index(name) + 1
+    except ValueError:
+        return None
+
+
+def _via(res: Result) -> str | None:
+    return getattr(res, "via", None)
+
+
+def is_ignored(conn, kind: str, title: str, year: int | None) -> bool:
+    key = f"{kind}|{parse.title_key(title)}|{year or ''}"
+    row = conn.execute("SELECT 1 FROM ignored_titles WHERE key=?", (key,)).fetchone()
+    if row:
+        return True
+    row = conn.execute("SELECT 1 FROM ignored_titles WHERE key=?",
+                       (f"{kind}|{parse.title_key(title)}|",)).fetchone()
+    return bool(row)
+
+
+def match_pending(limit: int = 500, progress=None, root_ids: list[int] | None = None,
+                  file_ids: list[int] | None = None, job=None) -> dict:
+    """Analiza ficheros en estado new/error y les asigna metadatos."""
+    prov = Providers()
+    stats = {"processed": 0, "matched": 0, "review": 0, "unmatched": 0, "music": 0}
+    conn = config.connect()
+    libs = {lib["id"]: lib for lib in config.libraries()}
+    try:
+        where = "status IN ('new','error')"
+        params: list = []
+        if root_ids:
+            where += f" AND root_id IN ({','.join('?' * len(root_ids))})"
+            params += root_ids
+        if file_ids:
+            where += f" AND id IN ({','.join('?' * len(file_ids))})"
+            params += file_ids
+        rows = conn.execute(
+            f"SELECT * FROM files WHERE {where} ORDER BY id LIMIT ?", params + [limit]
+        ).fetchall()
+        if job:
+            job.set_total(len(rows))
+        for row in rows:
+            if job:
+                job.check()
+                job.tick(1, row["name"][:60])
+            lib = libs.get(row["root_id"])
+            if not lib:
+                continue
+            stats["processed"] += 1
+            try:
+                _match_one(prov, conn, row, lib, stats)
+            except Exception as exc:  # noqa: BLE001
+                conn.execute("UPDATE files SET status='error', note=?, updated=? WHERE id=?",
+                             (f"{type(exc).__name__}: {exc}"[:400], time.time(), row["id"]))
+                stats["unmatched"] += 1
+            if progress and stats["processed"] % 20 == 0:
+                conn.commit()
+                progress(stats)
+            else:
+                conn.commit()
+        conn.commit()
+    finally:
+        conn.close()
+    return stats
+
+
+def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
+    path = row["path"]
+    kind = row["kind"]
+
+    if kind == "music":
+        if lib["kind"] != "music":
+            # audio suelto dentro de una biblioteca de vídeo (temas, extras): no es música
+            conn.execute("UPDATE files SET status='ignored', note='audio en biblioteca de vídeo'"
+                         " WHERE id=?", (row["id"],))
+            return
+        info = parse.parse_music(path)
+        album = info.get("album") or ""
+        artist = info.get("artist")
+        ck = f"album|{parse.title_key(artist or '')}|{parse.title_key(album)}"
+        cached = _cache_get(ck, conn)
+        if cached is None:
+            cached = prov.musicbrainz_album(artist, album, info.get("year"))
+            _cache_put(ck, cached, "musicbrainz", conn)
+        payload = {
+            "kind": "music",
+            "title": info.get("title"),
+            "artist": (cached or {}).get("artist") or artist,
+            "album": (cached or {}).get("title") or album,
+            "year": info.get("year") or int(((cached or {}).get("date") or "0000")[:4] or 0) or None,
+            "track": info.get("track"),
+            "cover": (cached or {}).get("cover"),
+            "mbid": (cached or {}).get("mbid"),
+            "confidence": 0.9 if cached else 0.55,
+        }
+        status = "matched" if payload["album"] and payload["title"] else "review"
+        conn.execute(
+            "UPDATE files SET status=?, title=?, year=?, media_key=?, provider=?,"
+            " confidence=?, payload=?, updated=? WHERE id=?",
+            (status, payload["album"], payload["year"],
+             f"mb:{payload.get('mbid') or payload['album']}", "musicbrainz",
+             payload["confidence"], json.dumps(payload, ensure_ascii=False),
+             time.time(), row["id"]),
+        )
+        stats["music"] += 1
+        stats["matched" if status == "matched" else "review"] += 1
+        return
+
+    root = lib["path"]
+    hint, folder_season = scan.series_hint(path, root)
+    info = parse.parse_name(row["name"], hint)
+
+    lib_kind = lib["kind"]
+    is_ep = bool(info.get("episode") is not None or info.get("season") is not None)
+    if lib_kind in ("series", "anime") or is_ep:
+        media_kind = "anime" if lib_kind == "anime" else "series"
+        hint_clean, hint_year = parse._strip_paren_year(hint or "")
+        hint_title = parse.clean_title(hint_clean) or hint_clean
+        title = (hint_title if hint else "") or (info.get("title") or "")
+        # Si la carpeta es genérica (temporadas sueltas), manda el nombre del fichero.
+        if hint and parse.season_folder_re(hint):
+            title = info.get("title") or hint
+        title = title.strip()
+        year = info.get("year") or hint_year
+        if is_ignored(conn, media_kind, title, year):
+            conn.execute("UPDATE files SET status='ignored', note='título ignorado' WHERE id=?",
+                         (row["id"],))
+            return
+        if year and title.endswith(f"({year})"):
+            title = title[: -len(f"({year})")].strip()
+        folder = os.path.dirname(path)
+        res = _local_result(prov, folder, "movie" if media_kind == "movie" else "series")
+        via_local = res is not None
+        imdb_hint = _imdb_from_name(path)
+        if res is None and imdb_hint:
+            res = prov.tmdb_find(imdb_hint, "imdb_id", "series") or prov.imdb_by_id(imdb_hint, "series")
+            if res:
+                res.score = max(res.score, 0.95)
+        if res is None and media_kind != "movie":
+            # IMDb primero: es donde están las miniseries que TMDB cataloga mal o a medias
+            cand = prov.imdb_search(title, year, "series")
+            if cand:
+                enriched = prov.tmdb_find(cand.ids["imdb"], "imdb_id", "series")
+                if enriched:
+                    enriched.ids.setdefault("imdb", cand.ids["imdb"])
+                    enriched.score = max(enriched.score, 0.92)
+                    res = enriched
+                else:
+                    res = cand
+        if res is None and media_kind != "movie":
+            cand = prov.tvdb_search_series(title, year)
+            if cand:
+                res = prov.tmdb_find(cand.ids["tvdb"], "tvdb_id", "series")
+                if res:
+                    res.ids.setdefault("tvdb", cand.ids["tvdb"])
+                    res.score = max(res.score, 0.9)
+                else:
+                    res = cand
+        if res is None:
+            res = identify(prov, media_kind, title, year, conn=conn)
+        if res is None:
+            conn.execute(
+                "UPDATE files SET status='unmatched', title=?, year=?, season=?, episode=?,"
+                " note='sin coincidencia', updated=? WHERE id=?",
+                (title, year, (info.get("season") if info.get("season") is not None
+                               else folder_season), info.get("episode"),
+                 time.time(), row["id"]),
+            )
+            stats["unmatched"] += 1
+            return
+        season = info.get("season")
+        if season is None:
+            season = folder_season
+        episode = info.get("episode")
+        if episode is None and season is not None:
+            episode = _guess_episode(path, info)
+        payload = _asdict(res)
+        if _via(res):
+            payload["via"] = _via(res)
+        if getattr(res, "local_ids", False):
+            payload["via"] = "metadatos locales"
+        elif res.provider == "imdb":
+            payload["via"] = "IMDb"
+        payload["episode_title"] = info.get("episode_title")
+        payload["episode_hint"] = info.get("episode")
+        confidence = res.score
+        if getattr(res, "local_ids", False):
+            confidence = 1.0
+        status = "matched" if confidence >= 0.8 else ("review" if confidence >= 0.55 else "unmatched")
+        conn.execute(
+            "UPDATE files SET status=?, title=?, year=?, season=?, episode=?,"
+            " media_key=?, provider=?, confidence=?, payload=?, updated=? WHERE id=?",
+            (status, res.title, res.year, season, episode,
+             res.media_key, res.provider, confidence,
+             json.dumps(payload, ensure_ascii=False), time.time(), row["id"]),
+        )
+        stats["matched" if status == "matched" else "review"] += 1
+        return
+
+    # Película
+    title = info.get("title") or parse.clean_title(row["name"])
+    year = info.get("year")
+    if is_ignored(conn, "movie", title, year):
+        conn.execute("UPDATE files SET status='ignored', note='título ignorado' WHERE id=?",
+                     (row["id"],))
+        return
+    res = _local_result(prov, os.path.dirname(path), "movie")
+    if res is None:
+        res = identify(prov, "movie", title, year, conn=conn)
+    if res is None:
+        conn.execute(
+            "UPDATE files SET status='unmatched', title=?, year=?, note='sin coincidencia',"
+            " updated=? WHERE id=?",
+            (title, year, time.time(), row["id"]),
+        )
+        stats["unmatched"] += 1
+        return
+    confidence = res.score
+    status = "matched" if confidence >= 0.8 else ("review" if confidence >= 0.55 else "unmatched")
+    payload = _asdict(res)
+    if _via(res):
+        payload["via"] = _via(res)
+    if getattr(res, "local_ids", False):
+        payload["via"] = "metadatos locales"
+        confidence = 1.0
+    conn.execute(
+        "UPDATE files SET status=?, title=?, year=?, media_key=?, provider=?, confidence=?,"
+        " payload=?, updated=? WHERE id=?",
+        (status, res.title, res.year, res.media_key, res.provider, confidence,
+         json.dumps(payload, ensure_ascii=False), time.time(), row["id"]),
+    )
+    stats["matched" if status == "matched" else "review"] += 1

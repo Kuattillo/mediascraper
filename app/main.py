@@ -1,0 +1,984 @@
+"""Mediascraper · API y UI web."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from urllib.parse import quote
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import apply as apply_mod
+from . import config, jobs, match, parse, plan, scan
+from . import template
+from .providers import Providers
+
+APP_DIR = Path(__file__).parent
+_stop = threading.Event()
+
+
+def _split_scope(body: dict) -> tuple[list[int] | None, list[int] | None]:
+    root_ids = file_ids = None
+    if body.get("library"):
+        root_ids = [int(body["library"])]
+    elif body.get("libraries"):
+        root_ids = [int(i) for i in body["libraries"]]
+    elif body.get("audience"):
+        root_ids = config.library_ids_for_audience(body["audience"]) or [-1]
+    if body.get("titles"):
+        file_ids = [int(i) for i in body["titles"]]
+    return root_ids, file_ids
+
+
+def _runner(job) -> None:
+    """Ejecuta los pasos de una tarea, informando del progreso y atendiendo la cancelación."""
+    root_ids = job.scope.get("root_ids")
+    file_ids = job.scope.get("file_ids")
+    limit = job.limit or 100000
+    for step in job.steps:
+        job.check()
+        job.done = 0
+        job.total = 0
+        if step == "scan":
+            job.say("escaneando bibliotecas")
+            scan.scan_all(root_ids=root_ids, job=job)
+        elif step == "match":
+            job.say("emparejando con los proveedores")
+            match.match_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
+        elif step == "plan":
+            job.say("calculando rutas destino")
+            plan.plan_all(root_ids=root_ids, file_ids=file_ids, job=job)
+        elif step == "apply":
+            job.say("renombrando ficheros")
+            apply_mod.apply_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
+        elif step == "artwork":
+            job.say("descargando artwork que falta")
+            apply_mod.fetch_missing_art(root_ids=root_ids, file_ids=file_ids, job=job)
+        elif step == "metadata":
+            job.say("escribiendo metadatos en las carpetas")
+            apply_mod.write_metadata_only(file_ids or [], job=job)
+    job.say("terminado")
+
+
+jobs.register("pipeline", _runner)
+
+
+def launch(label: str, steps: list[str], body: dict, limit: int | None = None,
+           queue: bool = False):
+    root_ids, file_ids = _split_scope(body)
+    return jobs.start("pipeline", label, steps, {"root_ids": root_ids, "file_ids": file_ids},
+                      limit=limit, queue=queue)
+
+
+async def _scheduler():
+    interval = max(300, int(config.get_setting("interval", str(config.SCAN_INTERVAL))))
+    if not config.get_setting("last_auto"):
+        config.set_setting("last_auto", str(time.time()))
+    while not _stop.is_set():
+        try:
+            if config.get_setting("auto", "1") == "1":
+                last = float(config.get_setting("last_auto", "0") or 0)
+                running = [j for j in jobs.JOBS.values() if j.status in ("running", "queued")]
+                if time.time() - last >= interval and not running:
+                    config.set_setting("last_auto", str(time.time()))
+                    await asyncio.to_thread(
+                        jobs.start, "pipeline", "escaneo automático",
+                        ["scan", "match", "plan"], {}, 400, True)
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config.init_db()
+    jobs.boot()
+    task = asyncio.create_task(_scheduler())
+    yield
+    _stop.set()
+    task.cancel()
+
+
+app = FastAPI(title="Mediascraper", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+
+_AUTH = os.getenv("MC_AUTH", "").strip()  # "usuario:contraseña" opcional
+
+
+@app.middleware("http")
+async def _basic_auth(request: Request, call_next):
+    if not _AUTH:
+        return await call_next(request)
+    import base64
+    header = request.headers.get("authorization", "")
+    if header.startswith("Basic "):
+        try:
+            user, _, pwd = base64.b64decode(header[6:]).decode().partition(":")
+            if f"{user}:{pwd}" == _AUTH:
+                return await call_next(request)
+        except Exception:  # noqa: BLE001
+            pass
+    return JSONResponse({"error": "no autorizado"}, status_code=401,
+                        headers={"WWW-Authenticate": 'Basic realm="Mediascraper"'})
+
+
+def _counts() -> dict:
+    with config.connect(busy=2000) as conn:
+        rows = conn.execute("SELECT status, COUNT(*) c FROM files GROUP BY status").fetchall()
+    return {r["status"]: r["c"] for r in rows}
+
+
+@app.get("/")
+def index():
+    return FileResponse(APP_DIR / "static" / "index.html")
+
+
+@app.get("/api/status")
+def status():
+    try:
+        counts = _counts()
+    except Exception:  # noqa: BLE001
+        counts = {}
+    return {
+        "mode": config.get_mode(),
+        "language": config.LANG,
+        "counts": counts,
+        "job": next((j for j in jobs.list_jobs()
+                     if j["status"] in ("running", "queued")), None),
+        "jobs": jobs.list_jobs(),
+        "keys": {
+            "tmdb": bool(config.get_key("tmdb")),
+            "jellyfin": bool(config.get_key("jellyfin")),
+            "tvdb": bool(config.get_key("tvdb")),
+            "fanart": bool(config.get_key("fanart")),
+            "omdb": bool(config.get_key("omdb")),
+        },
+        "themes": config.get_setting("themes", "1") == "1",
+        "movie_template": config.get_setting("movie_template", template.DEFAULT_MOVIE),
+        "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
+        "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
+        "auto": config.get_setting("auto", "1") == "1",
+        "libraries": config.libraries(),
+        "version": "1.0.0",
+    }
+
+
+@app.post("/api/run")
+async def run(request: Request):
+    """Pasos del pipeline. Filtros: library (id), audience (kids|adult), titles ([id])."""
+    body = await request.json()
+    steps = body.get("steps") or ["scan", "match", "plan"]
+    label = body.get("label") or _label_for(steps)
+    job = launch(label, steps, body, limit=body.get("limit"), queue=bool(body.get("queue")))
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.post("/api/apply")
+async def apply_selected(request: Request):
+    """Renombrado SIEMPRE explícito. Alcance: all | library | audience | titles."""
+    body = await request.json()
+    scope = body.get("scope") or "titles"
+    root_ids = file_ids = None
+    force = bool(body.get("force"))
+    libs = {l["id"]: l for l in config.libraries()}
+    if scope == "library":
+        root_ids = [int(body["library"])]
+        lib = libs.get(root_ids[0]) or {}
+        if not lib.get("restructure") and not force:
+            return {"ok": False, "detail": "esa ubicación está marcada como «no renombrar»: "
+                    "solo se scrapean metadatos. Confirma «forzar» si de verdad quieres "
+                    "renombrar sus ficheros."}
+    elif scope == "audience":
+        root_ids = config.library_ids_for_audience(body.get("audience") or "kids")
+        if not force:
+            root_ids = [i for i in root_ids if (libs.get(i) or {}).get("restructure")]
+    elif scope == "all":
+        root_ids = [i for i, l in libs.items() if l.get("restructure")] if not force else None
+        if root_ids == []:
+            return {"ok": False, "detail": "no hay ubicaciones reestructurables"}
+    else:
+        file_ids = [int(i) for i in (body.get("titles") or [])]
+        if not file_ids:
+            return {"ok": False, "detail": "sin ficheros seleccionados"}
+    config.set_setting("mode", "apply")
+    job = jobs.start("pipeline", "renombrado", ["apply"],
+                     {"root_ids": root_ids, "file_ids": file_ids},
+                     limit=body.get("limit") or 100000, queue=bool(body.get("queue")))
+    return {"ok": True, "job": job.as_dict()}
+
+
+CHUNK = 1024 * 1024
+MIME = {".mkv": "video/x-matroska", ".mp4": "video/mp4", ".avi": "video/x-msvideo",
+        ".m4v": "video/x-m4v", ".mov": "video/quicktime", ".ts": "video/mp2t",
+        ".webm": "video/webm", ".mp3": "audio/mpeg", ".flac": "audio/flac",
+        ".m4a": "audio/mp4", ".ogg": "audio/ogg"}
+
+
+@app.get("/api/play/{file_id}")
+def play(file_id: int, dl: int = 0, request: Request = None):
+    """Sirve el fichero con soporte de Range: el navegador lo reproduce o lo entrega al SO."""
+    with config.connect(busy=1500) as conn:
+        row = conn.execute("SELECT path, name FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return JSONResponse({"error": "no existe"}, status_code=404)
+    path = row["path"]
+    real = os.path.realpath(path)
+    roots = [os.path.realpath(lib["path"]) for lib in config.libraries()]
+    if not any(real.startswith(r + os.sep) for r in roots) or not os.path.isfile(real):
+        return JSONResponse({"error": "ruta no permitida"}, status_code=403)
+
+    size = os.path.getsize(real)
+    mime = MIME.get(os.path.splitext(real)[1].lower(), "application/octet-stream")
+    start, end = 0, size - 1
+    status = 200
+    headers = {"Accept-Ranges": "bytes", "Content-Type": mime,
+               "Content-Disposition": f'{"attachment" if dl else "inline"}; '
+                                      f'filename="{os.path.basename(real)}"'}
+    rng = request.headers.get("range") if request else None
+    if rng and rng.startswith("bytes="):
+        part = rng.split("=", 1)[1].split(",")[0]
+        a, _, b = part.partition("-")
+        if a.isdigit():
+            start = int(a)
+        if b.isdigit():
+            end = int(b)
+        end = min(end, size - 1)
+        if start > end:
+            return JSONResponse({"error": "rango inválido"}, status_code=416)
+        status = 206
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    headers["Content-Length"] = str(end - start + 1)
+
+    def iter_file():
+        with open(real, "rb") as fh:
+            fh.seek(start)
+            remaining = end - start + 1
+            while remaining > 0:
+                chunk = fh.read(min(CHUNK, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
+
+    return StreamingResponse(iter_file(), status_code=status, headers=headers, media_type=mime)
+
+
+@app.get("/api/artwork/pending")
+def artwork_pending():
+    return apply_mod.missing_art_counts()
+
+
+@app.post("/api/artwork/fetch")
+async def artwork_fetch(request: Request):
+    """Descarga el artwork que falte. Alcance: all | library | audience | titles."""
+    body = await request.json()
+    scope = body.get("scope") or "all"
+    root_ids = file_ids = None
+    if scope == "library":
+        root_ids = [int(body["library"])]
+    elif scope == "audience":
+        root_ids = config.library_ids_for_audience(body.get("audience") or "kids")
+    elif scope == "titles":
+        file_ids = [int(i) for i in (body.get("titles") or [])]
+        if not file_ids:
+            return {"ok": False, "detail": "sin títulos seleccionados"}
+    job = jobs.start("pipeline", "artwork faltante", ["artwork"],
+                     {"root_ids": root_ids, "file_ids": file_ids},
+                     limit=100000, queue=bool(body.get("queue")))
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.post("/api/settings")
+async def settings(request: Request):
+    body = await request.json()
+    for key in ("tmdb", "jellyfin_url", "jellyfin", "tvdb", "fanart", "omdb"):
+        if key in body:
+            config.set_setting(f"key.{key}", (body.get(key) or "").strip())
+    if (body.get("tmdb") or "").strip():
+        # Con clave nueva, los que quedaron sin coincidencia vuelven a la cola.
+        with config.connect() as conn:
+            conn.execute("UPDATE files SET status='new', media_key=NULL, target=NULL"
+                         " WHERE status IN ('unmatched','error')")
+            conn.commit()
+    if "mode" in body:
+        config.set_setting("mode", body["mode"] if body["mode"] in ("dry-run", "apply") else "dry-run")
+    if "interval" in body:
+        config.set_setting("interval", str(max(300, int(body["interval"]))))
+    if "auto" in body:
+        config.set_setting("auto", "1" if body["auto"] else "0")
+    for key in ("movie_template", "episode_template"):
+        if key in body and (body.get(key) or "").strip():
+            config.set_setting(key, body[key].strip())
+    if "themes" in body:
+        config.set_setting("themes", "1" if body["themes"] else "0")
+    return {"ok": True}
+
+
+@app.post("/api/libraries")
+async def set_libraries(request: Request):
+    body = await request.json()
+    libs = body.get("libraries") or []
+    for lib in libs:
+        if not lib.get("audience"):
+            return {"ok": False, "detail": "cada ubicación necesita indicar si es infantil o de adultos"}
+        if lib.get("kind") == "anime":
+            lib["kind"] = "series"
+    with config.connect() as conn:
+        # OJO: nunca borrar y recrear; los ficheros apuntan a libraries.id.
+        actuales = {r["path"]: dict(r) for r in conn.execute("SELECT * FROM libraries")}
+        vistos = set()
+        for lib in libs:
+            path = lib["path"].rstrip("/")
+            vistos.add(path)
+            if path in actuales:
+                prev = actuales[path]
+                conn.execute(
+                    "UPDATE libraries SET kind=?, label=?, audience=?, restructure=?, enabled=1"
+                    " WHERE id=?",
+                    (lib["kind"], lib.get("label") or prev["label"] or path,
+                     lib.get("audience") or prev["audience"],
+                     lib.get("restructure", prev["restructure"]), prev["id"]),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO libraries(path, kind, label, audience, restructure, enabled)"
+                    " VALUES (?,?,?,?,?,1)",
+                    (path, lib["kind"], lib.get("label") or path,
+                     lib.get("audience") or "adult", lib.get("restructure", 1)),
+                )
+        for path, prev in actuales.items():
+            if path in vistos:
+                continue
+            conn.execute("UPDATE files SET status='ignored', note='biblioteca retirada'"
+                         " WHERE root_id=?", (prev["id"],))
+            conn.execute("DELETE FROM libraries WHERE id=?", (prev["id"],))
+        conn.commit()
+    return {"ok": True, "libraries": config.libraries()}
+
+
+@app.get("/api/files")
+def files(status: str = "", q: str = "", limit: int = 100, offset: int = 0):
+    where, params = [], []
+    if status:
+        where.append("status IN (%s)" % ",".join("?" * len(status.split(","))))
+        params += status.split(",")
+    if q:
+        where.append("(name LIKE ? OR title LIKE ? OR path LIKE ?)")
+        params += [f"%{q}%"] * 3
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    with config.connect() as conn:
+        total = conn.execute(f"SELECT COUNT(*) c FROM files{clause}", params).fetchone()["c"]
+        rows = conn.execute(
+            f"SELECT id, path, name, kind, status, title, year, season, episode,"
+            f" confidence, target, note, provider FROM files{clause}"
+            f" ORDER BY id LIMIT ? OFFSET ?", params + [limit, offset],
+        ).fetchall()
+    return {"total": total, "items": [dict(r) for r in rows]}
+
+
+@app.get("/api/files/{file_id}")
+def file_detail(file_id: int):
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return JSONResponse({"error": "no existe"}, status_code=404)
+    item = dict(row)
+    try:
+        item["payload"] = json.loads(item.get("payload") or "{}")
+    except ValueError:
+        item["payload"] = {}
+    return item
+
+
+@app.post("/api/files/{file_id}/candidates")
+async def candidates(file_id: int, request: Request):
+    body = await request.json()
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"items": []}
+    kind = body.get("kind") or ("movie" if row["kind"] == "video" else "music")
+    title = body.get("title") or row["title"] or row["name"]
+    year = body.get("year") or row["year"]
+    prov = Providers()
+    return {"items": prov.search_candidates(kind, title, year)}
+
+
+@app.post("/api/files/{file_id}/choose")
+async def choose(file_id: int, request: Request):
+    body = await request.json()
+    cand = body.get("candidate") or {}
+    if not cand.get("title"):
+        return {"ok": False, "detail": "candidato inválido"}
+    prov = Providers()
+    kind = cand.get("kind") or "movie"
+    if cand.get("provider") == "tmdb":
+        full = (prov.tmdb_search_movie(cand["title"], cand.get("year")) if kind == "movie"
+                else prov.tmdb_search_tv(cand["title"], cand.get("year")))
+    else:
+        full = prov.tvmaze_search(cand["title"], cand.get("year"))
+    payload = json.loads(json.dumps(cand))
+    if full:
+        payload.update({
+            "ids": full.ids, "overview": full.overview or payload.get("overview"),
+            "genres": full.genres, "runtime": full.runtime, "rating": full.rating,
+            "poster": full.poster or payload.get("poster"), "fanart": full.fanart,
+            "logo": full.logo, "seasons": full.seasons,
+        })
+    payload["kind"] = kind
+    with config.connect() as conn:
+        conn.execute(
+            "UPDATE files SET status='matched', title=?, year=?, media_key=?, provider=?,"
+            " confidence=1.0, payload=?, note='elegido manualmente', updated=? WHERE id=?",
+            (payload.get("title"), payload.get("year"),
+             f"manual:{payload.get('title')}", payload.get("provider") or "manual",
+             json.dumps(payload, ensure_ascii=False), time.time(), file_id),
+        )
+        conn.commit()
+    plan_all = plan.plan_all()
+    return {"ok": True, "plan": plan_all}
+
+
+@app.post("/api/files/{file_id}/ignore")
+def ignore(file_id: int):
+    with config.connect() as conn:
+        conn.execute("UPDATE files SET status='ignored', updated=? WHERE id=?",
+                     (time.time(), file_id))
+        conn.commit()
+    return {"ok": True}
+
+
+@app.post("/api/files/{file_id}/season")
+async def set_season(file_id: int, request: Request):
+    body = await request.json()
+    with config.connect() as conn:
+        conn.execute("UPDATE files SET season=?, episode=?, status='matched' WHERE id=?",
+                     (body.get("season"), body.get("episode"), file_id))
+        conn.commit()
+    return {"ok": True, "plan": plan.plan_all()}
+
+
+@app.get("/api/ops")
+def ops(limit: int = 100):
+    with config.connect() as conn:
+        rows = conn.execute("SELECT * FROM ops ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/api/undo/{op_id}")
+def undo(op_id: int):
+    return apply_mod.undo(op_id)
+
+
+def _label_for(steps: list[str]) -> str:
+    names = {"scan": "escaneo", "match": "análisis", "plan": "plan", "apply": "renombrado",
+             "artwork": "artwork", "metadata": "metadatos"}
+    return " + ".join(names.get(s, s) for s in steps)
+
+
+@app.get("/api/jobs")
+def jobs_list():
+    return {"items": jobs.list_jobs()}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_detail(job_id: str):
+    job = jobs.get(job_id)
+    return job.as_dict() if job else JSONResponse({"error": "no existe"}, status_code=404)
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def job_cancel(job_id: str):
+    return {"ok": jobs.cancel(job_id)}
+
+
+@app.post("/api/reset")
+async def reset(request: Request):
+    """Desplanifica (planned→matched) o vacía la cola de nuevos."""
+    body = await request.json()
+    what = body.get("what") or "planned"
+    with config.connect() as conn:
+        if what == "planned":
+            n = conn.execute(
+                "UPDATE files SET status='matched', target=NULL, updated=? "
+                "WHERE status IN ('planned','conflict')", (time.time(),)).rowcount
+        elif what == "queue":
+            n = conn.execute(
+                "UPDATE files SET status='ignored', note='cola vaciada por el usuario',"
+                " updated=? WHERE status='new'", (time.time(),)).rowcount
+        else:
+            return {"ok": False, "detail": "alcance desconocido"}
+        conn.commit()
+    config.journal({"action": f"reset-{what}", "src": "", "dst": "", "detail": str(n)})
+    return {"ok": True, "files": n}
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "ts": time.time()}
+
+
+# --------------------------------------------------------------------- artwork
+ART_FILES = {
+    "poster": ("poster.jpg", ["poster.jpg", "folder.jpg", "cover.jpg"]),
+    "fanart": ("fanart.jpg", ["fanart.jpg", "backdrop.jpg", "background.jpg"]),
+    "logo": ("clearlogo.png", ["clearlogo.png", "logo.png"]),
+}
+
+
+def _media_dir(row) -> str:
+    """Carpeta donde viven los metadatos del título (serie -> carpeta de la serie).
+
+    Si el destino del plan aún no existe, se usa la carpeta actual del fichero.
+    """
+    path = row["target"] or row["path"]
+    d = os.path.dirname(path)
+    if row["season"] is not None and parse.is_season_folder(os.path.basename(d)):
+        d = os.path.dirname(d)
+    if not os.path.isdir(d):
+        src = os.path.dirname(row["path"])
+        if row["season"] is not None and parse.is_season_folder(os.path.basename(src)):
+            src = os.path.dirname(src)
+        if os.path.isdir(src):
+            return src
+    return d
+
+
+def _has_art(folder: str, atype: str) -> str | None:
+    for name in ART_FILES.get(atype, ("poster.jpg",))[1]:
+        full = os.path.join(folder, name)
+        if os.path.exists(full):
+            return full
+    return None
+
+
+@app.get("/api/thumb")
+def thumb(path: str):
+    real = os.path.realpath(path)
+    roots = [os.path.realpath(lib["path"]) for lib in config.libraries()]
+    if not any(real.startswith(r + os.sep) for r in roots) or not os.path.isfile(real):
+        return JSONResponse({"error": "ruta no permitida"}, status_code=403)
+    return FileResponse(real, headers={"Cache-Control": "max-age=86400"})
+
+
+ARTICLES = ("el ", "la ", "los ", "las ", "lo ", "un ", "una ", "unos ", "unas ",
+            "the ", "a ", "an ")
+
+
+def sort_title(text: str) -> str:
+    """Clave de orden: sin acentos, sin artículos iniciales y en minúsculas."""
+    t = parse.title_key(text or "")
+    for art in ARTICLES:
+        if t.startswith(art):
+            return t[len(art):].strip()
+    return t
+
+
+def first_letter(sort_key: str) -> str:
+    ch = (sort_key or " ")[:1]
+    return ch.upper() if ch.isalpha() else "#"
+
+
+@app.get("/api/library")
+def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
+            limit: int = 60, lib: int = 0, audience: str = "", letter: str = ""):
+    where = ["payload IS NOT NULL", "status NOT IN ('new','ignored','missing','unmatched','error')"]
+    params: list = []
+    if lib:
+        where.append("root_id = ?")
+        params.append(lib)
+    elif audience:
+        ids = config.library_ids_for_audience(audience)
+        where.append(f"root_id IN ({','.join('?' * len(ids))})" if ids else "root_id = -1")
+        params += ids
+    if q:
+        where.append("(title LIKE ? OR name LIKE ?)")
+        params += [f"%{q}%"] * 2
+    clause = " WHERE " + " AND ".join(where)
+    with config.connect() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM files{clause} ORDER BY title COLLATE NOCASE LIMIT 20000", params
+        ).fetchall()
+    libs = {lib["id"]: lib for lib in config.libraries()}
+    groups: dict = {}
+    for row in rows:
+        try:
+            payload = json.loads(row["payload"] or "{}")
+        except ValueError:
+            continue
+        k = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
+        if k == "anime":
+            k = "series"
+        if kind and k != kind:
+            continue
+        folder = _media_dir(row)
+        key = f"{k}|{parse.title_key(str(payload.get('title') or row['title'] or ''))}|{payload.get('year') or row['year']}"
+        if key in groups:
+            groups[key]["files"] += 1
+            if row["season"] is not None:
+                groups[key]["seasons"].add(row["season"])
+            continue
+        local = _has_art(folder, "poster") if os.path.isdir(folder) else None
+        remote = payload.get("poster")
+        if remote and "/original/" in remote:
+            remote = remote.replace("/original/", "/w342/")
+        groups[key] = {
+            "id": row["id"],
+            "title": payload.get("title") or row["title"] or row["name"],
+            "year": payload.get("year") or row["year"],
+            "kind": k,
+            "status": row["status"],
+            "season": row["season"],
+            "episode": row["episode"],
+            "files": 1,
+            "seasons": {row["season"]} if row["season"] is not None else set(),
+            "poster": (f"/api/thumb?path={quote(local, safe='')}&v={int(os.path.getmtime(local))}"
+                       if local else remote),
+            "has_poster": bool(local),
+            "library": (libs.get(row["root_id"]) or {}).get("label", ""),
+            "library_id": row["root_id"],
+            "audience": (libs.get(row["root_id"]) or {}).get("audience", "adult"),
+            "folder": folder,
+        }
+
+    items = []
+    for g in groups.values():
+        if missing and g["has_poster"]:
+            continue
+        seasons = sorted(s for s in g.pop("seasons") if s is not None)
+        g["seasons"] = seasons
+        g["episodes"] = g["files"]
+        items.append(g)
+
+    if q:
+        needle = parse.title_key(q)
+        items = [i for i in items
+                 if needle in parse.title_key(i["title"] or "")
+                 or needle in sort_title(i["title"])]
+    for it in items:
+        it["sort"] = sort_title(it["title"])
+        it["letter"] = first_letter(it["sort"])
+    items.sort(key=lambda i: (i["letter"] == "#", i["sort"], i["year"] or 0))
+
+    letters: dict[str, int] = {}
+    for it in items:
+        letters[it["letter"]] = letters.get(it["letter"], 0) + 1
+
+    if letter:
+        want = letter.upper()
+        items = [i for i in items if i["letter"] == want]
+
+    total = len(items)
+    page = items[offset:offset + limit]
+    return {"total": total, "items": page, "offset": offset,
+            "missing": sum(1 for i in items if not i["has_poster"]),
+            "letters": letters, "alphabet_total": sum(letters.values())}
+
+
+@app.get("/api/files/{file_id}/artwork")
+def artwork_candidates(file_id: int, type: str = "poster"):
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"items": []}
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except ValueError:
+        payload = {}
+    kind = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
+    ids = payload.get("ids") or {}
+    from . import artwork as art
+    return {"items": art.candidates(Providers(), kind, ids, type),
+            "current": _has_art(_media_dir(row), type)}
+
+
+@app.post("/api/files/{file_id}/artwork")
+async def set_artwork(file_id: int, request: Request):
+    body = await request.json()
+    atype = body.get("type") or "poster"
+    url = (body.get("url") or "").strip()
+    if atype not in ART_FILES or not url.startswith("http"):
+        return {"ok": False, "detail": "petición inválida"}
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "fichero desconocido"}
+    folder = _media_dir(row)
+    os.makedirs(folder, exist_ok=True)
+    dest = os.path.join(folder, ART_FILES[atype][0])
+    if os.path.exists(dest):
+        backup = f"{dest}.bak-{int(time.time())}"
+        try:
+            os.replace(dest, backup)
+        except OSError as exc:
+            return {"ok": False, "detail": f"no se pudo apartar la anterior: {exc}"}
+    from .providers import download
+    from pathlib import Path
+    if not download(url, Path(dest)):
+        return {"ok": False, "detail": "no se pudo descargar la imagen"}
+    with config.connect() as conn:
+        conn.execute(
+            "INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
+            (time.time(), "artwork", url, dest, "ok", atype),
+        )
+        conn.commit()
+    config.journal({"action": "artwork", "src": url, "dst": dest})
+    return {"ok": True, "path": dest}
+
+
+# --------------------------------------------------------------- ignorar título
+@app.post("/api/files/{file_id}/ignore-title")
+async def ignore_title(file_id: int, request: Request):
+    """Ignora el título completo (todas sus copias y episodios futuros)."""
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "fichero desconocido"}
+    payload = json.loads(row["payload"] or "{}")
+    kind = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
+    title = payload.get("title") or row["title"] or ""
+    year = payload.get("year") or row["year"]
+    key = f"{kind}|{parse.title_key(title)}|{year or ''}"
+    with config.connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO ignored_titles(key,title,kind,media_key,ts)"
+            " VALUES (?,?,?,?,?)",
+            (key, title, kind, row["media_key"], time.time()),
+        )
+        n = conn.execute(
+            "UPDATE files SET status='ignored', note='título ignorado'"
+            " WHERE media_key=? OR (lower(title)=lower(?) AND (year=? OR year IS NULL))",
+            (row["media_key"], title, year),
+        ).rowcount
+        conn.commit()
+    config.journal({"action": "ignore-title", "src": title, "dst": key})
+    return {"ok": True, "files": n}
+
+
+@app.get("/api/ignored")
+def ignored_list():
+    with config.connect() as conn:
+        rows = conn.execute("SELECT * FROM ignored_titles ORDER BY ts DESC").fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/api/ignored/restore")
+async def ignored_restore(request: Request):
+    body = await request.json()
+    key = body.get("key") or ""
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM ignored_titles WHERE key=?", (key,)).fetchone()
+        if not row:
+            return {"ok": False, "detail": "no existe"}
+        conn.execute("DELETE FROM ignored_titles WHERE key=?", (key,))
+        n = conn.execute(
+            "UPDATE files SET status='new', media_key=NULL, target=NULL, payload=NULL"
+            " WHERE status='ignored' AND (media_key=? OR lower(title)=lower(?))",
+            (row["media_key"], row["title"]),
+        ).rowcount
+        conn.commit()
+    return {"ok": True, "files": n}
+
+
+# ------------------------------------------------------------------- temas
+@app.post("/api/files/{file_id}/theme")
+def fetch_theme(file_id: int):
+    from . import theme as theme_mod
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "fichero desconocido"}
+    payload = json.loads(row["payload"] or "{}")
+    name = theme_mod.write_theme(payload, _media_dir(row), force=True)
+    return {"ok": bool(name), "file": name,
+            "detail": "" if name else "sin tema disponible en las fuentes"}
+
+
+@app.post("/api/themes/bulk")
+def themes_bulk(limit: int = 40):
+    """Descarga temas que falten en carpetas de títulos ya emparejados."""
+    from . import theme as theme_mod
+    with config.connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM files WHERE status IN ('applied','ok','planned')"
+            " AND payload IS NOT NULL GROUP BY media_key LIMIT ?", (limit,)
+        ).fetchall()
+    done, skipped = 0, 0
+    for row in rows:
+        folder = _media_dir(row)
+        if not os.path.isdir(folder) or os.path.exists(os.path.join(folder, "theme.mp3")):
+            skipped += 1
+            continue
+        try:
+            if theme_mod.write_theme(json.loads(row["payload"] or "{}"), folder):
+                done += 1
+            else:
+                skipped += 1
+        except Exception:  # noqa: BLE001
+            skipped += 1
+    return {"ok": True, "downloaded": done, "skipped": skipped}
+
+
+# ------------------------------------------------------------ ficha de título
+DETAILS_TTL = 24 * 3600
+
+
+def _details_cache_get(key: str):
+    with config.connect() as conn:
+        row = conn.execute("SELECT value, ts FROM details_cache WHERE key=?", (key,)).fetchone()
+    if not row or time.time() - (row["ts"] or 0) > DETAILS_TTL:
+        return None
+    try:
+        return json.loads(row["value"])
+    except ValueError:
+        return None
+
+
+def _details_cache_put(key: str, value: dict) -> None:
+    with config.connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO details_cache(key,value,ts) VALUES (?,?,?)",
+                     (key, json.dumps(value, ensure_ascii=False), time.time()))
+        conn.commit()
+
+
+@app.get("/api/title/{file_id}")
+def title_sheet(file_id: int, force: int = 0):
+    """Ficha completa: datos, reparto, equipo y estado de cada episodio."""
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return JSONResponse({"error": "no existe"}, status_code=404)
+    payload = json.loads(row["payload"] or "{}")
+    kind = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
+    ids = payload.get("ids") or {}
+    tmdb_id = ids.get("tmdb")
+
+    details: dict = {}
+    if tmdb_id:
+        ck = f"{kind}:{tmdb_id}"
+        if not force:
+            details = _details_cache_get(ck) or {}
+        if not details:
+            prov = Providers()
+            details = (prov.tv_full(tmdb_id) if kind != "movie" else prov.movie_full(tmdb_id)) or {}
+            if details:
+                _details_cache_put(ck, details)
+
+    # --- episodios de esta serie / fichero único
+    media_key = row["media_key"]
+    with config.connect() as conn:
+        files = (conn.execute("SELECT * FROM files WHERE media_key=? ORDER BY season, episode",
+                              (media_key,)).fetchall() if media_key else [row])
+    STATUS_MAP = {
+        "applied": "scrapeado", "ok": "scrapeado", "planned": "identificado",
+        "matched": "identificado", "review": "pendiente", "unmatched": "pendiente",
+        "ignored": "ignorado", "duplicate": "duplicado", "conflict": "conflicto",
+        "missing": "perdido", "new": "pendiente", "error": "error",
+    }
+    by_season: dict[int, list] = {}
+    for f in files:
+        s_ = f["season"] if f["season"] is not None else 0
+        by_season.setdefault(s_, []).append({
+            "file_id": f["id"],
+            "episode": f["episode"],
+            "name": f["name"],
+            "title": json.loads(f["payload"] or "{}").get("episode_title") or "",
+            "status": f["status"],
+            "state": STATUS_MAP.get(f["status"], f["status"]),
+            "path": f["path"],
+        })
+
+    seasons_out = []
+    counts = {"scrapeado": 0, "identificado": 0, "pendiente": 0, "faltante": 0}
+    expected = {s["season"]: s["episodes"] for s in details.get("seasons", []) if s.get("season") is not None}
+    for snum in sorted(set(list(by_season.keys()) + list(expected.keys()))):
+        eps = by_season.get(snum, [])
+        have = {e["episode"] for e in eps if e["episode"] is not None}
+        total = max([expected.get(snum) or 0] + [max(have) if have else 0])
+        missing = [n for n in range(1, total + 1) if n not in have]
+        for n in missing:
+            eps.append({"file_id": None, "episode": n, "name": "", "title": "",
+                        "status": "absent", "state": "faltante", "path": ""})
+        eps.sort(key=lambda e: (e["episode"] is None, e["episode"] or 0))
+        for e in eps:
+            counts[e["state"]] = counts.get(e["state"], 0) + 1
+        seasons_out.append({"season": snum, "expected": total, "episodes": eps})
+
+    folder = _media_dir(row)
+    local_art = {}
+    for atype in ("poster", "fanart", "logo"):
+        found = _has_art(folder, atype) if os.path.isdir(folder) else None
+        local_art[atype] = (f"/api/thumb?path={quote(found, safe='')}&v={int(os.path.getmtime(found))}"
+                            if found else None)
+
+    return {
+        "file_id": row["id"],
+        "kind": kind,
+        "payload": payload,
+        "details": details,
+        "local": local_art,
+        "seasons": seasons_out,
+        "counts": counts,
+        "library": (scan.library_for(row["root_id"]) or {}).get("label", ""),
+        "path": row["path"],
+        "target": row["target"],
+        "status": row["status"],
+    }
+
+
+@app.post("/api/files/{file_id}/refresh")
+def refresh_title(file_id: int):
+    """Vuelve a identificar el título y recarga su ficha desde cero."""
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "no existe"}
+    payload = json.loads(row["payload"] or "{}")
+    kind = payload.get("kind") or "movie"
+    title = payload.get("title") or row["title"] or row["name"]
+    year = payload.get("year") or row["year"]
+    ids = payload.get("ids") or {}
+
+    key = f"{kind}|{parse.title_key(title)}|{year or ''}|{config.LANG}"
+    with config.connect() as conn:
+        conn.execute("DELETE FROM match_cache WHERE key=?", (key,))
+        if ids.get("tmdb"):
+            conn.execute("DELETE FROM details_cache WHERE key=?", (f"{kind}:{ids['tmdb']}",))
+        conn.commit()
+
+    prov = Providers()
+    res = match.identify(prov, "movie" if kind == "movie" else kind, title, year)
+    if not res:
+        return {"ok": False, "detail": "sin coincidencia; usa «Re-identificar»"}
+    new_payload = __import__("dataclasses").asdict(res)
+    with config.connect() as conn:
+        conn.execute(
+            "UPDATE files SET payload=?, title=?, year=?, media_key=?, provider=?,"
+            " confidence=?, updated=? WHERE media_key=? OR id=?",
+            (json.dumps(new_payload, ensure_ascii=False), res.title, res.year,
+             res.media_key, res.provider, res.score, time.time(),
+             row["media_key"], file_id),
+        )
+        conn.commit()
+    plan.plan_all(file_ids=None)
+    return {"ok": True, "title": res.title, "year": res.year}
+
+
+@app.post("/api/episodes/scrape")
+async def scrape_episodes(request: Request):
+    """Scrapea los episodios indicados: metadatos y artwork en su carpeta actual."""
+    body = await request.json()
+    ids = [int(i) for i in (body.get("titles") or [])]
+    if not ids:
+        return {"ok": False, "detail": "sin episodios seleccionados"}
+    config.set_setting("mode", "apply")
+    job = jobs.start("pipeline", f"scrapeo de {len(ids)} episodios", ["metadata"],
+                     {"file_ids": ids}, limit=10000, queue=bool(body.get("queue")))
+    return {"ok": True, "job": job.as_dict()}
