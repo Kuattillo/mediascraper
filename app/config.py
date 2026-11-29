@@ -131,15 +131,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE libraries ADD COLUMN audience TEXT NOT NULL DEFAULT 'adult'")
         if "restructure" not in cols:
             conn.execute("ALTER TABLE libraries ADD COLUMN restructure INTEGER NOT NULL DEFAULT 1")
-        # SUS carpetas curadas (PELIS / DIBUJOS) no se reestructuran por defecto.
-        conn.execute("UPDATE libraries SET restructure=0 WHERE upper(substr(path, -5))='PELIS'"
-                     " OR upper(substr(path, -7))='DIBUJOS'")
-        conn.execute("UPDATE libraries SET kind='series' WHERE kind='anime'")
-        # Infantil por defecto: PELIS y DIBUJOS (criterio de Carlos).
         for lib in DEFAULT_LIBRARIES:
-            if lib["path"].rstrip("/").split("/")[-1].upper() in ("PELIS", "DIBUJOS"):
-                conn.execute("UPDATE libraries SET audience='kids' WHERE path=? AND audience='adult'",
-                             (lib["path"],))
+            if lib.get("restructure") == 0:
+                conn.execute("UPDATE libraries SET restructure=0 WHERE path=?", (lib["path"],))
+        conn.execute("UPDATE libraries SET kind='series' WHERE kind='anime'")
         for lib in DEFAULT_LIBRARIES:
             conn.execute(
                 "INSERT OR IGNORE INTO libraries(path, kind, label) VALUES (?,?,?)",
