@@ -1,0 +1,43 @@
+# Despliegue con la imagen ya publicada en GitHub Container Registry.
+# No compila nada: descarga ghcr.io/kuattillo/mediascraper y arranca.
+#
+#   cp .env.example .env
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Para fijar una versión concreta, cambia :latest por :1.0.0 (o la que quieras).
+
+services:
+  mediascraper:
+    image: ghcr.io/kuattillo/mediascraper:latest
+    container_name: mediascraper
+    pull_policy: always            # busca imagen nueva en cada arranque
+    network_mode: host             # uvicorn escucha en el puerto 8890
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Madrid}
+      - MC_LANG=${MC_LANG:-es-ES}
+      - MC_FALLBACK_LANG=${MC_FALLBACK_LANG:-en-US}
+      - MC_SCAN_INTERVAL=${MC_SCAN_INTERVAL:-1800}
+      - MC_AUTH=${MC_AUTH:-}
+    volumes:
+      - ./data:/data
+      # adapta estas rutas a tus bibliotecas
+      - /mnt/peliculas:/mnt/peliculas
+      - /mnt/series:/mnt/series
+    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8890/api/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    labels:
+      # etiquetas que leen Dockhand, Portainer, Watchtower y similares
+      org.opencontainers.image.title: "Mediascraper"
+      org.opencontainers.image.description: "Scraper y organizador de bibliotecas multimedia para Plex y Jellyfin"
+      org.opencontainers.image.source: "https://github.com/Kuattillo/mediascraper"
+      org.opencontainers.image.licenses: "MIT"
+      com.centurylinklabs.watchtower.enable: "true"

@@ -1,5 +1,14 @@
 # Cambios
 
+## Sin publicar
+
+### Distribución
+- Imagen publicada en GitHub Container Registry: `ghcr.io/kuattillo/mediascraper`.
+- `docker-compose.prod.yml` para desplegar sin compilar, con `pull_policy: always`.
+- Construcción automática multi-arquitectura (amd64/arm64) en cada push a `main` y en cada tag.
+- `HEALTHCHECK` y etiquetas OCI para que Dockhand, Portainer o Watchtower detecten versiones nuevas.
+- Manual de uso (`MANUAL.md`) y capturas en `docs/`.
+
 ## 1.0.0 — 2026-11-29
 
 Primera versión pública.

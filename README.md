@@ -45,7 +45,43 @@ con metadatos, carátulas y tema musical.
 - Cada ubicación puede marcarse como **«No renombrar»**: allí solo se escriben metadatos.
 - Todo movimiento queda en el registro (`ops` + `journal.jsonl`) y se puede **deshacer**.
 
-## Instalación con Docker
+## Instalación rápida (imagen publicada)
+
+No hace falta compilar ni clonar el código: la imagen se publica en GitHub Container Registry
+en cada cambio de `main` y en cada etiqueta de versión.
+
+```bash
+curl -O https://raw.githubusercontent.com/Kuattillo/mediascraper/main/docker-compose.prod.yml
+curl -O https://raw.githubusercontent.com/Kuattillo/mediascraper/main/.env.example
+mv .env.example .env      # revisa PUID/PGID/TZ y las rutas
+docker compose -f docker-compose.prod.yml up -d
+```
+
+```yaml
+services:
+  mediascraper:
+    image: ghcr.io/kuattillo/mediascraper:latest   # o :1.0.0 para fijar versión
+    pull_policy: always
+    network_mode: host
+    volumes:
+      - ./data:/data
+      - /mnt/peliculas:/mnt/peliculas
+      - /mnt/series:/mnt/series
+    restart: always
+```
+
+La imagen es multi-arquitectura (`linux/amd64` y `linux/arm64`), lleva `HEALTHCHECK` y las
+etiquetas OCI de origen, así que **Dockhand, Portainer, Watchtower o Komodo** detectan las
+actualizaciones y pueden redesplegar el stack sin tocar nada.
+
+Para actualizar a mano:
+
+```bash
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
+
+## Instalación desde el código
 
 ```bash
 git clone https://github.com/Kuattillo/mediascraper.git
@@ -56,7 +92,7 @@ docker compose up -d --build
 
 La interfaz queda en `http://IP-DEL-SERVIDOR:8890`.
 
-### compose.yaml de ejemplo
+### compose.yaml de ejemplo (compilando en local)
 
 ```yaml
 services:
