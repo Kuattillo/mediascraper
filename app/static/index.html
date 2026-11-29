@@ -1375,7 +1375,7 @@ $("#btnRenameLib").onclick = ()=>{
 
 $$("nav.tabs button").forEach(b=>b.onclick=()=>{
   $$("nav.tabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["library","queue","plan","activity","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
+  ["library","queue","review","plan","activity","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();

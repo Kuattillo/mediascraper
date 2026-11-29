@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.4.1 — 2026-11-29
+
+- La pestaña **Revisar** no se mostraba al pulsarla (quedaba oculta por la lista de secciones
+  del conmutador de pestañas).
+
 ## 1.4.0 — 2026-11-29
 
 ### Revisión asistida
