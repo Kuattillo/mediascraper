@@ -38,19 +38,9 @@ SKIP_EXT = {".nfo", ".jpg", ".jpeg", ".png", ".srt", ".sub", ".idx", ".ass",
             ".!qB", ".tmp", ".url", ".sfv", ".md5"}
 
 # Bibliotecas por defecto: se siembran la primera vez y luego manda la BD.
-DEFAULT_LIBRARIES = [
-    {"path": "/mnt/media/PELIS", "kind": "movie", "label": "NAS1 · PELIS"},
-    {"path": "/mnt/media/PELICULAS", "kind": "movie", "label": "NAS1 · PELICULAS"},
-    {"path": "/mnt/media/Cortos", "kind": "movie", "label": "NAS1 · Cortos"},
-    {"path": "/mnt/media/SERIESTV", "kind": "series", "label": "NAS1 · SERIESTV"},
-    {"path": "/mnt/media/SERIESTV2", "kind": "series", "label": "NAS1 · SERIESTV2"},
-    {"path": "/mnt/media/DIBUJOS", "kind": "anime", "label": "NAS1 · DIBUJOS"},
-    {"path": "/mnt/media5/SERIESTV", "kind": "series", "label": "NAS2 · SERIESTV"},
-    {"path": "/mnt/media2/SERIESTV", "kind": "series", "label": "Elements · SERIESTV"},
-    {"path": "/mnt/media3/SERIES", "kind": "series", "label": "Seagate · SERIES"},
-    {"path": "/mnt/media3/DIBUJOS", "kind": "anime", "label": "Seagate · DIBUJOS"},
-    {"path": "/mnt/media4/SERIES", "kind": "series", "label": "Toshiba · SERIES"},
-]
+# Se siembran la primera vez; después manda la base de datos.
+# Cada instalación añade sus rutas desde Ajustes → Bibliotecas.
+DEFAULT_LIBRARIES: list[dict] = []
 
 _lock = threading.RLock()
 

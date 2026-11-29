@@ -9,6 +9,10 @@ con metadatos, carátulas y tema musical.
 
 ![Biblioteca](docs/biblioteca.png)
 
+## Documentación
+
+- **[Manual de uso](MANUAL.md)** — cada pantalla, el flujo completo y resolución de problemas.
+
 ## Qué hace
 
 - **Escanea** varias raíces (NFS, SMB, discos locales) y detecta altas, cambios y bajas.
@@ -44,7 +48,7 @@ con metadatos, carátulas y tema musical.
 ## Instalación con Docker
 
 ```bash
-git clone https://github.com/Kuatto/mediascraper.git
+git clone https://github.com/Kuattillo/mediascraper.git
 cd mediascraper
 cp .env.example .env      # revisa PUID/PGID/TZ y las rutas
 docker compose up -d --build

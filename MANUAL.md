@@ -1,0 +1,252 @@
+# Manual de uso
+
+Guía práctica de Mediascraper, de cero a biblioteca ordenada. Para la instalación rápida
+consulta el [README](README.md); aquí está el detalle de cada pantalla y cada decisión.
+
+---
+
+## 1. Antes de empezar
+
+Necesitas:
+
+- Docker y Docker Compose en el servidor.
+- Acceso de lectura (y escritura, si vas a renombrar) a las carpetas de tu biblioteca.
+- Una clave de **TMDB** (obligatoria para películas) y, recomendables, **TVDB**, **Fanart.tv**
+  y **OMDb**. Los enlaces para conseguirlas están en el README.
+
+> Mediascraper no necesita que Plex o Jellyfin estén parados. Trabaja sobre los ficheros y
+> escribe metadatos que ambos leen; el único efecto visible es que sus bibliotecas
+> refrescarán esa información.
+
+## 2. Primer arranque
+
+```bash
+cp .env.example .env
+# edita PUID/PGID (id -u / id -g en el servidor) y TZ
+docker compose up -d --build
+```
+
+Abre `http://IP:8890`. Verás la cabecera con el logo y tres zonas: contadores, pestañas y
+la rejilla.
+
+Si en la cabecera aparece **«Falta la clave de TMDB»**, ve a *Ajustes → Claves de API* y
+pégala. Las claves se guardan en la base de datos (`/data`), así que sobreviven a
+reinicios y no hace falta tocar el compose.
+
+## 3. Declarar bibliotecas
+
+*Ajustes → Bibliotecas*. Cada fila es una ubicación con cuatro datos:
+
+| Campo | Qué significa |
+|---|---|
+| **Ruta** | Ruta **dentro del contenedor** (debe coincidir con un volumen del compose) |
+| **Tipo** | `movie` (películas), `series` (series, anime y dibujos), `music` (música) |
+| **Audiencia** | `infantil` o `adultos` — obligatorio, se usa para filtrar |
+| **No renombrar** | Solo escribe metadatos en esa ubicación; los vídeos no se mueven ni renombran |
+
+«No renombrar» está pensado para carpetas cuyo orden ya es una decisión tuya. No impide
+scrapear ni descargar carátulas: solo bloquea el renombrado, y si lo intentas desde el
+botón de esa ubicación te pedirá una confirmación extra.
+
+## 4. El flujo de trabajo
+
+### 4.1 Escanear
+
+Botón **Escanear**. Recorre todas las raíces y apunta tamaño y fecha de cada fichero.
+Detecta altas, cambios y bajas (marca `missing`, nunca borra registros).
+
+Un escaneo completo de 40.000 ficheros sobre NFS tarda un par de minutos. Se puede
+cancelar desde el panel de tareas.
+
+### 4.2 Analizar
+
+Botón **Analizar**. Identifica cada fichero pendiente con esta cadena:
+
+```
+metadatos locales  →  IMDb (OMDb)  →  TVDB  →  TMDB  →  TVmaze
+```
+
+- **Metadatos locales**: si la carpeta tiene `.plexmatch`, `tvshow.nfo` o `movie.nfo` con
+  identificadores, se usan tal cual y el título queda con confianza 1.0. La etiqueta de la
+  ficha dirá «metadatos locales».
+- **IMDb**: busca por título, obtiene el `imdbID` y enriquece con TMDB. Es la vía para
+  miniseries y títulos que TMDB cataloga con otro nombre.
+- **TVDB**: búsqueda en español, útil cuando el título traducido no aparece en TMDB.
+
+Cada fichero acaba en uno de estos estados:
+
+| Estado | Significado |
+|---|---|
+| `matched` | Identificado con confianza suficiente |
+| `review` | Identificado, pero con dudas — revísalo |
+| `unmatched` | Sin coincidencia; búscalo a mano o ignóralo |
+| `duplicate` | Ya hay otra copia de ese título en la misma biblioteca |
+| `ignored` | Excluido a propósito |
+
+### 4.3 Calcular plan
+
+Botón **Calcular plan**. Genera la ruta destino de cada fichero identificado, respetando la
+plantilla y la estructura Plex/Jellyfin. **No toca nada en disco**: es una propuesta.
+
+Estados resultantes: `planned` (hay destino), `ok` (ya está en su sitio), `conflict` (el
+destino está ocupado), `duplicate`.
+
+### 4.4 Revisar
+
+Pestaña **Biblioteca**: rejilla de carátulas, buscador y abecedario lateral (salta a la
+letra, no filtra). El filtro «Sin carátula» sirve para localizar lo que falta.
+
+Al pulsar una tarjeta se abre la **ficha**:
+
+- Cabecera con fondo, cartel, año, estado, nota y géneros.
+- Contadores: scrapeados, identificados, pendientes, faltantes e ignorados.
+- Argumento, reparto con foto y personaje, equipo (dirección, guion, producción, música),
+  cadena y estudio.
+- Temporadas desplegables con cada episodio y su estado.
+- Botones: **Reproducir** (abre el fichero), **VLC**, **Refrescar datos**,
+  **Re-identificar**, **Scrapear seleccionados**, **Cartel**, **Fondo**, **Descargar
+  artwork**, **Tema**, **Ignorar título**.
+
+### 4.5 Renombrar
+
+Solo cuando tú lo decides. Cuatro alcances:
+
+| Botón | Alcance |
+|---|---|
+| **Renombrar…** (cabecera) | Todo el plan, salvo ubicaciones «No renombrar» |
+| **Renombrar ubicación** | Solo la ubicación elegida en el desplegable |
+| **Renombrar selección** | Las tarjetas marcadas con la casilla |
+| Botón en la ficha | Ese título |
+
+Si la tarea supera 2.000 ficheros, se ofrece **Ejecutar ahora / Encolar / Cancelar**.
+
+---
+
+## 5. Tareas
+
+Cada acción abre un panel a la derecha (no tapa el contenido) con:
+
+- Barra de progreso y contador `hechos / total`.
+- El fichero que está procesando en ese momento.
+- Tiempo transcurrido y **Cancelar**.
+
+Se ejecutan hasta **3 en paralelo**. Las que llegan cuando ya hay tres esperan en cola.
+
+> El planificador automático (cada 30 min, configurable) solo escanea, identifica y
+> planifica. **Nunca renombra.**
+
+---
+
+## 6. Plantillas de renombrado
+
+*Ajustes → Plantillas*. Definen el **nombre del fichero**; la carpeta del título siempre es
+`Título (Año)` porque Plex y Jellyfin la necesitan así.
+
+Tokens disponibles:
+
+| Token | Ejemplo |
+|---|---|
+| `{title}` `{original_title}` | `Envidiosa` |
+| `{year}` | `2024` |
+| `{season:02}` `{episode:02}` | `03` |
+| `{episode_title}` | `Plantar bandera` |
+| `{resolution}` | `1080p` |
+| `{source}` | `WEB-DL`, `BDRip`, `BluRay` |
+| `{vcodec}` `{acodec}` | `x265`, `EAC3` |
+| `{audio}` | `5.1` |
+| `{lang}` | `Castellano`, `Latino`, `VOSE` |
+| `{group}` | grupo del ripeo |
+| `{quality}` | `WEB-DL-1080p-x265-EAC3` |
+| `{ext}` `{tmdb}` `{imdb}` `{tvdb}` | — |
+
+Ejemplo completo:
+
+```
+{title} ({year}) {lang}-{source}-{resolution}-{vcodec}-{acodec}
+→ El complot de Mega-Megamind (2011) 1080p-x264-AC3.mkv
+```
+
+Los tokens vacíos no dejan guiones sueltos. En series, si tu plantilla no incluye
+`SxxExx`, el programa lo antepone para no romper el reconocimiento de episodios.
+
+---
+
+## 7. Artwork y temas
+
+- **Descargar artwork**: rellena carteles, fondos y logos que falten, sin sobrescribir.
+  Se puede lanzar por título o global (con o sin filtro de ubicación).
+- **Selector manual**: en la ficha, *Cartel* / *Fondo* / *Logo* muestran propuestas de
+  TMDB, Fanart.tv y TVDB, en español primero. Al pulsar una se abre a tamaño completo con
+  su resolución antes de aplicarla. La imagen anterior se conserva como `poster.jpg.bak-<fecha>`.
+- **Tema musical**: series desde Plex (`theme.mp3`); películas con el extracto de iTunes
+  convertido a MP3. Se guarda como `theme.mp3` en la carpeta del título.
+
+---
+
+## 8. Reproducir para identificar
+
+El botón ▶ de la cabecera y el de cada episodio sirven el fichero por HTTP con soporte de
+*Range*. Si el navegador soporta el códec, se reproduce ahí; si no (MKV/HEVC), lo descarga
+y lo abre con tu reproductor. El botón **VLC** usa el esquema `vlc://` (requiere VLC
+instalado en tu equipo).
+
+---
+
+## 9. Operaciones y deshacer
+
+Pestaña **Actividad**: cada movimiento con fecha, origen, destino y botón **Deshacer**.
+También queda en `/data/journal.jsonl`.
+
+Nada se borra: si un destino está ocupado, el fichero se queda donde estaba y se marca
+`conflict`; si detecta un título repetido, `duplicate`. Los dos son inertes hasta que tú
+decidas.
+
+---
+
+## 10. Problemas frecuentes
+
+**No encuentra una serie que sí existe.**
+Comprueba el nombre de la carpeta: si el título está traducido y TMDB/TVDB no lo tienen así,
+añade el id de IMDb (`tt…`) en el nombre de la carpeta o del fichero. También puedes usar
+*Re-identificar* y buscar a mano.
+
+**Todo sale «sin carátula».**
+Falta la clave de TMDB, o el arte no existe en origen. Mira *Artwork faltante* en la
+biblioteca: el número indica cuántos títulos tienen arte incompleto.
+
+**El abecedario salta a otra letra.**
+El abecedario no filtra: desplaza la lista completa. Si tienes un filtro de texto activo, la
+letra se reinicia para no mezclar criterios.
+
+**Una ubicación no se renombra.**
+Está marcada como «No renombrar». Es intencionado; cámbialo en Ajustes si quieres.
+
+**La interfaz no responde mientras una tarea corre.**
+No debería: las lecturas usan conexiones con espera corta. Si pasa, revisa los logs del
+contenedor.
+
+**Quiero empezar de cero.**
+Para y borra `/data/mediascraper.db`. Se pierde el plan y las identificaciones, no los
+ficheros.
+
+---
+
+## 11. API rápida
+
+```bash
+# estado y contadores
+curl -s localhost:8890/api/status
+
+# lanzar un análisis solo de una biblioteca
+curl -s -X POST localhost:8890/api/run -H 'Content-Type: application/json' \
+     -d '{"steps":["scan","match","plan"],"library":3}'
+
+# renombrar solo los ficheros seleccionados
+curl -s -X POST localhost:8890/api/apply -H 'Content-Type: application/json' \
+     -d '{"scope":"titles","titles":[101,102]}'
+
+# tareas en curso
+curl -s localhost:8890/api/jobs
+```
+
+Todas las rutas están en el README.

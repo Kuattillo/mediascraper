@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="apple-touch-icon" href="/static/logo-256.png">
 <style>
-/* ============ tokens: mismos que NARAINCIDENCIAS / NARASINIESTROS ============ */
+/* ============ tokens de tema: claro / oscuro / OLED + 11 acentos ============ */
 :root{
   --fondo:#f4f6f8; --fondo-alt:#eceff3; --superficie:#fff; --superficie-2:#f7f9fb;
   --borde:#e2e8ef; --borde-fuerte:#cbd5e1; --texto:#0f1722; --texto-2:#475569; --texto-3:#6b7a8d;
@@ -416,7 +416,7 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <label style="font-size:12px;color:var(--texto-3)">TVDB v4<input id="sTvdb" style="width:100%" placeholder="uuid"></label>
           <label style="font-size:12px;color:var(--texto-3)">Fanart.tv<input id="sFanart" style="width:100%" placeholder="clave personal"></label>
           <label style="font-size:12px;color:var(--texto-3)">OMDb<input id="sOmdb" style="width:100%" placeholder="8 caracteres"></label>
-          <label style="font-size:12px;color:var(--texto-3)">Jellyfin URL<input id="sJfUrl" style="width:100%" placeholder="http://192.0.2.10:8096"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Jellyfin URL<input id="sJfUrl" style="width:100%" placeholder="http://192.0.2.100:8096"></label>
           <label style="font-size:12px;color:var(--texto-3)">Jellyfin API key<input id="sJf" style="width:100%" placeholder="opcional"></label>
         </div>
         <div class="filters" style="border:none;padding:12px 0 0">
@@ -446,7 +446,7 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
         <h3>Bibliotecas</h3>
         <div id="libs"></div>
         <div class="filters" style="border:none;padding:10px 0 0">
-          <input id="newLibPath" placeholder="/mnt/media/NUEVA" style="flex:1">
+          <input id="newLibPath" placeholder="/mnt/media/Peliculas" style="flex:1">
           <select id="newLibKind">
             <option value="movie">Películas</option><option value="series">Series</option>
             <option value="music">Música</option>
@@ -515,7 +515,7 @@ let STATUS = {}, LIBM = {}, SEL = new Set(), EPS = new Set(), CUR = null;
 const api = (p, o) => fetch(p, o).then(r => r.json());
 const post = (p, b) => api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(b||{})});
 
-/* ---------------- tema (tokens de NARAINCIDENCIAS) ---------------- */
+/* ---------------- tema ---------------- */
 const ACCENTS = {teal:"#0f766e",azul:"#1d4ed8",cian:"#0e7490",violeta:"#6d28d9",verde:"#15803d",
   purpura:"#7e22ce",rosa:"#be185d",ambar:"#b45309",rojo:"#b91c1c",naranja:"#c2410c",grafito:"#334155"};
 function setTema(t){ document.documentElement.dataset.tema = t; localStorage.setItem("ms-tema", t);
