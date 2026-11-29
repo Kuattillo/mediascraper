@@ -6,9 +6,29 @@
   existen. Se explica en el propio mensaje que hay que declarar el recurso en «Carpetas de red»
   y usar .
 
+## 1.7.2 — 2026-11-29
+
+- Las bibliotecas ya no aceptan rutas UNC del tipo //servidor/recurso: dentro del contenedor
+  no existen. El mensaje explica que hay que declarar el recurso en «Carpetas de red» y usar
+  /mnt/nombre.
+
 ## 1.7.1 — 2026-11-29
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
+
+## 1.8.0 — 2026-11-29
+
+### Carpetas de red
+- **Comprobación antes de guardar**: botón «Comprobar» que verifica la conexión y muestra el
+  error real traducido (usuario o contraseña incorrectos, recurso inexistente, equipo que no
+  responde…). Si falla, ofrece **Corregir** los datos o **Quitar** el recurso.
+- **Examinar la red**: lista los equipos vistos en la red local, permite pedir usuario y
+  contraseña y muestra sus recursos compartidos para añadirlos con un clic.
+- Se admiten rutas anidadas tipo `users/Carlos/Downloads`.
+
+### Bibliotecas
+- La **música no tiene distinción infantil/adulto**: al guardar, toda ubicación de tipo música
+  queda como adulta y el selector aparece deshabilitado.
 
 ## 1.7.0 — 2026-11-29
 

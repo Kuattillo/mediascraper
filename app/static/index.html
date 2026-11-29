@@ -528,6 +528,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <div id="shrList"></div>
         <div class="row" style="margin-top:8px">
           <button id="btnAddShr">Añadir recurso</button>
+          <button id="btnBrowse" onclick="browseNetwork()">Examinar la red…</button>
           <button id="btnSaveShr" class="primary">Guardar y montar</button>
         </div>
         <div class="row" style="margin-top:8px">
@@ -1359,7 +1360,8 @@ function renderLibs(libs){
   $("#libs").innerHTML = libs.map((l,i)=>`<div class="lib">
     <input value="${esc(l.path)}" class="libPath">
     <select class="libKind">${["movie","series","music"].map(k=>`<option value="${k}" ${k===l.kind?"selected":""}>${k}</option>`).join("")}</select>
-    <select class="libAud"><option value="kids" ${l.audience==="kids"?"selected":""}>infantil</option>
+    <select class="libAud" ${l.kind==="music"?"disabled title=\"La música es siempre adulta\"":""}>
+      <option value="kids" ${l.audience==="kids"?"selected":""}>infantil</option>
       <option value="adult" ${l.audience!=="kids"?"selected":""}>adultos</option></select>
     <label style="display:flex;gap:4px;align-items:center;font-size:11.5px"
            title="Solo se escriben metadatos (NFO, carátulas, tema). Los ficheros de vídeo no se mueven ni se renombran.">
@@ -1429,6 +1431,7 @@ async function loadShares(){
     <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
+    <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
     <span class="dim" style="font-size:11px">${v.montado?"montado":"sin montar"}</span>
     <button onclick="SHR.splice(${i},1);renderShares()">×</button>
   </div>`).join("") || `<div class="dim" style="font-size:12px">Sin carpetas de red.</div>`;
@@ -1445,6 +1448,7 @@ function loadSharesRender(){
     <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
+    <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
     <span class="dim" style="font-size:11px">${v.montado?"montado":"sin montar"}</span>
     <button onclick="SHR.splice(${i},1);loadSharesRender()">×</button>
   </div>`).join("") || `<div class="dim" style="font-size:12px">Sin carpetas de red.</div>`;
@@ -1470,6 +1474,72 @@ $("#btnSaveShr").onclick = async ()=>{
   }
   loadShares();
 };
+
+async function checkShare(i){
+  const fila = document.querySelectorAll("#shrList .shr")[i];
+  const srv = readShares()[i];
+  const caja = document.createElement("div");
+  caja.className = "sheetload"; caja.innerHTML = `<div class="spin"></div> Probando ${esc(srv.servidor)}…`;
+  $("#shrList").prepend(caja);
+  const d = await post("/api/shares/check", srv);
+  caja.remove();
+  if(d.ok){ toast("✔ " + d.detalle); return; }
+  const accion = await modalAsk("No se pudo conectar",
+    `<b>${esc(d.detalle)}</b><br><br>¿Quieres corregir los datos o quitar este recurso?`,
+    [{text:"Corregir", cls:"primary", value:"fix"},
+     {text:"Quitar", cls:"danger", value:"del"},
+     {text:"Cancelar", value:null}]);
+  if(accion === "del"){ SHR.splice(i,1); loadSharesRender(); }
+  else if(accion === "fix"){ openCreds(i); }
+}
+
+async function browseNetwork(){
+  $("#modal").classList.add("show");
+  $("#mdTitle").textContent = "Equipos en la red";
+  $("#mdText").innerHTML = `<div class="dim">buscando…</div>`;
+  $("#mdActions").innerHTML = "";
+  const cerrar = document.createElement("button");
+  cerrar.textContent = "Cerrar"; cerrar.onclick = ()=> $("#modal").classList.remove("show");
+  $("#mdActions").appendChild(cerrar);
+  const d = await api("/api/shares/hosts");
+  const items = d.items || [];
+  $("#mdText").innerHTML = items.length
+    ? `<div style="max-height:320px;overflow:auto">${items.map(h=>
+        `<div class="cand" onclick="browseHost('${esc(h.ip)}')">
+           <div><b>${esc(h.nombre || h.ip)}</b> <span class="dim">${esc(h.ip)}</span></div></div>`).join("")}</div>`
+    : `<div class="dim">No se han encontrado equipos. Escribe la IP a mano.</div>`;
+}
+
+async function browseHost(host){
+  $("#mdTitle").textContent = "Recursos en " + host;
+  $("#mdText").innerHTML = `
+    <div class="row" style="margin-bottom:8px">
+      <input id="brUser" placeholder="usuario (si hace falta)" style="flex:1">
+      <input id="brPass" type="password" placeholder="contraseña" style="flex:1">
+      <button onclick="loadHostShares('${esc(host)}')">Ver recursos</button>
+    </div>
+    <div id="brList" class="dim">pulsa «Ver recursos»</div>`;
+}
+
+async function loadHostShares(host){
+  const u = $("#brUser").value.trim(), p = $("#brPass").value;
+  $("#brList").innerHTML = `<div class="dim">consultando…</div>`;
+  const d = await api(`/api/shares/browse?host=${encodeURIComponent(host)}`
+                      + `&usuario=${encodeURIComponent(u)}&clave=${encodeURIComponent(p)}`);
+  const items = d.items || [];
+  $("#brList").innerHTML = items.length
+    ? items.map(r=>`<div class="cand" onclick="addFromBrowse('${esc(host)}','${esc(r.nombre)}','${esc(u)}','${esc(p)}')">
+        <div><b>${esc(r.nombre)}</b> <span class="dim">//${esc(host)}/${esc(r.nombre)}</span></div></div>`).join("")
+    : `<div class="dim">Sin recursos visibles (revisa usuario y contraseña).</div>`;
+}
+
+function addFromBrowse(host, share, usuario, clave){
+  SHR.push({tipo:"smb", nombre:share.toLowerCase().replace(/[^a-z0-9_-]/g,""), servidor:host,
+            ruta:share, usuario:usuario, clave:clave, montado:false});
+  $("#modal").classList.remove("show");
+  loadSharesRender();
+  toast("Recurso añadido · pulsa «Comprobar» o «Guardar y montar»");
+}
 
 /* credenciales de un recurso protegido */
 function openCreds(i){

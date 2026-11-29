@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import config, jobs, match, parse, plan, scan, servers, subtitles, template, tools
+from . import config, jobs, match, netbrowse, parse, plan, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -397,6 +397,8 @@ async def set_libraries(request: Request):
     body = await request.json()
     libs = body.get("libraries") or []
     for lib in libs:
+        if lib.get("kind") == "music":
+            continue        # la música no distingue audiencia
         if not lib.get("audience"):
             return {"ok": False, "detail": "cada ubicación necesita indicar si es infantil o de adultos"}
     unc = [l["path"] for l in libs if l["path"].startswith("//")]
@@ -413,21 +415,22 @@ async def set_libraries(request: Request):
         for lib in libs:
             path = lib["path"].rstrip("/")
             vistos.add(path)
+            # la música no tiene distinción infantil/adulto: siempre adulto
+            audiencia = "adult" if lib["kind"] == "music" else (lib.get("audience") or "adult")
             if path in actuales:
                 prev = actuales[path]
                 conn.execute(
                     "UPDATE libraries SET kind=?, label=?, audience=?, restructure=?, enabled=1"
                     " WHERE id=?",
                     (lib["kind"], lib.get("label") or prev["label"] or path,
-                     lib.get("audience") or prev["audience"],
-                     lib.get("restructure", prev["restructure"]), prev["id"]),
+                     audiencia, lib.get("restructure", prev["restructure"]), prev["id"]),
                 )
             else:
                 conn.execute(
                     "INSERT INTO libraries(path, kind, label, audience, restructure, enabled)"
                     " VALUES (?,?,?,?,?,1)",
                     (path, lib["kind"], lib.get("label") or path,
-                     lib.get("audience") or "adult", lib.get("restructure", 1)),
+                     audiencia, lib.get("restructure", 1)),
                 )
         for path, prev in actuales.items():
             if path in vistos:
@@ -1388,6 +1391,34 @@ def shares_list():
     except OSError:
         pass
     return {"items": items, "log": registro}
+
+
+@app.post("/api/shares/check")
+async def shares_check(request: Request):
+    """Prueba una carpeta de red antes de añadirla."""
+    body = await request.json()
+    tipo = body.get("tipo") or "smb"
+    servidor = (body.get("servidor") or "").strip()
+    ruta = (body.get("ruta") or "").strip()
+    if not servidor or not ruta:
+        return {"ok": False, "detalle": "faltan el servidor o el recurso"}
+    if tipo == "nfs":
+        ok, detalle = netbrowse.test_nfs(servidor, ruta)
+    else:
+        ok, detalle = netbrowse.test_smb(servidor, ruta,
+                                         (body.get("usuario") or "").strip(),
+                                         body.get("clave") or "")
+    return {"ok": ok, "detalle": detalle}
+
+
+@app.get("/api/shares/hosts")
+def shares_hosts():
+    return {"items": netbrowse.hosts()}
+
+
+@app.get("/api/shares/browse")
+def shares_browse(host: str, usuario: str = "", clave: str = ""):
+    return {"items": netbrowse.shares(host, usuario, clave)}
 
 
 @app.post("/api/shares")

@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg tzdata ca-certificates \
-      cifs-utils nfs-common gosu \
+      cifs-utils nfs-common gosu smbclient \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
