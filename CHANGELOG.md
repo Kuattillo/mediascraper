@@ -2,12 +2,6 @@
 
 ## 1.7.2 — 2026-11-29
 
-- Las bibliotecas ya no aceptan rutas UNC (): dentro del contenedor no
-  existen. Se explica en el propio mensaje que hay que declarar el recurso en «Carpetas de red»
-  y usar .
-
-## 1.7.2 — 2026-11-29
-
 - Las bibliotecas ya no aceptan rutas UNC del tipo //servidor/recurso: dentro del contenedor
   no existen. El mensaje explica que hay que declarar el recurso en «Carpetas de red» y usar
   /mnt/nombre.
