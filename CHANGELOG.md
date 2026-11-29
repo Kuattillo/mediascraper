@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.4.7 — 2026-11-29
+
+- **La aplicación ya no usa los diálogos del navegador.** Si en algún momento se marca
+  «no volver a mostrar más diálogos», el navegador devuelve «no» a `confirm()` sin preguntar y
+  operaciones como *Quitar plan* parecían no hacer nada. Ahora las confirmaciones son una
+  ventana propia y los resultados se muestran con un aviso flotante.
+
 ## 1.4.6 — 2026-11-29
 
 - Documentación al día: manual con las secciones de revisión asistida, huecos, integridad,

@@ -294,6 +294,12 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
 .dot.run{background:var(--acento);animation:pulse 1.4s infinite}
 .dot.q{background:var(--aviso)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;
+   background:var(--superficie);border:1px solid var(--borde);border-left:3px solid var(--acento);
+   border-radius:10px;padding:11px 16px;font-size:13px;box-shadow:var(--sombra-2);
+   max-width:min(560px,92vw);opacity:0;transition:opacity .18s;pointer-events:none}
+.toast.on{opacity:1}
+.toast.err{border-left-color:var(--peligro)}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:99}
 .modal.show{display:flex}
 .modal .box{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
@@ -705,9 +711,9 @@ function togglePick(id,on){ on?SEL.add(id):SEL.delete(id);
 function clearSel(){ SEL.clear(); $$(".pick").forEach(c=>c.checked=false); $("#selBar").classList.remove("show"); }
 async function applySelection(){
   if (!SEL.size) return;
-  if (!confirm(`Se renombrarán ${SEL.size} fichero(s). Nada se borra ni se sobrescribe. ¿Continuar?`)) return;
+  if (!await confirmAsk(`Se renombrarán ${SEL.size} fichero(s). Nada se borra ni se sobrescribe. ¿Continuar?`)) return;
   const d = await post("/api/apply", {scope:"titles", titles:[...SEL]});
-  if(!d.ok) alert(d.detail); clearSel(); pollJobs(); refreshStatus();
+  if(!d.ok) toast(d.detail); clearSel(); pollJobs(); refreshStatus();
 }
 $$(".kbtn").forEach(b=>b.onclick=()=>{ $$(".kbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
   LIB.kind=b.dataset.kind; LIB.offset=0; loadLibrary(); });
@@ -860,11 +866,11 @@ function selectSeason(mode){
   renderSheet(CUR);
 }
 async function scrapeSelected(){
-  if(!EPS.size){ alert("Marca algún episodio primero."); return; }
-  if(!confirm(`Se scrapearán ${EPS.size} episodio(s): NFO, carátulas y tema en su carpeta actual.\\nNo se renombra ni se mueve nada. ¿Continuar?`)) return;
+  if(!EPS.size){ toast("Marca algún episodio primero."); return; }
+  if(!await confirmAsk(`Se scrapearán ${EPS.size} episodio(s): NFO, carátulas y tema en su carpeta actual.\\nNo se renombra ni se mueve nada. ¿Continuar?`)) return;
   const d = await post("/api/episodes/scrape", {titles:[...EPS]});
-  if(!d.ok){ alert(d.detail); return; }
-  alert("Scrapeo encolado."); const id = CUR.file_id; EPS.clear(); setTimeout(()=>openSheet(id), 5000);
+  if(!d.ok){ toast(d.detail); return; }
+  toast("Scrapeo encolado."); const id = CUR.file_id; EPS.clear(); setTimeout(()=>openSheet(id), 5000);
 }
 function toggleReidentify(){ const el=$("#reid"); el.style.display = el.style.display==='none'?'block':'none'; }
 async function searchCands(id){
@@ -878,11 +884,11 @@ async function searchCands(id){
 }
 async function chooseCand(id, cand){
   const d = await post(`/api/files/${id}/choose`, {candidate:cand});
-  if(d.ok){ alert("Identificación actualizada."); openSheet(id); } else alert(d.detail||"error");
+  if(d.ok){ toast("Identificación actualizada."); openSheet(id); } else toast(d.detail||"error");
 }
 async function refreshTitle(id){
   const d = await post(`/api/files/${id}/refresh`, {});
-  alert(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail);
+  toast(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail);
   openSheet(id);
 }
 async function changeArt(id, type){
@@ -915,7 +921,7 @@ $("#lbApply").onclick = async ()=>{
   $("#lbApply").disabled = true; $("#lbApply").textContent = "Aplicando…";
   const d = await post(`/api/files/${id}/artwork`, {type, url});
   $("#lbApply").disabled = false; $("#lbApply").textContent = "Aplicar esta imagen";
-  if(!d.ok){ alert("No se pudo asignar: " + d.detail); return; }
+  if(!d.ok){ toast("No se pudo asignar: " + d.detail); return; }
   closeLightbox();
   $("#artPicker").style.display = 'none';
   // recarga la ficha (usa ya el artwork local) y la rejilla con la nueva versión
@@ -933,8 +939,8 @@ function playVlc(id){
 }
 async function fetchArtTitle(id){
   const d = await post("/api/artwork/fetch", {scope:"titles", titles:[id]});
-  if(!d.ok){ alert(d.detail); return; }
-  alert("Descarga de artwork encolada para este título.");
+  if(!d.ok){ toast(d.detail); return; }
+  toast("Descarga de artwork encolada para este título.");
   setTimeout(()=>openSheet(id), 4000);
 }
 async function loadArtPending(){
@@ -943,17 +949,17 @@ async function loadArtPending(){
 }
 async function fetchSubs(id){
   const d = await post("/api/subtitles", {titles:[id]});
-  alert(d.ok ? `${d.descargados} subtítulo(s) descargados${d.sin?`, ${d.sin} sin resultado`:''}`
+  toast(d.ok ? `${d.descargados} subtítulo(s) descargados${d.sin?`, ${d.sin} sin resultado`:''}`
              : d.detail);
 }
 async function fetchTheme(id){
   const d = await post(`/api/files/${id}/theme`, {});
-  alert(d.ok ? "Tema descargado: " + d.file : "Sin tema: " + d.detail);
+  toast(d.ok ? "Tema descargado: " + d.file : "Sin tema: " + d.detail);
 }
 async function ignoreTitle(id){
-  if(!confirm("Se ignorará el título completo y sus episodios futuros. ¿Continuar?")) return;
+  if(!await confirmAsk("Se ignorará el título completo y sus episodios futuros. ¿Continuar?")) return;
   const d = await post(`/api/files/${id}/ignore-title`, {});
-  alert(d.ok ? `${d.files} ficheros ignorados` : d.detail); closeSheet();
+  toast(d.ok ? `${d.files} ficheros ignorados` : d.detail); closeSheet();
 }
 
 /* ---------------- cola / plan / actividad ---------------- */
@@ -1002,29 +1008,29 @@ async function loadReview(){
 }
 async function applySeason(i){
   const g = REV[i]; const season = +$("#revS"+i).value;
-  if(!season && season !== 0){ alert("Escribe la temporada."); return; }
+  if(!season && season !== 0){ toast("Escribe la temporada."); return; }
   const ids = g.ficheros.map(f=>f.id);
   const d = await post("/api/review/season", {titles:ids, season});
-  alert(d.ok ? `${d.files} ficheros asignados a la temporada ${season}` : d.detail);
+  toast(d.ok ? `${d.files} ficheros asignados a la temporada ${season}` : d.detail);
   loadReview();
 }
 async function inferGroup(i){
   const g = REV[i];
   const d = await post("/api/review/infer", {titles:g.ficheros.map(f=>f.id)});
-  alert(d.ok ? `${d.files} de ${d.total} resueltos por numeración absoluta` : d.detail);
+  toast(d.ok ? `${d.files} de ${d.total} resueltos por numeración absoluta` : d.detail);
   loadReview();
 }
 async function renumberGroup(i){
   const g = REV[i];
-  if(!confirm(`Se numerarán los ${g.total} ficheros de «${g.titulo}» del 1 en adelante. ¿Continuar?`)) return;
+  if(!await confirmAsk(`Se numerarán los ${g.total} ficheros de «${g.titulo}» del 1 en adelante. ¿Continuar?`)) return;
   const d = await post("/api/review/renumber", {titles:g.ficheros.map(f=>f.id), start:1});
-  alert(d.ok ? `${d.files} episodios renumerados` : d.detail); loadReview();
+  toast(d.ok ? `${d.files} episodios renumerados` : d.detail); loadReview();
 }
 async function excludeGroup(i){
   const g = REV[i];
-  if(!confirm(`Se excluirán ${g.total} ficheros de «${g.titulo}». ¿Continuar?`)) return;
+  if(!await confirmAsk(`Se excluirán ${g.total} ficheros de «${g.titulo}». ¿Continuar?`)) return;
   const d = await post("/api/review/exclude", {titles:g.ficheros.map(f=>f.id)});
-  alert(d.ok ? `${d.files} ficheros excluidos` : d.detail); loadReview();
+  toast(d.ok ? `${d.files} ficheros excluidos` : d.detail); loadReview();
 }
 async function loadGaps(){
   const d = await api("/api/gaps");
@@ -1038,8 +1044,8 @@ async function loadGaps(){
 }
 async function runHealth(){
   const d = await post("/api/health/files", {});
-  if(!d.ok){ alert(d.detail || "no se pudo lanzar"); return; }
-  alert("Revisión de integridad lanzada. Tarda varios minutos.");
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar"); return; }
+  toast("Revisión de integridad lanzada. Tarda varios minutos.");
   pollJobs();
 }
 async function loadHealth(){
@@ -1092,14 +1098,14 @@ async function loadOps(){
     </tbody></table>` : `<div class="empty">Sin movimientos.</div>`;
 }
 async function undoBatch(ids){
-  if(!confirm(`Se desharán ${ids.length} operaciones de esa sesión. ¿Continuar?`)) return;
+  if(!await confirmAsk(`Se desharán ${ids.length} operaciones de esa sesión. ¿Continuar?`)) return;
   const d = await post("/api/ops/undo-batch", {ids});
-  alert(`${d.deshechas} deshechas · ${d.fallos} no se pudieron revertir`);
+  toast(`${d.deshechas} deshechas · ${d.fallos} no se pudieron revertir`);
   loadOps(); refreshStatus();
 }
 async function undoOp(id){
   const d = await post(`/api/undo/${id}`, {});
-  alert(d.ok ? "Deshecho: " + d.detail : d.detail); loadOps(); refreshStatus();
+  toast(d.ok ? "Deshecho: " + d.detail : d.detail); loadOps(); refreshStatus();
 }
 
 /* ---------------- ajustes ---------------- */
@@ -1132,13 +1138,13 @@ function readServers(){
 async function testServer(i){
   const srv = readServers()[i];
   const d = await post("/api/servers/test", srv);
-  alert((d.ok ? "✔ " : "✖ ") + d.detalle);
+  toast((d.ok ? "✔ " : "✖ ") + d.detalle);
 }
 $("#btnAddSrv").onclick = ()=>{ SRV.push({type:"jellyfin",name:"",url:"",token:""}); renderServers(); };
 $("#btnSaveSrv").onclick = async ()=>{
   const d = await post("/api/servers", {servers: readServers()});
   const checks = d.checks || [];
-  alert(checks.length
+  toast(checks.length
     ? checks.map(c=>`${c.ok?"✔":"✖"} ${c.servidor}: ${c.detalle}`).join("\n")
     : "Sin cambios.");
   await loadServers();
@@ -1211,12 +1217,12 @@ $("#btnSave").onclick = async ()=>{
   const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",opensubtitles:"#sOs"};
   Object.entries(map).forEach(([k,v])=>{ if($(v).value) body[k]=$(v).value; });
   const d = await post("/api/settings", body);
-  if(!d.ok){ alert(d.detail || "no se pudo guardar"); return; }
+  if(!d.ok){ toast(d.detail || "no se pudo guardar"); return; }
   const checks = d.checks || [];
   if(checks.length){
-    alert(checks.map(c => `${c.ok ? "✔" : "✖"} ${c.clave.toUpperCase()}: ${c.detalle}`).join("\n"));
+    toast(checks.map(c => `${c.ok ? "✔" : "✖"} ${c.clave.toUpperCase()}: ${c.detalle}`).join("\n"));
   } else {
-    alert("Guardado.");
+    toast("Guardado.");
   }
   await refreshStatus(); loadSettings();
 };
@@ -1227,10 +1233,10 @@ $("#btnSaveLibs").onclick = async ()=>{
     audience: d.querySelector(".libAud").value,
     restructure: d.querySelector(".libRest").checked ? 0 : 1 })).filter(l=>l.path);
   const sinAud = libs.filter(l=>!l.audience);
-  if(sinAud.length){ alert("Indica si cada ubicación es infantil o de adultos: " + sinAud.map(l=>l.path).join(", ")); return; }
+  if(sinAud.length){ toast("Indica si cada ubicación es infantil o de adultos: " + sinAud.map(l=>l.path).join(", ")); return; }
   const d = await post("/api/libraries", {libraries:libs});
-  if(!d.ok){ alert(d.detail); return; }
-  await refreshStatus(); alert("Bibliotecas guardadas.");
+  if(!d.ok){ toast(d.detail); return; }
+  await refreshStatus(); toast("Bibliotecas guardadas.");
 };
 async function openStats(){
   const card = $("#statsCard"); card.hidden = false;
@@ -1254,7 +1260,7 @@ async function openStats(){
 
 async function restoreIgnored(key){
   const d = await post("/api/ignored/restore", {key});
-  alert(d.ok ? `${d.files} ficheros devueltos a la cola` : d.detail); loadSettings(); refreshStatus();
+  toast(d.ok ? `${d.files} ficheros devueltos a la cola` : d.detail); loadSettings(); refreshStatus();
 }
 
 /* ---------------- tareas ---------------- */
@@ -1308,6 +1314,26 @@ function modalAsk(title, text, options){
   });
 }
 
+function confirmAsk(texto, opts = {}){
+  return modalAsk(opts.title || "Confirmar", texto,
+    [{text: opts.ok || "Continuar", cls: "primary", value: true},
+     {text: "Cancelar", cls: "danger", value: false}]).then(v => v === true);
+}
+
+let _toastTimer = null;
+function toast(texto, tipo = "") {
+  let el = document.getElementById("toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "toast"; el.className = "toast";
+    document.body.appendChild(el);
+  }
+  el.textContent = texto;
+  el.className = "toast on " + tipo;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = "toast " + tipo; }, 6000);
+}
+
 async function launchTask(steps, label, extra = {}, estimate = 0){
   let queue = false;
   if(estimate > 2000){
@@ -1321,7 +1347,7 @@ async function launchTask(steps, label, extra = {}, estimate = 0){
     queue = pick === "queue";
   }
   const d = await post("/api/run", {steps, label, queue, ...extra});
-  if(!d.ok){ alert(d.detail || "no se pudo lanzar"); return; }
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar"); return; }
   pollJobs(); refreshStatus();
 }
 
@@ -1335,18 +1361,18 @@ $("#btnPlan").onclick = ()=>launchTask(["plan"], "cálculo del plan",
 $("#btnUnplan").onclick = async ()=>{
   const n = C().planned||0;
   if(!n) return;
-  if(!confirm(`Se quitará el plan a ${n.toLocaleString("es-ES")} ficheros (vuelven a «identificado», sin destino). ¿Continuar?`)) return;
-  const d = await post("/api/reset", {what:"planned"}); alert(`${d.files} ficheros sin plan`); refreshStatus();
+  if(!await confirmAsk(`Se quitará el plan a ${n.toLocaleString("es-ES")} ficheros (vuelven a «identificado», sin destino). ¿Continuar?`)) return;
+  const d = await post("/api/reset", {what:"planned"}); toast(`${d.files} ficheros sin plan`); refreshStatus();
 };
 $("#btnClearQueue").onclick = async ()=>{
   const n = C().new||0;
   if(!n) return;
-  if(!confirm(`Se sacarán ${n.toLocaleString("es-ES")} ficheros de la cola (quedan como ignorados). ¿Continuar?`)) return;
-  const d = await post("/api/reset", {what:"queue"}); alert(`${d.files} ficheros fuera de la cola`); refreshStatus();
+  if(!await confirmAsk(`Se sacarán ${n.toLocaleString("es-ES")} ficheros de la cola (quedan como ignorados). ¿Continuar?`)) return;
+  const d = await post("/api/reset", {what:"queue"}); toast(`${d.files} ficheros fuera de la cola`); refreshStatus();
 };
 $("#btnApply").onclick = async ()=>{
   const n = (STATUS.counts?.planned)||0;
-  if(!n){ alert("No hay nada planificado."); return; }
+  if(!n){ toast("No hay nada planificado."); return; }
   const pick = await modalAsk("Renombrar",
     `Se renombrarán <b>${n.toLocaleString("es-ES")}</b> ficheros del plan. Las ubicaciones con
      «No renombrar» quedan fuera.<br><br>Nada se borra ni se sobrescribe.`,
@@ -1355,30 +1381,34 @@ $("#btnApply").onclick = async ()=>{
      {text:"Cancelar", cls:"danger", value:null}]);
   if(!pick) return;
   const d = await post("/api/apply", {scope:"all", queue: pick === "queue"});
-  if(!d.ok) alert(d.detail);
+  if(!d.ok) toast(d.detail);
   pollJobs(); refreshStatus();
 };
 $("#btnScrapeLib").onclick = ()=>{
-  const id = +$("#libSel").value; if(!id){ alert("Elige una ubicación."); return; }
+  const id = +$("#libSel").value; if(!id){ toast("Elige una ubicación."); return; }
   post("/api/run", {steps:["scan","match","plan"], library:id}).then(d=>{
-    alert(d.ok ? "Scrapeo de la ubicación encolado." : d.detail); refreshStatus(); });
+    toast(d.ok ? "Scrapeo de la ubicación encolado." : d.detail); refreshStatus(); });
 };
-$("#btnArtAll").onclick = ()=>{
+$("#btnArtAll").onclick = async ()=>{
   const id = +$("#libSel").value;
   const scope = id ? "library" : "all";
   const what = id ? "esa ubicación" : "todas las ubicaciones";
-  if(!confirm(`Se descargarán carteles, fondos y logos que falten en ${what}.\nNo se sobrescribe ninguna imagen existente. ¿Continuar?`)) return;
+  if(!await confirmAsk(`Se descargarán carteles, fondos y logos que falten en ${what}.\nNo se sobrescribe ninguna imagen existente. ¿Continuar?`)) return;
   post("/api/artwork/fetch", {scope, library:id}).then(d=>{
-    alert(d.ok ? "Descarga encolada." : d.detail); refreshStatus(); });
+    toast(d.ok ? "Descarga encolada." : d.detail); refreshStatus(); });
 };
-$("#btnRenameLib").onclick = ()=>{
-  const id = +$("#libSel").value; if(!id){ alert("Elige una ubicación."); return; }
-  if(!confirm("Se renombrarán los ficheros planificados de esa ubicación. ¿Continuar?")) return;
-  const send = force => post("/api/apply", {scope:"library", library:id, force}).then(d=>{
-    if(!d.ok && /no renombrar/.test(d.detail)){ if(confirm(d.detail+"\n\n¿Forzar igualmente?")) return send(true); }
-    if(!d.ok) alert(d.detail);
-    pollJobs(); refreshStatus(); });
-  send(false);
+$("#btnRenameLib").onclick = async ()=>{
+  const id = +$("#libSel").value; if(!id){ toast("Elige una ubicación."); return; }
+  if(!await confirmAsk("Se renombrarán los ficheros planificados de esa ubicación. ¿Continuar?")) return;
+  const send = async (force) => {
+    const d = await post("/api/apply", {scope:"library", library:id, force});
+    if(!d.ok && /no renombrar/.test(d.detail)){
+      if(await confirmAsk(d.detail + "<br><br>¿Forzar igualmente?")) return send(true);
+    }
+    if(!d.ok) toast(d.detail, "err");
+    pollJobs(); refreshStatus();
+  };
+  await send(false);
 };
 
 $$("nav.tabs button").forEach(b=>b.onclick=()=>{
