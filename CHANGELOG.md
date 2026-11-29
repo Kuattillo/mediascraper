@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.3.2 — 2026-11-29
+
+- Corregido un error al leer el país de origen de una serie ( es una lista de
+  cadenas, no de objetos): cuatro fichas caían en estado de error.
+
 ## 1.3.1 — 2026-11-29
 
 - **El año del fichero manda sobre el NFO de la carpeta.** Si un fichero suelto está dentro

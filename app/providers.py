@@ -258,7 +258,7 @@ class Providers:
                     res.certification = entry["rating"]
                     if entry["iso_3166_1"] == "ES":
                         break
-            res.countries = [c.get("name") for c in detail.get("origin_country", [])] or None
+            res.countries = list(detail.get("origin_country") or []) or None
             ext = detail.get("external_ids") or {}
             for k in ("imdb_id", "tvdb_id"):
                 if ext.get(k):
