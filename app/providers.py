@@ -60,6 +60,7 @@ class Result:
     trailer: str | None = None
     edition: str | None = None
     extrafanart: list[str] = field(default_factory=list)
+    ambiguous: str | None = None
 
     @property
     def media_key(self) -> str:
@@ -148,6 +149,7 @@ class Providers:
         if not self.tmdb_key:
             return None
         best: tuple[float, Result] | None = None
+        candidatos: list[tuple[float, Result]] = []
         for lang in (config.LANG, config.FALLBACK_LANG):
             params = {"query": title, "include_adult": "false", "language": lang}
             if year:
@@ -169,6 +171,7 @@ class Providers:
                     lang_used=lang,
                 )
                 cand.score = self._score(title, year, cand)
+                candidatos.append((cand.score, cand))
                 if best is None or cand.score > best[0]:
                     best = (cand.score, cand)
             if best and best[0] > 0.85:
@@ -176,6 +179,13 @@ class Providers:
         if not best or best[0] < 0.55:
             return None
         res = best[1]
+        # Sin año en el nombre y varias películas con ese título: no se elige por popularidad.
+        if year is None:
+            rivales = [c for sc, c in candidatos
+                       if sc >= best[0] - 0.05 and c.year and c.year != res.year]
+            if rivales:
+                años = ", ".join(sorted({str(c.year) for c in rivales} | {str(res.year)}))
+                res.ambiguous = f"varios títulos con ese nombre ({años}); indica el año"
         if not res.overview and res.lang_used != config.FALLBACK_LANG:
             alt = self._get(f"{TMDB}/movie/{res.ids['tmdb']}",
                             params=self._tmdb_lang_params(config.FALLBACK_LANG))

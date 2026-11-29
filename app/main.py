@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import config, jobs, match, parse, plan, scan, template
+from . import config, jobs, match, parse, plan, scan, servers, template
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -158,7 +158,8 @@ def status():
             "tvdb": bool(config.get_key("tvdb")),
             "fanart": bool(config.get_key("fanart")),
             "omdb": bool(config.get_key("omdb")),
-            "plex": bool(config.get_key("plex")),
+            "plex": any(s["type"] == "plex" for s in servers.load()),
+            "servers": len(servers.load()),
         },
         "themes": config.get_setting("themes", "1") == "1",
         "trailers": config.get_setting("trailers", "0") == "1",
@@ -320,17 +321,10 @@ def _check(name: str, value: str, extra: dict | None = None) -> tuple[bool, str]
                 return ok, "OMDb responde" if ok else "OMDb rechaza la clave"
             if name == "jellyfin":
                 url = (extra.get("jellyfin_url") or config.get_key("jellyfin_url")).rstrip("/")
-                if not url:
-                    return False, "falta la URL de Jellyfin"
-                r = cli.get(f"{url}/System/Info", headers={"X-Emby-Token": value})
-                return _resp(r, "Jellyfin")
+                return servers.test({"type": "jellyfin", "url": url, "token": value})
             if name == "plex":
                 url = (extra.get("plex_url") or config.get_key("plex_url")).rstrip("/")
-                if not url:
-                    return False, "falta la URL de Plex"
-                r = cli.get(f"{url}/library/sections",
-                            params={"X-Plex-Token": value, "Accept": "application/json"})
-                return _resp(r, "Plex")
+                return servers.test({"type": "plex", "url": url, "token": value})
     except Exception as exc:  # noqa: BLE001
         return False, f"{type(exc).__name__}: {exc}"[:120]
     return True, ""
@@ -540,6 +534,43 @@ def _label_for(steps: list[str]) -> str:
     names = {"scan": "escaneo", "match": "análisis", "plan": "plan", "apply": "renombrado",
              "artwork": "artwork", "metadata": "metadatos"}
     return " + ".join(names.get(s, s) for s in steps)
+
+
+@app.get("/api/servers")
+def servers_list():
+    return {"items": servers.masked()}
+
+
+@app.post("/api/servers")
+async def servers_save(request: Request):
+    """Guarda la lista de servidores, probando cada uno antes."""
+    body = await request.json()
+    propuestos = body.get("servers") or []
+    actuales = {(x["type"], x["url"]): x["token"] for x in servers.load()}
+    for s in propuestos:
+        # el token llega enmascarado desde la interfaz: se recupera el guardado
+        if "•" in (s.get("token") or ""):
+            clave = ("plex" if s.get("type") == "plex" else "jellyfin",
+                     (s.get("url") or "").rstrip("/"))
+            s["token"] = actuales.get(clave, "")
+    checks, buenos = [], []
+    for s in propuestos:
+        if not (s.get("url") or s.get("token")):
+            continue
+        ok, detalle = servers.test(s)
+        checks.append({"servidor": s.get("name") or s.get("type"), "ok": ok,
+                       "detalle": detalle})
+        if ok:
+            buenos.append(s)
+    servers.save(buenos)
+    return {"ok": True, "guardados": len(buenos), "checks": checks}
+
+
+@app.post("/api/servers/test")
+async def servers_test(request: Request):
+    body = await request.json()
+    ok, detalle = servers.test(body)
+    return {"ok": ok, "detalle": detalle}
 
 
 @app.get("/api/jobs")

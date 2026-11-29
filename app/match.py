@@ -447,6 +447,7 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         "UPDATE files SET status=?, title=?, year=?, media_key=?, provider=?, confidence=?,"
         " payload=?, updated=? WHERE id=?",
         (status, res.title, res.year, res.media_key, res.provider, confidence,
-         json.dumps(payload, ensure_ascii=False), time.time(), row["id"]),
+         json.dumps({**payload, **({"note": res.ambiguous} if res.ambiguous else {})},
+                    ensure_ascii=False), time.time(), row["id"]),
     )
     stats["matched" if status == "matched" else "review"] += 1

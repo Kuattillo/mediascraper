@@ -255,9 +255,17 @@ HTML con toda la biblioteca: título, año, temporada, episodio, estado, destino
 
 ## 13. Servidores multimedia
 
-Al terminar un scrapeo o un renombrado, Mediascraper avisa a **Jellyfin** y **Plex** para que
-refresquen sus bibliotecas, sin esperar a su escaneo programado. Solo necesita la URL y el
-token de cada uno; si no están configurados, se omite en silencio.
+Al terminar un scrapeo o un renombrado, Mediascraper avisa a **todas las instancias** de Plex
+y Jellyfin que tengas dadas de alta, para que refresquen sus bibliotecas sin esperar a su
+escaneo programado.
+
+En **Ajustes → Servidores multimedia** puedes añadir tantas como quieras: tipo, nombre, URL
+con su puerto y token. El botón **Probar** comprueba que responde antes de guardar, y al
+guardar se verifica cada una; solo se quedan las que contestan.
+
+Si una dirección redirige a otra (por ejemplo de `http` a `https`, o a otro puerto), la
+prueba lo dice con la dirección exacta a la que apunta, en vez de devolver un 401 sin
+explicación.
 
 ## 14. API rápida
 

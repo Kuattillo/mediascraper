@@ -417,10 +417,6 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <label style="font-size:12px;color:var(--texto-3)">TVDB v4<input id="sTvdb" style="width:100%" placeholder="uuid"></label>
           <label style="font-size:12px;color:var(--texto-3)">Fanart.tv<input id="sFanart" style="width:100%" placeholder="clave personal"></label>
           <label style="font-size:12px;color:var(--texto-3)">OMDb<input id="sOmdb" style="width:100%" placeholder="8 caracteres"></label>
-          <label style="font-size:12px;color:var(--texto-3)">Jellyfin URL<input id="sJfUrl" style="width:100%" placeholder="http://192.0.2.100:8096"></label>
-          <label style="font-size:12px;color:var(--texto-3)">Jellyfin API key<input id="sJf" style="width:100%" placeholder="opcional"></label>
-          <label style="font-size:12px;color:var(--texto-3)">Plex URL<input id="sPlexUrl" style="width:100%" placeholder="http://192.0.2.100:32400"></label>
-          <label style="font-size:12px;color:var(--texto-3)">Plex token<input id="sPlex" style="width:100%" placeholder="X-Plex-Token"></label>
           <label style="font-size:12px;color:var(--texto-3)">Cookies de YouTube (opcional, para tráilers)<input id="sCookies" style="width:100%" placeholder="/data/cookies.txt"></label>
         </div>
         <div class="filters" style="border:none;padding:12px 0 0">
@@ -469,8 +465,19 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           (NFO, carátulas, <code>theme.mp3</code>); los ficheros de vídeo no se mueven ni se
           renombran, ni siquiera desde «Renombrar» global. Se aplica a las ubicaciones que marques como tal.</p>
       </div>
+      <div class="card2">
+        <h3>Servidores multimedia</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Varias instancias de Plex y Jellyfin. Se refrescan al terminar de scrapear.</p>
+        <div id="srvList"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnAddSrv">Añadir servidor</button>
+          <button id="btnSaveSrv" class="primary">Guardar y probar</button>
+        </div>
+      </div>
+
       <div class="card2" style="grid-column:1/-1">
-        <h3>Títulos ignorados</h3>
+        <h3>Títulos excluidos</h3>
         <div id="ignoredBody" class="dim">—</div>
       </div>
     </div>
@@ -956,14 +963,54 @@ async function undoOp(id){
 }
 
 /* ---------------- ajustes ---------------- */
+let SRV = [];
+async function loadServers(){
+  const d = await api("/api/servers");
+  SRV = d.items || [];
+  renderServers();
+}
+function renderServers(){
+  $("#srvList").innerHTML = SRV.map((v,i)=>`<div class="lib srv" data-i="${i}">
+    <select class="srvType" style="width:96px">
+      <option value="jellyfin" ${v.type==="jellyfin"?"selected":""}>Jellyfin</option>
+      <option value="plex" ${v.type==="plex"?"selected":""}>Plex</option>
+    </select>
+    <input class="srvName" value="${esc(v.name||"")}" placeholder="nombre" style="width:100px">
+    <input class="srvUrl" value="${esc(v.url||"")}" placeholder="http://IP:puerto" style="flex:1;min-width:160px">
+    <input class="srvToken" value="${esc(v.token||"")}" placeholder="token" style="flex:1;min-width:130px">
+    <button onclick="testServer(${i})">Probar</button>
+    <button onclick="SRV.splice(${i},1);renderServers()">×</button>
+  </div>`).join("") || `<div class="dim" style="font-size:12px">Sin servidores configurados.</div>`;
+}
+function readServers(){
+  return [...document.querySelectorAll("#srvList .srv")].map(d=>({
+    type: d.querySelector(".srvType").value,
+    name: d.querySelector(".srvName").value.trim(),
+    url: d.querySelector(".srvUrl").value.trim(),
+    token: d.querySelector(".srvToken").value.trim()})).filter(s=>s.url||s.token);
+}
+async function testServer(i){
+  const srv = readServers()[i];
+  const d = await post("/api/servers/test", srv);
+  alert((d.ok ? "✔ " : "✖ ") + d.detalle);
+}
+$("#btnAddSrv").onclick = ()=>{ SRV.push({type:"jellyfin",name:"",url:"",token:""}); renderServers(); };
+$("#btnSaveSrv").onclick = async ()=>{
+  const d = await post("/api/servers", {servers: readServers()});
+  const checks = d.checks || [];
+  alert(checks.length
+    ? checks.map(c=>`${c.ok?"✔":"✖"} ${c.servidor}: ${c.detalle}`).join("\n")
+    : "Sin cambios.");
+  await loadServers();
+};
+
 async function loadSettings(){
   const s = STATUS;
   $("#sTmdb").placeholder = s.keys.tmdb ? "clave guardada" : "32 hex";
   $("#sTvdb").placeholder = s.keys.tvdb ? "clave guardada" : "uuid";
   $("#sFanart").placeholder = s.keys.fanart ? "clave guardada" : "clave personal";
   $("#sOmdb").placeholder = s.keys.omdb ? "clave guardada" : "8 caracteres";
-  $("#sJf").placeholder = s.keys.jellyfin ? "clave guardada" : "opcional";
-  $("#sPlex").value = ""; $("#sPlex").placeholder = s.keys.plex ? "token guardado" : "X-Plex-Token";
+  loadServers();
   $("#sTrailers").checked = s.trailers === true;
   $("#sCookies").value = s.ytdlp_cookies || "";
   $("#sThemes").checked = s.themes !== false;
@@ -1012,8 +1059,7 @@ $("#btnSave").onclick = async ()=>{
                 interval: Math.max(5,+$("#sInterval").value||30)*60};
   body.trailers = $("#sTrailers").checked;
   body.ytdlp_cookies = $("#sCookies").value.trim();
-  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",
-               jellyfin:"#sJf",jellyfin_url:"#sJfUrl",plex:"#sPlex",plex_url:"#sPlexUrl"};
+  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb"};
   Object.entries(map).forEach(([k,v])=>{ if($(v).value) body[k]=$(v).value; });
   const d = await post("/api/settings", body);
   if(!d.ok){ alert(d.detail || "no se pudo guardar"); return; }

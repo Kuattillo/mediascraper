@@ -149,6 +149,9 @@ o se pasan por entorno como `MC_<NOMBRE>_KEY`.
 | **Jellyfin** (opcional) | Refrescar la biblioteca tras scrapear | Panel de Jellyfin → Administración → API Keys |
 | **Plex** (opcional) | Refrescar la biblioteca tras scrapear | Plex → Ajustes → *Mostrar avanzado* → `X-Plex-Token` (también en la URL de un elemento) |
 
+Plex y Jellyfin se configuran en **Ajustes → Servidores multimedia**, y puedes añadir **varias
+instancias de cada uno**. Cada una se prueba antes de guardarse.
+
 Cada clave se **verifica al guardarla**: si el servicio no responde, no se guarda y se te dice
 por qué.
 

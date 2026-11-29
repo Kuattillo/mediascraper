@@ -1,5 +1,19 @@
 # Cambios
 
+## 1.3.0 — 2026-11-29
+
+### Identificación
+- **Películas ambiguas a revisión**: si el nombre no trae año y existen varias películas con
+  ese título, ya no se elige la más popular. El título queda en *revisión* indicando los años
+  disponibles (por ejemplo *Pinocho*: 1940, 1986, 2002, 2019, 2022, 2026).
+
+### Servidores multimedia
+- **Varias instancias de Plex y Jellyfin** a la vez, cada una con su nombre, URL y token.
+- Cada servidor se **prueba antes de guardarlo** y se informa del resultado.
+- La prueba **no sigue redirecciones**: si el servidor responde con un 301/302 hacia otra
+  dirección o puerto, se muestra ese destino en lugar de fallar con un 401 confuso.
+- El aviso de refresco se envía a todas las instancias configuradas.
+
 ## 1.2.0 — 2026-11-29
 
 ### Metadatos
