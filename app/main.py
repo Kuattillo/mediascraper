@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import config, jobs, match, parse, plan, scan, servers, template
+from . import config, jobs, match, parse, plan, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -67,6 +67,14 @@ def _runner(job) -> None:
 
 
 jobs.register("pipeline", _runner)
+
+
+def _runner_health(job) -> None:
+    tools.check_health(job=job)
+    job.say("revisión terminada")
+
+
+jobs.register("health", _runner_health)
 
 
 def launch(label: str, steps: list[str], body: dict, limit: int | None = None,
@@ -159,11 +167,15 @@ def status():
             "fanart": bool(config.get_key("fanart")),
             "omdb": bool(config.get_key("omdb")),
             "plex": any(s["type"] == "plex" for s in servers.load()),
+            "opensubtitles": bool(config.get_key("opensubtitles")),
             "servers": len(servers.load()),
         },
         "themes": config.get_setting("themes", "1") == "1",
         "trailers": config.get_setting("trailers", "0") == "1",
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
+        "exclude_patterns": config.get_setting("exclude_patterns", ""),
+        "apprise_url": config.get_setting("apprise_url", ""),
+        "opensubtitles_user": config.get_setting("opensubtitles_user", ""),
         "movie_template": config.get_setting("movie_template", template.DEFAULT_MOVIE),
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
@@ -319,6 +331,8 @@ def _check(name: str, value: str, extra: dict | None = None) -> tuple[bool, str]
                 r = cli.get("https://www.omdbapi.com/", params={"apikey": value, "i": "tt0133093"})
                 ok = r.status_code < 400 and '"Response":"True"' in r.text.replace(" ", "")
                 return ok, "OMDb responde" if ok else "OMDb rechaza la clave"
+            if name == "opensubtitles":
+                return subtitles.test_key(value)
             if name == "jellyfin":
                 url = (extra.get("jellyfin_url") or config.get_key("jellyfin_url")).rstrip("/")
                 return servers.test({"type": "jellyfin", "url": url, "token": value})
@@ -341,7 +355,7 @@ async def settings(request: Request):
     body = await request.json()
     checks = []
     for key in ("tmdb", "jellyfin_url", "jellyfin", "tvdb", "fanart", "omdb",
-                "plex", "plex_url"):
+                "plex", "plex_url", "opensubtitles"):
         if key in body and (body.get(key) or "").strip():
             valor = body[key].strip()
             if key not in ("jellyfin_url", "plex_url"):
@@ -367,6 +381,10 @@ async def settings(request: Request):
             config.set_setting(key, body[key].strip())
     if "themes" in body:
         config.set_setting("themes", "1" if body["themes"] else "0")
+    for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
+                  "opensubtitles_pass"):
+        if clave in body:
+            config.set_setting(clave, (body.get(clave) or "").strip())
     if "ytdlp_cookies" in body:
         config.set_setting("ytdlp_cookies", (body.get("ytdlp_cookies") or "").strip())
     if "trailers" in body:
@@ -697,6 +715,13 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             f"SELECT * FROM files{clause} ORDER BY title COLLATE NOCASE LIMIT 20000", params
         ).fetchall()
     libs = {lib["id"]: lib for lib in config.libraries()}
+    extra_keys: set[str] = set()
+    if q:
+        with config.connect(busy=2000) as conn:
+            for r in conn.execute(
+                    "SELECT DISTINCT media_key FROM files WHERE media_key IS NOT NULL"
+                    " AND (people LIKE ? OR genres LIKE ?)", (f"%{q}%", f"%{q}%")):
+                extra_keys.add(r["media_key"])
     groups: dict = {}
     for row in rows:
         try:
@@ -732,6 +757,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             "poster": (f"/api/thumb?path={quote(local, safe='')}&v={int(os.path.getmtime(local))}"
                        if local else remote),
             "has_poster": bool(local),
+            "media_key": row["media_key"],
             "library": (libs.get(row["root_id"]) or {}).get("label", ""),
             "library_id": row["root_id"],
             "audience": (libs.get(row["root_id"]) or {}).get("audience", "adult"),
@@ -751,7 +777,8 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         needle = parse.title_key(q)
         items = [i for i in items
                  if needle in parse.title_key(i["title"] or "")
-                 or needle in sort_title(i["title"])]
+                 or needle in sort_title(i["title"])
+                 or i.get("media_key") in extra_keys]
     for it in items:
         it["sort"] = sort_title(it["title"])
         it["letter"] = first_letter(it["sort"])
@@ -1167,3 +1194,117 @@ def export(format: str = "csv"):
     writer.writerows(datos)
     return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="biblioteca.csv"'})
+
+
+# ---------------------------------------------------------- revisión asistida
+@app.get("/api/review")
+def review():
+    return tools.review_groups()
+
+
+@app.post("/api/review/season")
+async def review_season(request: Request):
+    body = await request.json()
+    ids = [int(i) for i in body.get("titles") or []]
+    season = body.get("season")
+    if not ids or season is None:
+        return {"ok": False, "detail": "faltan ficheros o temporada"}
+    n = tools.assign_season(ids, int(season), body.get("start_episode"))
+    plan.plan_all(file_ids=ids)
+    return {"ok": True, "files": n}
+
+
+@app.post("/api/review/renumber")
+async def review_renumber(request: Request):
+    body = await request.json()
+    ids = [int(i) for i in body.get("titles") or []]
+    if not ids:
+        return {"ok": False, "detail": "sin ficheros"}
+    n = tools.renumber(ids, int(body.get("start") or 1))
+    plan.plan_all(file_ids=ids)
+    return {"ok": True, "files": n}
+
+
+@app.post("/api/review/exclude")
+async def review_exclude(request: Request):
+    body = await request.json()
+    ids = [int(i) for i in body.get("titles") or []]
+    if not ids:
+        return {"ok": False, "detail": "sin ficheros"}
+    with config.connect() as conn:
+        marks = ",".join("?" * len(ids))
+        n = conn.execute(f"UPDATE files SET status='ignored', note='excluido a mano'"
+                         f" WHERE id IN ({marks})", ids).rowcount
+        conn.commit()
+    return {"ok": True, "files": n}
+
+
+# ------------------------------------------------------------------ huecos
+@app.get("/api/gaps")
+def gaps():
+    return {"items": tools.gaps()}
+
+
+# ------------------------------------------------------------------- salud
+@app.post("/api/health/files")
+def health_files(request: Request):
+    body = {}
+    job = jobs.start("health", "revisión de integridad", ["health"], body,
+                     limit=None, queue=False)
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.get("/api/health/files")
+def health_report():
+    return tools.health_report()
+
+
+# ------------------------------------------------------------ estadísticas
+@app.get("/api/stats/libraries")
+def stats_libraries():
+    return tools.library_stats()
+
+
+# ------------------------------------------------------- deshacer por lote
+@app.get("/api/ops/batches")
+def ops_batches():
+    return {"items": tools.undo_batches()}
+
+
+@app.post("/api/ops/undo-batch")
+async def undo_batch(request: Request):
+    body = await request.json()
+    ids = [int(i) for i in body.get("ids") or []]
+    hechas, fallos = 0, 0
+    for op_id in reversed(ids):
+        resultado = apply_mod.undo(op_id)
+        if resultado.get("ok"):
+            hechas += 1
+        else:
+            fallos += 1
+    return {"ok": True, "deshechas": hechas, "fallos": fallos}
+
+
+# -------------------------------------------------------------- subtítulos
+@app.post("/api/subtitles")
+async def subtitles_fetch(request: Request):
+    body = await request.json()
+    ids = [int(i) for i in body.get("titles") or []]
+    if not ids:
+        return {"ok": False, "detail": "sin títulos"}
+    if not subtitles.key_ok():
+        return {"ok": False, "detail": "falta la clave de OpenSubtitles en Ajustes"}
+    with config.connect() as conn:
+        filas = conn.execute(
+            f"SELECT id, path, season, episode, payload FROM files"
+            f" WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    descargados, sin = 0, 0
+    for r in filas:
+        payload = json.loads(r["payload"] or "{}")
+        payload["_season"] = r["season"]
+        payload["_episode"] = r["episode"]
+        if subtitles.fetch_for(payload, r["path"]):
+            descargados += 1
+        else:
+            sin += 1
+    return {"ok": True, "descargados": descargados, "sin": sin}

@@ -85,6 +85,26 @@ def register(kind: str, runner) -> None:
     RUNNERS[kind] = runner
 
 
+def _aviso(job: "Job") -> None:
+    """Aviso opcional por Apprise al terminar una tarea larga."""
+    try:
+        from . import config
+        url = config.get_setting("apprise_url", "")
+        if not url:
+            return
+        duracion = (job.finished or time.time()) - (job.started or job.created)
+        if duracion < 120 and job.done < 500:
+            return
+        import httpx
+        httpx.post(url, json={"title": f"Mediascraper · {job.label}",
+                              "body": f"{job.status} · {job.done} elementos · "
+                                      f"{round(duracion / 60, 1)} min",
+                              "type": "info" if job.status == "done" else "warning"},
+                  timeout=8)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _run(job: Job) -> None:
     with LOCK:
         RUNNING.add(job.id)
@@ -107,6 +127,7 @@ def _run(job: Job) -> None:
         job.finished = time.time()
         with LOCK:
             RUNNING.discard(job.id)
+        _aviso(job)
 
 
 def _dispatch_loop() -> None:

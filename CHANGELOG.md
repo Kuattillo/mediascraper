@@ -1,5 +1,29 @@
 # Cambios
 
+## 1.4.0 — 2026-11-29
+
+### Revisión asistida
+- Pestaña **Revisar**: agrupa lo pendiente por serie o película en vez de por fichero.
+  Desde ahí se asigna temporada a un lote, se renumera 1..N o se excluye el título entero.
+- **Series incompletas**: episodios que el proveedor tiene y faltan en disco, con porcentaje.
+- **Integridad**: revisión con `ffprobe` de todos los ficheros (vacíos, sin vídeo, duración
+  absurda), con informe persistente.
+
+### Biblioteca
+- **Espacio y calidad** por ubicación: GB, reparto por resolución, títulos sin carátula y sin
+  subtítulos externos.
+- **Búsqueda por reparto y género**, no solo por título.
+- **Deshacer por sesión**: las operaciones se agrupan en bloques de 10 minutos y se revierten
+  de una vez.
+
+### Subtítulos
+- **OpenSubtitles**: clave de API, usuario y contraseña opcionales. Descarga el `.srt` en
+  español junto al vídeo desde la ficha.
+
+### Operación
+- **Patrones de exclusión** editables (regex, uno por línea) aplicados al escanear.
+- **Aviso por Apprise** al terminar tareas largas.
+
 ## 1.3.5 — 2026-11-29
 
 - Los episodios cuyo **título** contiene «extra/extras» («La muerte trabaja horas extras»,

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import time
 
-from . import config, parse
+from . import config, parse, tools
 
 
 def _should_skip_dir(name: str) -> bool:
@@ -36,6 +36,8 @@ def walk_library(lib: dict, max_depth: int = 6):
             if fn.rsplit(".", 1)[0].lower() in ("theme", "sample", "trailer"):
                 continue
             if parse.is_extra_file(fn):
+                continue
+            if tools.is_excluded(os.path.join(dirpath, fn)):
                 continue
             yield os.path.join(dirpath, fn), fn, ext
 

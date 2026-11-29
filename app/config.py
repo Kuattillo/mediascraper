@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS files (
     payload TEXT,
     target TEXT,
     note TEXT,
+    people TEXT,
+    genres TEXT,
     last_seen REAL,
     updated REAL
 );
@@ -129,6 +131,9 @@ def init_db() -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(libraries)")}
         if "audience" not in cols:
             conn.execute("ALTER TABLE libraries ADD COLUMN audience TEXT NOT NULL DEFAULT 'adult'")
+        for columna in ("people", "genres"):
+            if columna not in {r["name"] for r in conn.execute("PRAGMA table_info(files)")}:
+                conn.execute(f"ALTER TABLE files ADD COLUMN {columna} TEXT")
         if "restructure" not in cols:
             conn.execute("ALTER TABLE libraries ADD COLUMN restructure INTEGER NOT NULL DEFAULT 1")
         for lib in DEFAULT_LIBRARIES:

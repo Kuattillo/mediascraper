@@ -336,6 +336,7 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
   <nav class="tabs">
     <button data-tab="library" class="on">Biblioteca</button>
     <button data-tab="queue">Pendientes</button>
+    <button data-tab="review">Revisar</button>
     <button data-tab="plan">Plan</button>
     <button data-tab="activity">Historial</button>
     <button data-tab="settings">Ajustes</button>
@@ -397,6 +398,29 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
     </div>
   </section>
 
+  <section id="tab-review" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <b style="font-size:13px">En revisión</b>
+        <span class="dim" id="revInfo">—</span>
+        <span class="spacer"></span>
+        <button onclick="loadReview()">Refrescar</button>
+        <button onclick="runHealth()">Revisar integridad de ficheros</button>
+      </div>
+      <div id="revBody"></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters"><b style="font-size:13px">Series incompletas</b>
+        <span class="dim">episodios que el proveedor tiene y tú no</span></div>
+      <div id="gapsBody"></div>
+    </div>
+    <div class="panel">
+      <div class="filters"><b style="font-size:13px">Integridad</b>
+        <span class="dim" id="healthInfo">sin revisar</span></div>
+      <div id="healthBody"></div>
+    </div>
+  </section>
+
   <section id="tab-plan" hidden>
     <div class="panel">
       <div class="filters"><span class="dim" id="planInfo">Solo se ejecuta cuando tú lo pides.</span></div>
@@ -417,6 +441,11 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <label style="font-size:12px;color:var(--texto-3)">TVDB v4<input id="sTvdb" style="width:100%" placeholder="uuid"></label>
           <label style="font-size:12px;color:var(--texto-3)">Fanart.tv<input id="sFanart" style="width:100%" placeholder="clave personal"></label>
           <label style="font-size:12px;color:var(--texto-3)">OMDb<input id="sOmdb" style="width:100%" placeholder="8 caracteres"></label>
+          <label style="font-size:12px;color:var(--texto-3)">OpenSubtitles API key<input id="sOs" style="width:100%" placeholder="clave de la API"></label>
+          <div class="row">
+            <input id="sOsUser" placeholder="usuario OpenSubtitles (descargas)" style="flex:1">
+            <input id="sOsPass" type="password" placeholder="contraseña" style="flex:1">
+          </div>
           <label style="font-size:12px;color:var(--texto-3)">Cookies de YouTube (opcional, para tráilers)<input id="sCookies" style="width:100%" placeholder="/data/cookies.txt"></label>
         </div>
         <div class="filters" style="border:none;padding:12px 0 0">
@@ -474,6 +503,23 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <button id="btnAddSrv">Añadir servidor</button>
           <button id="btnSaveSrv" class="primary">Guardar y probar</button>
         </div>
+      </div>
+
+      <div class="card2">
+        <h3>Mantenimiento</h3>
+        <label style="font-size:12px;color:var(--texto-3)">Patrones excluidos (uno por línea, regex)</label>
+        <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
+          placeholder="(?i)/sample/&#10;(?i)\.iso$"></textarea>
+        <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Apprise (aviso al terminar tareas)</label>
+        <input id="sApprise" style="width:100%" placeholder="http://192.0.2.100:8000/notify/token">
+        <div class="row" style="margin-top:10px">
+          <button onclick="openStats()">Informe de espacio</button>
+        </div>
+      </div>
+
+      <div class="card2" style="grid-column:1/-1" id="statsCard" hidden>
+        <h3>Espacio y calidad</h3>
+        <div id="statsBody"></div>
       </div>
 
       <div class="card2" style="grid-column:1/-1">
@@ -727,6 +773,7 @@ function renderSheet(d){
           <button onclick="changeArt(${d.file_id},'fanart')">Fondo</button>
           <button onclick="fetchArtTitle(${d.file_id})">Descargar artwork</button>
           <button onclick="fetchTheme(${d.file_id})">Tema</button>
+          <button onclick="fetchSubs(${d.file_id})">Subtítulos</button>
           <button class="danger" onclick="ignoreTitle(${d.file_id})">Excluir título</button>
         </div>
       </div>
@@ -893,6 +940,11 @@ async function loadArtPending(){
   try { const d = await api("/api/artwork/pending");
     $("#artPending").textContent = d.incomplete.toLocaleString("es-ES"); } catch(e){}
 }
+async function fetchSubs(id){
+  const d = await post("/api/subtitles", {titles:[id]});
+  alert(d.ok ? `${d.descargados} subtítulo(s) descargados${d.sin?`, ${d.sin} sin resultado`:''}`
+             : d.detail);
+}
 async function fetchTheme(id){
   const d = await post(`/api/files/${id}/theme`, {});
   alert(d.ok ? "Tema descargado: " + d.file : "Sin tema: " + d.detail);
@@ -927,6 +979,70 @@ function table(items, total){
     <td class="dim">${Math.round((f.confidence||0)*100)}%</td></tr>`).join("")}</tbody></table>
   <div class="filters dim">Mostrando ${items.length} de ${total.toLocaleString("es-ES")}</div>`;
 }
+let REV = [];
+async function loadReview(){
+  const d = await api("/api/review");
+  REV = d.grupos || [];
+  $("#revInfo").textContent = `${d.total} ficheros en ${REV.length} títulos`;
+  $("#revBody").innerHTML = REV.length ? `<table><thead><tr><th>Título</th>
+      <th>Ficheros</th><th>Motivo</th><th>Temporada</th><th></th></tr></thead><tbody>
+    ${REV.slice(0,60).map((g,i)=>`<tr>
+      <td><b>${esc(g.titulo)}</b> ${g.year?`<span class="dim">(${g.year})</span>`:''}
+          <div class="dim" style="font-size:11px">${esc(g.provider||'—')} ${g.temporadas.length?`· T${g.temporadas.join(',')}`:''}</div></td>
+      <td>${g.total}</td>
+      <td class="dim" style="font-size:11.5px">${Object.entries(g.motivos).map(([k,v])=>`${k} (${v})`).join(' · ')}</td>
+      <td><input type="number" id="revS${i}" min="0" style="width:64px" placeholder="T">
+          <button onclick="applySeason(${i})">Aplicar</button></td>
+      <td><button onclick="renumberGroup(${i})" title="Numera 1..N">Renumerar</button>
+          <button class="danger" onclick="excludeGroup(${i})">Excluir</button></td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">Nada en revisión.</div>`;
+  loadGaps(); loadHealth();
+}
+async function applySeason(i){
+  const g = REV[i]; const season = +$("#revS"+i).value;
+  if(!season && season !== 0){ alert("Escribe la temporada."); return; }
+  const ids = g.ficheros.map(f=>f.id);
+  const d = await post("/api/review/season", {titles:ids, season});
+  alert(d.ok ? `${d.files} ficheros asignados a la temporada ${season}` : d.detail);
+  loadReview();
+}
+async function renumberGroup(i){
+  const g = REV[i];
+  if(!confirm(`Se numerarán los ${g.total} ficheros de «${g.titulo}» del 1 en adelante. ¿Continuar?`)) return;
+  const d = await post("/api/review/renumber", {titles:g.ficheros.map(f=>f.id), start:1});
+  alert(d.ok ? `${d.files} episodios renumerados` : d.detail); loadReview();
+}
+async function excludeGroup(i){
+  const g = REV[i];
+  if(!confirm(`Se excluirán ${g.total} ficheros de «${g.titulo}». ¿Continuar?`)) return;
+  const d = await post("/api/review/exclude", {titles:g.ficheros.map(f=>f.id)});
+  alert(d.ok ? `${d.files} ficheros excluidos` : d.detail); loadReview();
+}
+async function loadGaps(){
+  const d = await api("/api/gaps");
+  const items = d.items || [];
+  $("#gapsBody").innerHTML = items.length ? `<table><thead><tr><th>Serie</th><th>Tienes</th>
+      <th>Faltan</th><th>%</th></tr></thead><tbody>${items.slice(0,80).map(g=>`<tr>
+      <td>${esc(g.titulo)} ${g.year?`<span class="dim">(${g.year})</span>`:''}</td>
+      <td>${g.presentes}/${g.esperados}</td><td><b>${g.faltan}</b></td>
+      <td><div class="bar" style="width:90px"><i style="width:${g.porcentaje}%"></i></div></td>
+      </tr>`).join("")}</tbody></table>` : `<div class="empty">Sin huecos detectados.</div>`;
+}
+async function runHealth(){
+  const d = await post("/api/health/files", {});
+  if(!d.ok){ alert(d.detail || "no se pudo lanzar"); return; }
+  alert("Revisión de integridad lanzada. Tarda varios minutos.");
+  pollJobs();
+}
+async function loadHealth(){
+  const d = await api("/api/health/files");
+  if(!d.total){ $("#healthInfo").textContent = "sin revisar"; $("#healthBody").innerHTML = ""; return; }
+  $("#healthInfo").textContent = `${d.total} problemas · ${new Date(d.ts*1000).toLocaleString("es-ES")}`;
+  $("#healthBody").innerHTML = `<table><thead><tr><th>Fichero</th><th>Motivo</th></tr></thead>
+    <tbody>${d.problemas.slice(0,80).map(p=>`<tr><td class="mono" style="font-size:11px">${esc(p.path)}</td>
+    <td>${esc(p.motivo)}</td></tr>`).join("")}</tbody></table>`;
+}
+
 async function loadDuplicates(q){
   $("#queueBody").innerHTML = `<div class="empty">comparando calidades…</div>`;
   const d = await api("/api/duplicates");
@@ -949,13 +1065,29 @@ async function loadDuplicates(q){
     </tbody></table>`;
 }
 async function loadOps(){
+  const lotes = await api("/api/ops/batches");
+  const items = (lotes.items || []).slice(0, 8);
+  $("#opsBody").innerHTML = `<div class="filters"><b style="font-size:13px">Sesiones</b>
+      <span class="dim">agrupadas en bloques de 10 minutos</span></div>
+    ${items.length ? `<table><thead><tr><th>Cuándo</th><th>Operaciones</th><th>Tipos</th><th></th></tr></thead><tbody>
+      ${items.map(b=>`<tr><td>${new Date(b.cuando*1000).toLocaleString("es-ES")}</td>
+        <td>${b.operaciones}</td>
+        <td class="dim" style="font-size:11.5px">${Object.entries(b.acciones).map(([k,v])=>`${k}:${v}`).join(' · ')}</td>
+        <td><button onclick="undoBatch([${b.ops.join(',')}])">Deshacer sesión</button></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">Sin sesiones.</div>`}` + `<div id="opsTable"></div>`;
   const d = await api("/api/ops?limit=150");
-  $("#opsBody").innerHTML = d.items.length ? `<table><thead><tr><th>Fecha</th><th>Acción</th><th>Origen → destino</th><th></th></tr></thead><tbody>
+  $("#opsTable").innerHTML = d.items.length ? `<table><thead><tr><th>Fecha</th><th>Acción</th><th>Origen → destino</th><th></th></tr></thead><tbody>
     ${d.items.map(o=>`<tr><td class="dim mono">${new Date(o.ts*1000).toLocaleString("es-ES")}</td>
       <td><span class="tag s-${o.action==='quarantine'?'conflicto':'scrapeado'}">${o.action}</span></td>
       <td><div class="path mono">${esc(o.src)}</div><div class="path mono dim">→ ${esc(o.dst)}</div></td>
       <td>${o.undone?'<span class="dim">deshecho</span>':`<button onclick="event.stopPropagation();undoOp(${o.id})">Deshacer</button>`}</td></tr>`).join("")}
     </tbody></table>` : `<div class="empty">Sin movimientos.</div>`;
+}
+async function undoBatch(ids){
+  if(!confirm(`Se desharán ${ids.length} operaciones de esa sesión. ¿Continuar?`)) return;
+  const d = await post("/api/ops/undo-batch", {ids});
+  alert(`${d.deshechas} deshechas · ${d.fallos} no se pudieron revertir`);
+  loadOps(); refreshStatus();
 }
 async function undoOp(id){
   const d = await post(`/api/undo/${id}`, {});
@@ -1013,6 +1145,11 @@ async function loadSettings(){
   loadServers();
   $("#sTrailers").checked = s.trailers === true;
   $("#sCookies").value = s.ytdlp_cookies || "";
+  $("#sOs").value = ""; $("#sOs").placeholder = s.keys.opensubtitles ? "clave guardada" : "clave de la API";
+  $("#sOsUser").value = s.opensubtitles_user || "";
+  $("#sOsPass").value = "";
+  $("#sExclude").value = s.exclude_patterns || "";
+  $("#sApprise").value = s.apprise_url || "";
   $("#sThemes").checked = s.themes !== false;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
@@ -1059,7 +1196,11 @@ $("#btnSave").onclick = async ()=>{
                 interval: Math.max(5,+$("#sInterval").value||30)*60};
   body.trailers = $("#sTrailers").checked;
   body.ytdlp_cookies = $("#sCookies").value.trim();
-  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb"};
+  body.exclude_patterns = $("#sExclude").value;
+  body.apprise_url = $("#sApprise").value.trim();
+  body.opensubtitles_user = $("#sOsUser").value.trim();
+  if($("#sOsPass").value) body.opensubtitles_pass = $("#sOsPass").value;
+  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",opensubtitles:"#sOs"};
   Object.entries(map).forEach(([k,v])=>{ if($(v).value) body[k]=$(v).value; });
   const d = await post("/api/settings", body);
   if(!d.ok){ alert(d.detail || "no se pudo guardar"); return; }
@@ -1083,6 +1224,26 @@ $("#btnSaveLibs").onclick = async ()=>{
   if(!d.ok){ alert(d.detail); return; }
   await refreshStatus(); alert("Bibliotecas guardadas.");
 };
+async function openStats(){
+  const card = $("#statsCard"); card.hidden = false;
+  $("#statsBody").innerHTML = `<div class="dim">calculando…</div>`;
+  const d = await api("/api/stats/libraries");
+  const t = d.total || {};
+  $("#statsBody").innerHTML = `
+    <div class="stats" style="margin-bottom:12px">
+      <div class="stat"><b>${(t.gb||0).toLocaleString("es-ES")} GB</b><span>total</span></div>
+      <div class="stat"><b>${(t.ficheros||0).toLocaleString("es-ES")}</b><span>ficheros</span></div>
+      <div class="stat"><b>${(t.sin_caratula||0).toLocaleString("es-ES")}</b><span>sin carátula</span></div>
+      <div class="stat"><b>${(t.sin_subtitulos||0).toLocaleString("es-ES")}</b><span>sin subs externos</span></div>
+    </div>
+    <table><thead><tr><th>Biblioteca</th><th>Ficheros</th><th>GB</th><th>Resoluciones</th>
+      <th>Sin carátula</th><th>Sin subs ext.</th></tr></thead><tbody>
+    ${(d.por_biblioteca||[]).map(b=>`<tr><td>${esc(b.biblioteca)}</td><td>${b.ficheros}</td>
+      <td>${b.gb}</td><td class="dim" style="font-size:11.5px">${Object.entries(b.resoluciones||{}).map(([k,v])=>`${k}:${v}`).join(' ')}</td>
+      <td>${b.sin_caratula}</td><td>${b.sin_subtitulos}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+
 async function restoreIgnored(key){
   const d = await post("/api/ignored/restore", {key});
   alert(d.ok ? `${d.files} ficheros devueltos a la cola` : d.detail); loadSettings(); refreshStatus();
@@ -1218,6 +1379,7 @@ $$("nav.tabs button").forEach(b=>b.onclick=()=>{
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();
+  if(b.dataset.tab==="review") loadReview();
   if(b.dataset.tab==="plan") loadPlan();
   if(b.dataset.tab==="activity") loadOps();
   if(b.dataset.tab==="settings") loadSettings();
