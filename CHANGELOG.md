@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.5.1 — 2026-11-29
+
+- **Re-identificar respeta la categoría**: una serie busca solo series y una película solo
+  películas. El tipo se toma del título identificado y, si no lo hay, del tipo de la
+  biblioteca; antes cualquier fichero de vídeo se buscaba como película.
+- La búsqueda de series consulta ahora **TVDB, TMDB y TVmaze** (antes solo TMDB), y devuelve
+  los resultados sin duplicados.
+
 ## 1.5.0 — 2026-11-29
 
 ### Carpetas de red

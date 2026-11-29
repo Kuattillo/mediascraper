@@ -826,22 +826,32 @@ class Providers:
     # ------------------------------------------------------------------ score
     def search_candidates(self, kind: str, title: str, year: int | None,
                           limit: int = 6) -> list[dict]:
-        """Búsqueda manual: devuelve candidatos sin filtrar por umbral."""
+        """Solo del tipo pedido: una serie devuelve series, una película devuelve películas."""
         out: list[dict] = []
-        if kind in ("movie",) and self.tmdb_key:
-            data = self._get(f"{TMDB}/search/movie",
-                             params={"api_key": self.tmdb_key, "query": title,
-                                     "language": config.LANG, "include_adult": "false"})
-            for item in (data or {}).get("results", [])[:limit]:
-                out.append({
-                    "provider": "tmdb", "kind": "movie",
-                    "title": item.get("title"), "original_title": item.get("original_title"),
-                    "year": int((item.get("release_date") or "0000")[:4] or 0) or None,
-                    "overview": item.get("overview"),
-                    "poster": IMG + item["poster_path"] if item.get("poster_path") else None,
-                    "ids": {"tmdb": str(item["id"])},
-                })
-        elif kind in ("series", "anime") and self.tmdb_key:
+        if kind == "movie":
+            if self.tmdb_key:
+                data = self._get(f"{TMDB}/search/movie",
+                                 params={"api_key": self.tmdb_key, "query": title,
+                                         "language": config.LANG, "include_adult": "false"})
+                for item in (data or {}).get("results", [])[:limit]:
+                    out.append({
+                        "provider": "tmdb", "kind": "movie",
+                        "title": item.get("title"), "original_title": item.get("original_title"),
+                        "year": int((item.get("release_date") or "0000")[:4] or 0) or None,
+                        "overview": item.get("overview"),
+                        "poster": IMG + item["poster_path"] if item.get("poster_path") else None,
+                        "ids": {"tmdb": str(item["id"])},
+                    })
+            return out
+
+        # series y anime
+        tvdb = self.tvdb_search_series(title, year, limit=limit)
+        if tvdb:
+            out.append({"provider": "tvdb", "kind": kind, "title": tvdb.title,
+                        "original_title": None, "year": tvdb.year,
+                        "overview": tvdb.overview, "poster": tvdb.poster,
+                        "ids": tvdb.ids})
+        if self.tmdb_key:
             data = self._get(f"{TMDB}/search/tv",
                              params={"api_key": self.tmdb_key, "query": title,
                                      "language": config.LANG, "include_adult": "false"})
@@ -854,20 +864,27 @@ class Providers:
                     "poster": IMG + item["poster_path"] if item.get("poster_path") else None,
                     "ids": {"tmdb": str(item["id"])},
                 })
-        elif kind in ("series", "anime"):
-            data = self._get("https://api.tvmaze.com/search/shows", params={"q": title})
-            for entry in (data or [])[:limit]:
-                show = entry.get("show") or {}
-                out.append({
-                    "provider": "tvmaze", "kind": kind,
-                    "title": html.unescape(show.get("name") or ""),
-                    "year": int((show.get("premiered") or "0000")[:4] or 0) or None,
-                    "overview": re.sub(r"<[^>]+>", "", show.get("summary") or ""),
-                    "poster": (show.get("image") or {}).get("original"),
-                    "ids": {"tvmaze": str(show.get("id")),
-                            "tvdb": str((show.get("externals") or {}).get("thetvdb") or "")},
-                })
-        return out
+        data = self._get("https://api.tvmaze.com/search/shows", params={"q": title})
+        for entry in (data or [])[:max(2, limit // 2)]:
+            show = entry.get("show") or {}
+            out.append({
+                "provider": "tvmaze", "kind": kind,
+                "title": html.unescape(show.get("name") or ""),
+                "year": int((show.get("premiered") or "0000")[:4] or 0) or None,
+                "overview": re.sub(r"<[^>]+>", "", show.get("summary") or ""),
+                "poster": (show.get("image") or {}).get("original"),
+                "ids": {"tvmaze": str(show.get("id")),
+                        "tvdb": str((show.get("externals") or {}).get("thetvdb") or "")},
+            })
+        # sin duplicados por título y año
+        vistos, limpio = set(), []
+        for item in out:
+            clave = (title_key(item.get("title") or ""), item.get("year"))
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            limpio.append(item)
+        return limpio[:limit * 2]
 
     @staticmethod
     def _score(title: str, year: int | None, cand: Result, romaji: str | None = None) -> float:

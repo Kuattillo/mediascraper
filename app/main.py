@@ -475,8 +475,17 @@ async def candidates(file_id: int, request: Request):
         row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
     if not row:
         return {"items": []}
-    kind = body.get("kind") or ("movie" if row["kind"] == "video" else "music")
-    title = body.get("title") or row["title"] or row["name"]
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except ValueError:
+        payload = {}
+    lib = scan.library_for(row["root_id"]) or {}
+    kind = (body.get("kind") or payload.get("kind")
+            or (lib.get("kind") if lib.get("kind") in ("movie", "series", "music")
+                else ("movie" if row["kind"] == "video" else "music")))
+    if kind == "anime":
+        kind = "series"
+    title = body.get("title") or payload.get("title") or row["title"] or row["name"]
     year = body.get("year") or row["year"]
     prov = Providers()
     return {"items": prov.search_candidates(kind, title, year)}
@@ -493,6 +502,10 @@ async def choose(file_id: int, request: Request):
     if cand.get("provider") == "tmdb":
         full = (prov.tmdb_search_movie(cand["title"], cand.get("year")) if kind == "movie"
                 else prov.tmdb_search_tv(cand["title"], cand.get("year")))
+    elif cand.get("provider") == "tvdb":
+        tvdb_id = (cand.get("ids") or {}).get("tvdb") or ""
+        full = (prov.tmdb_find(tvdb_id, "tvdb_id", "series")
+                or prov.tvdb_series_by_id(tvdb_id))
     else:
         full = prov.tvmaze_search(cand["title"], cand.get("year"))
     payload = json.loads(json.dumps(cand))
