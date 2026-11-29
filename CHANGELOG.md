@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 1.1.0 — 2026-11-29
 
 ### Distribución
 - Imagen publicada en GitHub Container Registry: `ghcr.io/kuattillo/mediascraper`.
