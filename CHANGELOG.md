@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.3 — 2026-11-29
+
+- **Salvaguarda en Ajustes**: no se puede guardar una lista de bibliotecas en la que todas
+  queden como «No renombrar» (el plan quedaría siempre vacío). Si de verdad se quiere, hay
+  que forzarlo.
+
 ## 1.6.2 — 2026-11-29
 
 - «Quitar plan» sale de la barra superior y pasa a la pestaña Plan, junto a «Ejecutar plan».
