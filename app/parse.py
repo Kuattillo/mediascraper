@@ -285,6 +285,11 @@ def is_extra_file(name: str) -> bool:
     descartar títulos legítimos como «Historias Corrientes - S04E28 - Trailer Trashed».
     """
     stem = re.sub(r"\.[a-z0-9]{2,4}$", "", name, flags=re.I).strip()
+    if is_episode_like(stem):
+        # En un episodio la palabra puede estar en el título («La muerte trabaja horas
+        # extras», «Horas extra»): solo cuenta un sufijo pegado con guion o guion bajo.
+        return bool(re.search(
+            r"(?i)[\-_](?:trailer|teaser|sample|featurette|promo)[\s._-]?\d{0,2}$", stem))
     return bool(EXTRA_TAIL.search(stem)) or bool(EXTRA_WORD.search(stem))
 
 

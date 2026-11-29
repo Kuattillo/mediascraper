@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.3.5 — 2026-11-29
+
+- Los episodios cuyo **título** contiene «extra/extras» («La muerte trabaja horas extras»,
+  «Horas extra») ya no se descartan: en un fichero con número de episodio solo se considera
+  extra un sufijo pegado con guion (, ).
+
 ## 1.3.4 — 2026-11-29
 
 - **Carpetas de extras y cortos fuera del catálogo**: el contenido de una carpeta llamada
