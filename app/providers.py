@@ -52,6 +52,14 @@ class Result:
     seasons: list[dict] = field(default_factory=list)
     score: float = 0.0
     lang_used: str | None = None
+    tagline: str | None = None
+    collection: str | None = None
+    certification: str | None = None
+    countries: list[str] = field(default_factory=list)
+    studios: list[str] = field(default_factory=list)
+    trailer: str | None = None
+    edition: str | None = None
+    extrafanart: list[str] = field(default_factory=list)
 
     @property
     def media_key(self) -> str:
@@ -127,6 +135,7 @@ class Providers:
         out["poster"] = pick(data.get("posters", []))
         out["fanart"] = pick(data.get("backdrops", []))
         out["logo"] = pick(data.get("logos", []))
+        out["extras"] = [IMG + b["file_path"] for b in (data.get("backdrops") or [])[:4]]
         return out
 
     def _tmdb_lang_params(self, lang: str, extra: dict | None = None) -> dict:
@@ -173,10 +182,17 @@ class Providers:
             if alt:
                 res.overview = alt.get("overview") or res.overview
         detail = self._get(f"{TMDB}/movie/{res.ids['tmdb']}",
-                           params=self._tmdb_lang_params(config.LANG))
+                           params=self._tmdb_lang_params(
+                               config.LANG, {"append_to_response": "release_dates"}))
         if detail:
             res.genres = [g["name"] for g in detail.get("genres", [])]
             res.runtime = detail.get("runtime")
+            res.tagline = detail.get("tagline") or None
+            res.countries = [c.get("name") for c in detail.get("production_countries", [])]
+            res.studios = [c.get("name") for c in detail.get("production_companies", [])]
+            coll = detail.get("belongs_to_collection") or {}
+            res.collection = coll.get("name") or None
+            res.certification = self._certification(detail, "ES") or self._certification(detail, "US")
             if detail.get("imdb_id"):
                 res.ids["imdb"] = detail["imdb_id"]
             ext_ids = (detail.get("external_ids") or {}).get("imdb")
@@ -186,6 +202,7 @@ class Providers:
         res.poster = imgs.get("poster") or res.poster
         res.fanart = imgs.get("fanart") or res.fanart
         res.logo = imgs.get("logo")
+        res.extrafanart = imgs.get("extras") or []
         return res
 
     def tmdb_search_tv(self, title: str, year: int | None) -> Result | None:
@@ -225,6 +242,13 @@ class Providers:
         if detail:
             res.genres = [g["name"] for g in detail.get("genres", [])]
             res.overview = detail.get("overview") or res.overview
+            cr = (detail.get("content_ratings") or {}).get("results", [])
+            for entry in cr:
+                if entry.get("iso_3166_1") in ("ES", "US") and entry.get("rating"):
+                    res.certification = entry["rating"]
+                    if entry["iso_3166_1"] == "ES":
+                        break
+            res.countries = [c.get("name") for c in detail.get("origin_country", [])] or None
             ext = detail.get("external_ids") or {}
             for k in ("imdb_id", "tvdb_id"):
                 if ext.get(k):
@@ -239,6 +263,7 @@ class Providers:
         res.poster = imgs.get("poster") or res.poster
         res.fanart = imgs.get("fanart") or res.fanart
         res.logo = imgs.get("logo")
+        res.extrafanart = imgs.get("extras") or []
         return res
 
     def tmdb_episodes(self, series: Result, season: int) -> list[dict]:
@@ -259,6 +284,42 @@ class Providers:
                 "airdate": ep.get("air_date"),
             })
         return out
+
+    @staticmethod
+    def _certification(detail: dict, country: str) -> str | None:
+        for entry in (detail.get("release_dates") or {}).get("results", []):
+            if entry.get("iso_3166_1") != country:
+                continue
+            for rel in entry.get("release_dates", []):
+                cert = (rel.get("certification") or "").strip()
+                if cert:
+                    return cert
+        return None
+
+    def trailer_keys(self, tmdb_id: str, kind: str, limit: int = 5) -> list[str]:
+        """Claves de YouTube candidatas: español primero, y varios tipos de vídeo."""
+        if not self.tmdb_key:
+            return None
+        endpoint = "movie" if kind == "movie" else "tv"
+        vistos: list[str] = []
+        for lang in (config.LANG, config.FALLBACK_LANG, None):
+            params = {"api_key": self.tmdb_key}
+            if lang:
+                params["language"] = lang
+            data = self._get(f"{TMDB}/{endpoint}/{tmdb_id}/videos", params=params)
+            for v in (data or {}).get("results", []):
+                key = v.get("key")
+                if (v.get("site") == "YouTube"
+                        and v.get("type") in ("Trailer", "Teaser", "Clip")
+                        and key and key not in vistos):
+                    vistos.append(key)
+            if len(vistos) >= limit:
+                break
+        return vistos[:limit]
+
+    def trailer_key(self, tmdb_id: str, kind: str) -> str | None:
+        keys = self.trailer_keys(tmdb_id, kind, 1)
+        return keys[0] if keys else None
 
     # ----------------------------------------------------------------- tvmaze
     def tvmaze_search(self, title: str, year: int | None) -> Result | None:

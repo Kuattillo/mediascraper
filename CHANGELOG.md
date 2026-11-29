@@ -1,5 +1,27 @@
 # Cambios
 
+## 1.2.0 — 2026-11-29
+
+### Metadatos
+- **Colecciones**: se lee `belongs_to_collection` de TMDB y se escribe `<set>` en el NFO.
+- **NFO completo**: tagline, certificación por edad, país, estudio, edición y tráiler.
+- **Ediciones**: detecta *Director's Cut*, *Extended*, *Uncut*, *Remastered* en el nombre y lo refleja en el NFO.
+- **Extrafanart y landscape**: `landscape.jpg` y `extrafanart/fanartN.jpg` para la ficha de Jellyfin.
+- **Numeración absoluta**: convierte `12` a `T2E02` usando los recuentos de episodios de TMDB.
+
+### Biblioteca
+- **Duplicados con calidad**: informe por título con resolución, fuente, códec y tamaño, más una recomendación de cuál conservar (no se toca nada).
+- **Informe exportable**: inventario completo en CSV o HTML.
+- **Tráilers** (opcional): descarga el tráiler de YouTube como `Nombre-trailer.mp4`.
+
+### Integración
+- **Aviso a Plex y Jellyfin** al terminar de scrapear, para que refresquen la biblioteca.
+- **Validación de claves**: al guardar cada API key se prueba contra su servicio y solo se guarda si responde.
+
+### Interfaz
+- Nombres más claros: Identificar, Planificar, Procesar ubicación, Pendientes, Historial, Quitar plan, Excluir título.
+- Ajustes con Plex (URL y token), tráilers y cookies de YouTube.
+
 ## 1.1.0 — 2026-11-29
 
 ### Distribución

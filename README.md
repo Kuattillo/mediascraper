@@ -27,7 +27,11 @@ con metadatos, carátulas y tema musical.
   Artista/Álbum (1991)/01 - Tema.flac
   ```
 - **Escribe** `movie.nfo`, `tvshow.nfo`, NFO por episodio, `poster.jpg`, `fanart.jpg`,
-  `clearlogo.png`, `banner.jpg` y `theme.mp3`.
+  `landscape.jpg`, `clearlogo.png`, `banner.jpg`, `extrafanart/` y `theme.mp3`.
+- **NFO completo**: colección (`<set>`), certificación por edad, tagline, país, estudio,
+  edición (*Director's Cut*) y tráiler.
+- **Informes**: duplicados con comparación de calidad e inventario exportable en CSV o HTML.
+- **Avisa a Plex y Jellyfin** al terminar, para que refresquen la biblioteca.
 - **Artwork en español** primero, inglés como respaldo, con selector manual entre TMDB,
   Fanart.tv y TVDB.
 - **Biblioteca visual** con carátulas, buscador, abecedario y ficha completa por título
@@ -143,6 +147,10 @@ o se pasan por entorno como `MC_<NOMBRE>_KEY`.
 | **Fanart.tv** | Logos y fondos adicionales | https://fanart.tv/get-an-api-key/ |
 | **OMDb** | Puente con IMDb (miniseries, títulos que TMDB no tiene) | https://www.omdbapi.com/apikey.aspx |
 | **Jellyfin** (opcional) | Refrescar la biblioteca tras scrapear | Panel de Jellyfin → Administración → API Keys |
+| **Plex** (opcional) | Refrescar la biblioteca tras scrapear | Plex → Ajustes → *Mostrar avanzado* → `X-Plex-Token` (también en la URL de un elemento) |
+
+Cada clave se **verifica al guardarla**: si el servicio no responde, no se guarda y se te dice
+por qué.
 
 Sin TMDB la aplicación funciona en modo degradado: series por TVDB/TVmaze y música por
 MusicBrainz, pero sin películas ni reparto.
@@ -179,6 +187,8 @@ renombra**.
 | POST | `/api/artwork/fetch` | descarga el arte que falte |
 | GET | `/api/jobs` | tareas en curso, progreso y cancelación |
 | GET | `/api/play/{id}` | streaming con `Range` (para vista previa) |
+| GET | `/api/duplicates` | duplicados con comparación de calidad |
+| GET | `/api/export` | inventario en CSV o HTML |
 
 ## Identificación: orden de fuentes
 

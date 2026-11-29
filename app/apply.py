@@ -14,7 +14,7 @@ import shutil
 import time
 from xml.sax.saxutils import escape
 
-from . import config, parse
+from . import config, notify, parse
 from .providers import download
 
 ARTWORK = [
@@ -88,6 +88,19 @@ def _uid(ids: dict, primary: str) -> str:
 def movie_nfo(p: dict) -> str:
     ids = p.get("ids") or {}
     genres = "".join(f"  <genre>{escape(g)}</genre>\n" for g in p.get("genres") or [])
+    countries = "".join(f"  <country>{escape(c)}</country>\n" for c in p.get("countries") or [])
+    studios = "".join(f"  <studio>{escape(s_)}</studio>\n" for s_ in p.get("studios") or [])
+    extra = ""
+    if p.get("tagline"):
+        extra += f"  <tagline>{escape(p['tagline'])}</tagline>\n"
+    if p.get("certification"):
+        extra += f"  <mpaa>{escape(p['certification'])}</mpaa>\n"
+    if p.get("collection"):
+        extra += f"  <set>\n    <name>{escape(p['collection'])}</name>\n  </set>\n"
+    if p.get("edition"):
+        extra += f"  <edition>{escape(p['edition'])}</edition>\n"
+    if p.get("trailer"):
+        extra += f"  <trailer>{escape(p['trailer'])}</trailer>\n"
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<movie>\n'
         f"  <title>{escape(p.get('title') or '')}</title>\n"
@@ -96,9 +109,9 @@ def movie_nfo(p: dict) -> str:
         f"  <plot>{escape(p.get('overview') or '')}</plot>\n"
         f"  <runtime>{p.get('runtime') or ''}</runtime>\n"
         f"  <rating>{p.get('rating') or ''}</rating>\n"
-        f"{genres}{_uid(ids, 'tmdb')}\n"
+        f"{extra}{genres}{countries}{studios}{_uid(ids, 'tmdb')}\n"
         "  <art>\n    <poster>poster.jpg</poster>\n    <fanart>fanart.jpg</fanart>\n"
-        "  </art>\n</movie>\n"
+        "    <thumb>landscape.jpg</thumb>\n  </art>\n</movie>\n"
     )
 
 
@@ -112,7 +125,9 @@ def tvshow_nfo(p: dict) -> str:
         f"  <year>{p.get('year') or ''}</year>\n"
         f"  <plot>{escape(p.get('overview') or '')}</plot>\n"
         f"  <rating>{p.get('rating') or ''}</rating>\n"
-        f"{genres}{_uid(ids, 'tvdb')}\n"
+        + (f"  <mpaa>{escape(p['certification'])}</mpaa>\n" if p.get("certification") else "")
+        + "".join(f"  <country>{escape(c)}</country>\n" for c in p.get("countries") or [])
+        + f"{genres}{_uid(ids, 'tvdb')}\n"
         "  <season>-1</season>\n  <episode>-1</episode>\n"
         "  <art>\n    <poster>poster.jpg</poster>\n    <fanart>fanart.jpg</fanart>\n"
         "  </art>\n</tvshow>\n"
@@ -153,6 +168,21 @@ def write_artwork(dirpath: str, payload: dict, force: bool = False) -> int:
             continue
         if download(url, __import__("pathlib").Path(dest)):
             count += 1
+
+    # landscape (16:9) y extrafanart para la ficha de Jellyfin
+    landscape = os.path.join(dirpath, "landscape.jpg")
+    if payload.get("fanart") and not os.path.exists(landscape):
+        if download(payload["fanart"], __import__("pathlib").Path(landscape)):
+            count += 1
+    extras = payload.get("extrafanart") or []
+    if extras:
+        extra_dir = os.path.join(dirpath, "extrafanart")
+        for i, url in enumerate(extras[:3], start=1):
+            dest = os.path.join(extra_dir, f"fanart{i}.jpg")
+            if os.path.exists(dest) and not force:
+                continue
+            if download(url, __import__("pathlib").Path(dest)):
+                count += 1
     return count
 
 
@@ -257,6 +287,11 @@ def apply_pending(limit: int = 200, force_artwork: bool = False,
         conn.commit()
     finally:
         conn.close()
+    if stats["applied"]:
+        try:
+            stats["servers"] = notify.notify()
+        except Exception:  # noqa: BLE001
+            pass
     return stats
 
 
@@ -293,6 +328,12 @@ def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool
     try:
         from . import theme as theme_mod
         theme_mod.write_theme(payload, dirpath, force=force_artwork)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from . import trailer as trailer_mod
+        stem = os.path.splitext(os.path.basename(dst))[0]
+        trailer_mod.download_trailer(payload, dirpath, stem=stem)
     except Exception:  # noqa: BLE001
         pass
 
@@ -407,6 +448,11 @@ def write_metadata_only(file_ids: list[int], job=None) -> dict:
                 stats["errors"] += 1
     finally:
         conn.close()
+    if stats["scraped"]:
+        try:
+            stats["servers"] = notify.notify()
+        except Exception:  # noqa: BLE001
+            pass
     return stats
 
 

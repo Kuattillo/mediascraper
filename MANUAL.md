@@ -231,7 +231,35 @@ ficheros.
 
 ---
 
-## 11. API rápida
+## 11. NFO completo, colecciones y extras
+
+Cada película recibe un `movie.nfo` con **título original, argumento, tagline, certificación
+por edad, país, estudio, género, colección y edición**, además de los ids de TMDB/IMDb.
+Las colecciones de TMDB se escriben como `<set>`, lo que hace que Jellyfin y Plex agrupen la
+saga automáticamente.
+
+Junto al título se guardan `poster.jpg`, `fanart.jpg`, `landscape.jpg` (16:9),
+`clearlogo.png`, `banner.jpg` y hasta tres imágenes en `extrafanart/`.
+
+Las ediciones se detectan en el nombre del fichero (*Director's Cut*, *Extended*, *Uncut*,
+*Remastered*) y quedan reflejadas en el NFO.
+
+## 12. Duplicados e informes
+
+**Pendientes → Duplicados con calidad** compara los ficheros repetidos de cada título:
+resolución, fuente, códec y tamaño, con una recomendación de cuál conservar y el ahorro
+potencial. Es solo un informe: **no mueve ni borra nada**.
+
+**Ajustes → Exportar inventario** genera un CSV (separador `;`, para Excel en español) o un
+HTML con toda la biblioteca: título, año, temporada, episodio, estado, destino y ruta.
+
+## 13. Servidores multimedia
+
+Al terminar un scrapeo o un renombrado, Mediascraper avisa a **Jellyfin** y **Plex** para que
+refresquen sus bibliotecas, sin esperar a su escaneo programado. Solo necesita la URL y el
+token de cada uno; si no están configurados, se omite en silencio.
+
+## 14. API rápida
 
 ```bash
 # estado y contadores

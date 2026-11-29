@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <link rel="apple-touch-icon" href="/static/logo-256.png">
 <style>
-/* ============ tokens de tema: claro / oscuro / OLED + 11 acentos ============ */
+/* ============ tokens: claro / oscuro / OLED + 11 acentos ============ */
 :root{
   --fondo:#f4f6f8; --fondo-alt:#eceff3; --superficie:#fff; --superficie-2:#f7f9fb;
   --borde:#e2e8ef; --borde-fuerte:#cbd5e1; --texto:#0f1722; --texto-2:#475569; --texto-3:#6b7a8d;
@@ -317,8 +317,8 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
     <button id="btnAccent" title="Color de acento">●</button>
   </div>
   <button id="btnScan">Escanear</button>
-  <button id="btnMatch">Analizar</button>
-  <button id="btnPlan">Calcular plan</button>
+  <button id="btnMatch">Identificar</button>
+  <button id="btnPlan">Planificar</button>
   <button id="btnApply" class="primary">Renombrar…</button>
 </header>
 <div class="swatches" id="swatches"></div>
@@ -328,16 +328,16 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
   <div class="filters" id="resetBar" style="border:1px solid var(--borde);border-radius:var(--radio);
        background:var(--superficie);margin-bottom:14px">
     <span class="dim" style="font-size:12px">Cola de trabajo:</span>
-    <button id="btnUnplan">Desplanificar (<span id="nPlanned">0</span>)</button>
+    <button id="btnUnplan">Quitar plan (<span id="nPlanned">0</span>)</button>
     <button id="btnClearQueue">Vaciar cola de nuevos (<span id="nNew">0</span>)</button>
-    <span class="dim" style="font-size:11.5px">Desplanificar devuelve al estado «emparejado», sin ruta destino.</span>
+    <span class="dim" style="font-size:11.5px">Quitar plan devuelve los ficheros a «identificado», sin ruta destino.</span>
   </div>
 
   <nav class="tabs">
     <button data-tab="library" class="on">Biblioteca</button>
-    <button data-tab="queue">Cola</button>
+    <button data-tab="queue">Pendientes</button>
     <button data-tab="plan">Plan</button>
-    <button data-tab="activity">Actividad</button>
+    <button data-tab="activity">Historial</button>
     <button data-tab="settings">Ajustes</button>
   </nav>
 
@@ -355,7 +355,7 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <button class="kbtn" data-kind="music">Música</button>
         </div>
         <select id="libSel"><option value="0">Todas las ubicaciones</option></select>
-        <button id="btnScrapeLib">Scrapear ubicación</button>
+        <button id="btnScrapeLib">Procesar ubicación</button>
         <button id="btnRenameLib" class="danger">Renombrar ubicación</button>
         <button id="btnArtAll" title="Descargar carteles y fondos que falten">Artwork faltante (<span id="artPending">…</span>)</button>
         <div class="kindbar">
@@ -380,6 +380,7 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
     <div class="panel">
       <div class="filters">
         <select id="fStatus">
+          <option value="__dup">Duplicados con calidad</option>
           <option value="review,unmatched,conflict">Necesitan revisión</option>
           <option value="new">Nuevos</option>
           <option value="matched">Emparejados</option>
@@ -418,10 +419,15 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <label style="font-size:12px;color:var(--texto-3)">OMDb<input id="sOmdb" style="width:100%" placeholder="8 caracteres"></label>
           <label style="font-size:12px;color:var(--texto-3)">Jellyfin URL<input id="sJfUrl" style="width:100%" placeholder="http://192.0.2.100:8096"></label>
           <label style="font-size:12px;color:var(--texto-3)">Jellyfin API key<input id="sJf" style="width:100%" placeholder="opcional"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Plex URL<input id="sPlexUrl" style="width:100%" placeholder="http://192.0.2.100:32400"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Plex token<input id="sPlex" style="width:100%" placeholder="X-Plex-Token"></label>
+          <label style="font-size:12px;color:var(--texto-3)">Cookies de YouTube (opcional, para tráilers)<input id="sCookies" style="width:100%" placeholder="/data/cookies.txt"></label>
         </div>
         <div class="filters" style="border:none;padding:12px 0 0">
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
             <input type="checkbox" id="sThemes" style="accent-color:var(--acento)"> Tema musical</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+            <input type="checkbox" id="sTrailers" style="accent-color:var(--acento)"> Tráilers</label>
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
             <input type="checkbox" id="sAuto" style="accent-color:var(--acento)"> Escaneo automático</label>
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">cada
@@ -454,10 +460,14 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
           <button id="btnAddLib">Añadir</button>
         </div>
         <button id="btnSaveLibs" style="margin-top:10px">Guardar bibliotecas</button>
+        <p style="margin:12px 0 0;font-size:12px">
+          Exportar inventario:
+          <a href="/api/export?format=csv">CSV</a> ·
+          <a href="/api/export?format=html">HTML</a></p>
         <p class="dim" style="font-size:11.5px;margin-top:10px;line-height:1.5">
           <b>No renombrar</b>: en esa ubicación el programa solo escribe metadatos
           (NFO, carátulas, <code>theme.mp3</code>); los ficheros de vídeo no se mueven ni se
-          renombran, ni siquiera desde «Renombrar» global. Ahora mismo está activo en PELIS y DIBUJOS.</p>
+          renombran, ni siquiera desde «Renombrar» global. Se aplica a las ubicaciones que marques como tal.</p>
       </div>
       <div class="card2" style="grid-column:1/-1">
         <h3>Títulos ignorados</h3>
@@ -535,7 +545,7 @@ async function refreshStatus(){
   const c = STATUS.counts || {}, sum = Object.values(c).reduce((a,b)=>a+b,0);
   $("#stats").innerHTML = [
     ["Total", sum], ["Nuevos", c.new||0],
-    ["Emparejados", (c.matched||0)+(c.planned||0)+(c.ok||0)+(c.applied||0)],
+    ["Identificados", (c.matched||0)+(c.planned||0)+(c.ok||0)+(c.applied||0)],
     ["Planificados", c.planned||0], ["Renombrados", c.applied||0],
     ["Revisión", (c.review||0)+(c.conflict||0)],
     ["Sin match", (c.unmatched||0)+(c.error||0)], ["Duplicados", c.duplicate||0],
@@ -710,7 +720,7 @@ function renderSheet(d){
           <button onclick="changeArt(${d.file_id},'fanart')">Fondo</button>
           <button onclick="fetchArtTitle(${d.file_id})">Descargar artwork</button>
           <button onclick="fetchTheme(${d.file_id})">Tema</button>
-          <button class="danger" onclick="ignoreTitle(${d.file_id})">Ignorar título</button>
+          <button class="danger" onclick="ignoreTitle(${d.file_id})">Excluir título</button>
         </div>
       </div>
     </div>
@@ -777,7 +787,7 @@ function renderSheet(d){
                  rel="noopener" onclick="event.stopPropagation()" title="Reproducir este episodio">▶</a>`:''}
               <span class="tag s-${e.state}">${e.state}</span>
             </div>`).join("")}
-          </details>`).join("") || '<div class="dim">Sin episodios emparejados.</div>'}
+          </details>`).join("") || '<div class="dim">Sin episodios identificados.</div>'}
         </div>`:''}
       </div>
     </div>
@@ -889,6 +899,7 @@ async function ignoreTitle(id){
 /* ---------------- cola / plan / actividad ---------------- */
 async function loadQueue(){
   const st = $("#fStatus").value, q = $("#fQuery").value;
+  if(st === "__dup"){ return loadDuplicates(q); }
   const d = await api(`/api/files?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}&limit=200`);
   $("#queueBody").innerHTML = table(d.items, d.total);
 }
@@ -908,6 +919,27 @@ function table(items, total){
         ${f.season!=null?`<span class="dim mono">T${f.season}E${f.episode??''}</span>`:''}</td>
     <td class="dim">${Math.round((f.confidence||0)*100)}%</td></tr>`).join("")}</tbody></table>
   <div class="filters dim">Mostrando ${items.length} de ${total.toLocaleString("es-ES")}</div>`;
+}
+async function loadDuplicates(q){
+  $("#queueBody").innerHTML = `<div class="empty">comparando calidades…</div>`;
+  const d = await api("/api/duplicates");
+  const grupos = (d.grupos || []).filter(g => !q || g.titulo.toLowerCase().includes(q.toLowerCase()));
+  if(!grupos.length){ $("#queueBody").innerHTML = `<div class="empty">No hay duplicados.</div>`; return; }
+  $("#queueBody").innerHTML = `
+    <div class="filters" style="border:none">
+      <b>${d.total}</b> grupos · ahorro potencial
+      <b>${(d.ahorro_total_mb/1024).toFixed(1)} GB</b>
+      <span class="dim">Se propone conservar el mejor de cada grupo; no se toca nada.</span>
+    </div>
+    <table><thead><tr><th>Título</th><th>Ficheros</th><th>Recomendado</th><th>Ahorro</th></tr></thead><tbody>
+    ${grupos.slice(0,60).map(g=>`<tr>
+      <td>${esc(g.titulo)} ${g.year?`<span class="dim">(${g.year})</span>`:''}</td>
+      <td>${g.ficheros.map(f=>`<div class="mono" style="font-size:11px">
+        ${f.id===g.recomendado?'✔':'·'} ${esc(f.name.slice(0,60))}
+        <span class="dim">${f.resolucion} ${f.fuente} ${f.codec} · ${f.mb} MB</span></div>`).join("")}</td>
+      <td class="mono">#${g.recomendado}</td>
+      <td>${(g.ahorro_mb/1024).toFixed(1)} GB</td></tr>`).join("")}
+    </tbody></table>`;
 }
 async function loadOps(){
   const d = await api("/api/ops?limit=150");
@@ -931,6 +963,9 @@ async function loadSettings(){
   $("#sFanart").placeholder = s.keys.fanart ? "clave guardada" : "clave personal";
   $("#sOmdb").placeholder = s.keys.omdb ? "clave guardada" : "8 caracteres";
   $("#sJf").placeholder = s.keys.jellyfin ? "clave guardada" : "opcional";
+  $("#sPlex").value = ""; $("#sPlex").placeholder = s.keys.plex ? "token guardado" : "X-Plex-Token";
+  $("#sTrailers").checked = s.trailers === true;
+  $("#sCookies").value = s.ytdlp_cookies || "";
   $("#sThemes").checked = s.themes !== false;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
@@ -975,10 +1010,20 @@ $("#btnSave").onclick = async ()=>{
                 movie_template:$("#tplMovie").value.trim(),
                 episode_template:$("#tplEpisode").value.trim(),
                 interval: Math.max(5,+$("#sInterval").value||30)*60};
-  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",jellyfin:"#sJf",jellyfin_url:"#sJfUrl"};
+  body.trailers = $("#sTrailers").checked;
+  body.ytdlp_cookies = $("#sCookies").value.trim();
+  const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",
+               jellyfin:"#sJf",jellyfin_url:"#sJfUrl",plex:"#sPlex",plex_url:"#sPlexUrl"};
   Object.entries(map).forEach(([k,v])=>{ if($(v).value) body[k]=$(v).value; });
-  await post("/api/settings", body);
-  await refreshStatus(); loadSettings(); alert("Guardado.");
+  const d = await post("/api/settings", body);
+  if(!d.ok){ alert(d.detail || "no se pudo guardar"); return; }
+  const checks = d.checks || [];
+  if(checks.length){
+    alert(checks.map(c => `${c.ok ? "✔" : "✖"} ${c.clave.toUpperCase()}: ${c.detalle}`).join("\n"));
+  } else {
+    alert("Guardado.");
+  }
+  await refreshStatus(); loadSettings();
 };
 $("#btnSaveLibs").onclick = async ()=>{
   const libs = $$("#libs .lib").map(d=>({
@@ -1075,8 +1120,8 @@ $("#btnPlan").onclick = ()=>launchTask(["plan"], "cálculo del plan",
 $("#btnUnplan").onclick = async ()=>{
   const n = C().planned||0;
   if(!n) return;
-  if(!confirm(`Se desplanificarán ${n.toLocaleString("es-ES")} ficheros (vuelven a «emparejado», sin destino). ¿Continuar?`)) return;
-  const d = await post("/api/reset", {what:"planned"}); alert(`${d.files} ficheros desplanificados`); refreshStatus();
+  if(!confirm(`Se quitará el plan a ${n.toLocaleString("es-ES")} ficheros (vuelven a «identificado», sin destino). ¿Continuar?`)) return;
+  const d = await post("/api/reset", {what:"planned"}); alert(`${d.files} ficheros sin plan`); refreshStatus();
 };
 $("#btnClearQueue").onclick = async ()=>{
   const n = C().new||0;

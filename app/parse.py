@@ -93,6 +93,21 @@ def kind_for(path: str) -> str:
     return "unknown"
 
 
+EDITION_RE = re.compile(
+    r"(?i)\b(director'?s?[ ._-]?cut|ultimate[ ._-]?cut|final[ ._-]?cut|extended[ ._-]?(?:edition|cut)?"
+    r"|uncut|unrated|remastered|special[ ._-]?edition|collector'?s?[ ._-]?edition|imax)\b")
+
+
+def edition_of(name: str) -> str | None:
+    """Detecta la edición/corte y la devuelve con formato legible."""
+    m = EDITION_RE.search(name.replace(".", " "))
+    if not m:
+        return None
+    label = re.sub(r"[._]+", " ", m.group(1)).strip().title()
+    label = label.replace("Directors Cut", "Director's Cut").replace("Directors", "Director's")
+    return label
+
+
 def clean_episode_title(rest: str) -> str | None:
     """Título de episodio dentro de un release name: corte por marcador de calidad."""
     if not rest:

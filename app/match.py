@@ -129,9 +129,18 @@ def identify(prov: Providers, kind: str, title: str, year: int | None,
     return res
 
 
+_SERIES_CACHE: dict[str, "Result | None"] = {}
+_FOLDER_RESULT: dict[str, "Result | None"] = {}
+_LOCAL_CACHE: dict[str, dict] = {}
+
+
 def _local_result(prov: Providers, folder: str, kind: str) -> Result | None:
     """Si otro scraper ya identificó el título en disco, se confía en sus ids."""
-    local = localmeta.read_local(folder)
+    if folder in _LOCAL_CACHE:
+        local = _LOCAL_CACHE[folder]
+    else:
+        local = localmeta.read_local(folder)
+        _LOCAL_CACHE[folder] = local
     if not local:
         return None
     for key, source in (("tvdb", "tvdb_id"), ("tmdb", "tmdb_id"), ("imdb", "imdb_id")):
@@ -153,6 +162,18 @@ def _local_result(prov: Providers, folder: str, kind: str) -> Result | None:
 
 
 IMDB_RE = re.compile(r"(tt\d{7,9})")
+
+
+def _absolute_to_season(episode: int, seasons: list[dict]) -> tuple[int | None, int]:
+    """Convierte numeración absoluta (12) a temporada/episodio (T2E02) usando los recuentos de TMDB."""
+    orden = sorted([x for x in seasons or []
+                    if x.get("season") and x.get("episodes")], key=lambda x: x["season"])
+    resto = episode
+    for s_ in orden:
+        if resto <= int(s_["episodes"]):
+            return int(s_["season"]), resto
+        resto -= int(s_["episodes"])
+    return None, episode
 
 
 def _imdb_from_name(path: str) -> str | None:
@@ -314,6 +335,13 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         folder = os.path.dirname(path)
         res = _local_result(prov, folder, "movie" if media_kind == "movie" else "series")
         via_local = res is not None
+        ck = f"{media_kind}|{parse.title_key(title)}|{year or ''}"
+        fkey = f"{media_kind}|{folder}"
+        if res is None and fkey in _FOLDER_RESULT:
+            # todos los episodios de una serie comparten carpeta: una sola consulta
+            res = _FOLDER_RESULT[fkey]
+        if res is None and ck in _SERIES_CACHE:
+            res = _SERIES_CACHE[ck]
         imdb_hint = _imdb_from_name(path)
         if res is None and imdb_hint:
             res = prov.tmdb_find(imdb_hint, "imdb_id", "series") or prov.imdb_by_id(imdb_hint, "series")
@@ -341,6 +369,8 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
                     res = cand
         if res is None:
             res = identify(prov, media_kind, title, year, conn=conn)
+        _SERIES_CACHE[ck] = res
+        _FOLDER_RESULT[fkey] = res
         if res is None:
             conn.execute(
                 "UPDATE files SET status='unmatched', title=?, year=?, season=?, episode=?,"
@@ -357,6 +387,11 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         episode = info.get("episode")
         if episode is None and season is not None:
             episode = _guess_episode(path, info)
+        if season is None and episode is not None and res.seasons:
+            s_abs, e_abs = _absolute_to_season(int(episode), res.seasons)
+            if s_abs is not None:
+                season, episode = s_abs, e_abs
+                payload_nota = f"numeración absoluta {info.get('episode')} → T{season}E{episode}"
         payload = _asdict(res)
         if _via(res):
             payload["via"] = _via(res)
@@ -365,6 +400,7 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         elif res.provider == "imdb":
             payload["via"] = "IMDb"
         payload["episode_title"] = info.get("episode_title")
+        payload["edition"] = parse.edition_of(row["name"])
         payload["episode_hint"] = info.get("episode")
         confidence = res.score
         if getattr(res, "local_ids", False):
@@ -401,6 +437,7 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
     confidence = res.score
     status = "matched" if confidence >= 0.8 else ("review" if confidence >= 0.55 else "unmatched")
     payload = _asdict(res)
+    payload["edition"] = parse.edition_of(row["name"])
     if _via(res):
         payload["via"] = _via(res)
     if getattr(res, "local_ids", False):

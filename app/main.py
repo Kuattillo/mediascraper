@@ -12,12 +12,11 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import config, jobs, match, parse, plan, scan
-from . import template
+from . import config, jobs, match, parse, plan, scan, template
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -159,8 +158,11 @@ def status():
             "tvdb": bool(config.get_key("tvdb")),
             "fanart": bool(config.get_key("fanart")),
             "omdb": bool(config.get_key("omdb")),
+            "plex": bool(config.get_key("plex")),
         },
         "themes": config.get_setting("themes", "1") == "1",
+        "trailers": config.get_setting("trailers", "0") == "1",
+        "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "movie_template": config.get_setting("movie_template", template.DEFAULT_MOVIE),
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
@@ -295,12 +297,65 @@ async def artwork_fetch(request: Request):
     return {"ok": True, "job": job.as_dict()}
 
 
+def _check(name: str, value: str, extra: dict | None = None) -> tuple[bool, str]:
+    """Prueba real de cada clave contra su servicio."""
+    import httpx
+    extra = extra or {}
+    try:
+        with httpx.Client(timeout=10, follow_redirects=True,
+                          headers={"User-Agent": "Mediascraper/1.0"}) as cli:
+            if name == "tmdb":
+                return _resp(cli.get("https://api.themoviedb.org/3/configuration",
+                                     params={"api_key": value}), "TMDB")
+            if name == "tvdb":
+                r = cli.post("https://api4.thetvdb.com/v4/login", json={"apikey": value})
+                return _resp(r, "TVDB")
+            if name == "fanart":
+                r = cli.get("https://webservice.fanart.tv/v3/movies/603",
+                            params={"api_key": value})
+                return _resp(r, "Fanart.tv")
+            if name == "omdb":
+                r = cli.get("https://www.omdbapi.com/", params={"apikey": value, "i": "tt0133093"})
+                ok = r.status_code < 400 and '"Response":"True"' in r.text.replace(" ", "")
+                return ok, "OMDb responde" if ok else "OMDb rechaza la clave"
+            if name == "jellyfin":
+                url = (extra.get("jellyfin_url") or config.get_key("jellyfin_url")).rstrip("/")
+                if not url:
+                    return False, "falta la URL de Jellyfin"
+                r = cli.get(f"{url}/System/Info", headers={"X-Emby-Token": value})
+                return _resp(r, "Jellyfin")
+            if name == "plex":
+                url = (extra.get("plex_url") or config.get_key("plex_url")).rstrip("/")
+                if not url:
+                    return False, "falta la URL de Plex"
+                r = cli.get(f"{url}/library/sections",
+                            params={"X-Plex-Token": value, "Accept": "application/json"})
+                return _resp(r, "Plex")
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{type(exc).__name__}: {exc}"[:120]
+    return True, ""
+
+
+def _resp(r, label: str) -> tuple[bool, str]:
+    if r.status_code in (200, 201):
+        return True, f"{label} responde correctamente"
+    return False, f"{label} devolvió {r.status_code}"
+
+
 @app.post("/api/settings")
 async def settings(request: Request):
     body = await request.json()
-    for key in ("tmdb", "jellyfin_url", "jellyfin", "tvdb", "fanart", "omdb"):
-        if key in body:
-            config.set_setting(f"key.{key}", (body.get(key) or "").strip())
+    checks = []
+    for key in ("tmdb", "jellyfin_url", "jellyfin", "tvdb", "fanart", "omdb",
+                "plex", "plex_url"):
+        if key in body and (body.get(key) or "").strip():
+            valor = body[key].strip()
+            if key not in ("jellyfin_url", "plex_url"):
+                ok, detalle = _check(key, valor, body)
+                checks.append({"clave": key, "ok": ok, "detalle": detalle})
+                if not ok:
+                    continue          # no se guarda una clave que no funciona
+            config.set_setting(f"key.{key}", valor)
     if (body.get("tmdb") or "").strip():
         # Con clave nueva, los que quedaron sin coincidencia vuelven a la cola.
         with config.connect() as conn:
@@ -318,7 +373,11 @@ async def settings(request: Request):
             config.set_setting(key, body[key].strip())
     if "themes" in body:
         config.set_setting("themes", "1" if body["themes"] else "0")
-    return {"ok": True}
+    if "ytdlp_cookies" in body:
+        config.set_setting("ytdlp_cookies", (body.get("ytdlp_cookies") or "").strip())
+    if "trailers" in body:
+        config.set_setting("trailers", "1" if body["trailers"] else "0")
+    return {"ok": True, "checks": checks}
 
 
 @app.post("/api/libraries")
@@ -982,3 +1041,98 @@ async def scrape_episodes(request: Request):
     job = jobs.start("pipeline", f"scrapeo de {len(ids)} episodios", ["metadata"],
                      {"file_ids": ids}, limit=10000, queue=bool(body.get("queue")))
     return {"ok": True, "job": job.as_dict()}
+
+
+# ------------------------------------------------------------- duplicados
+RES_RANK = {"2160p": 4, "1080p": 3, "720p": 2, "480p": 1}
+
+
+def _quality(name: str, size: int | None) -> dict:
+    low = name.lower()
+    res = next((r for r in RES_RANK if r in low), "?")
+    fuente = next((f for f in ("remux", "bluray", "bdrip", "web-dl", "webrip", "hdtv")
+                   if f in low), "?")
+    codec = next((c for c in ("x265", "hevc", "x264", "av1") if c in low), "?")
+    return {"resolucion": res, "fuente": fuente, "codec": codec,
+            "mb": round((size or 0) / 1048576), "puntos": RES_RANK.get(res, 0) * 10}
+
+
+@app.get("/api/duplicates")
+def duplicates():
+    """Grupos de títulos repetidos con comparación de calidad."""
+    with config.connect(busy=2000) as conn:
+        rows = conn.execute(
+            "SELECT id, path, name, size, status, title, year, season, episode, payload "
+            "FROM files WHERE status IN ('duplicate','planned','ok','applied','matched')"
+        ).fetchall()
+    grupos: dict[str, dict] = {}
+    for r in rows:
+        try:
+            payload = json.loads(r["payload"] or "{}")
+        except ValueError:
+            continue
+        title = payload.get("title") or r["title"] or ""
+        if not title:
+            continue
+        key = f"{payload.get('kind')}|{parse.title_key(title)}|{payload.get('year') or ''}"
+        # solo películas: en series cada episodio es un fichero distinto, no un duplicado
+        if (payload.get("kind") or "movie") != "movie":
+            continue
+        g = grupos.setdefault(key, {"titulo": title, "year": payload.get("year"),
+                                    "kind": "movie", "ficheros": []})
+        q = _quality(r["name"], r["size"])
+        g["ficheros"].append({"id": r["id"], "name": r["name"], "path": r["path"],
+                              "status": r["status"], **q})
+    salida = []
+    for g in grupos.values():
+        if len(g["ficheros"]) < 2:
+            continue
+        g["ficheros"].sort(key=lambda f: (-f["puntos"], -f["mb"]))
+        mejor = g["ficheros"][0]
+        g["recomendado"] = mejor["id"]
+        g["ahorro_mb"] = sum(f["mb"] for f in g["ficheros"][1:])
+        g["titulo"] = g["titulo"]
+        salida.append(g)
+    salida.sort(key=lambda g: -g["ahorro_mb"])
+    return {"grupos": salida[:200], "total": len(salida),
+            "ahorro_total_mb": sum(g["ahorro_mb"] for g in salida)}
+
+
+# ---------------------------------------------------------------- informe
+@app.get("/api/export")
+def export(format: str = "csv"):
+    """Inventario de la biblioteca en CSV o HTML."""
+    import csv as _csv
+    import io
+
+    with config.connect(busy=2000) as conn:
+        rows = conn.execute(
+            "SELECT f.id, f.path, f.name, f.status, f.title, f.year, f.season, f.episode,"
+            " f.target, f.confidence, l.label AS biblioteca FROM files f"
+            " LEFT JOIN libraries l ON f.root_id = l.id ORDER BY l.label, f.title"
+        ).fetchall()
+    cabeceras = ["id", "biblioteca", "titulo", "año", "temporada", "episodio", "estado",
+                 "confianza", "destino", "ruta"]
+    datos = [[r["id"], r["biblioteca"] or "", r["title"] or "", r["year"] or "",
+              r["season"] if r["season"] is not None else "",
+              r["episode"] if r["episode"] is not None else "",
+              r["status"], round((r["confidence"] or 0) * 100), r["target"] or "",
+              r["path"]] for r in rows]
+    if format == "html":
+        cuerpo = "".join(
+            "<tr>" + "".join(f"<td>{str(c)}</td>" for c in fila) + "</tr>" for fila in datos)
+        html = ("<!doctype html><meta charset='utf-8'><title>Mediascraper</title>"
+                "<style>body{font:13px system-ui;margin:24px}table{border-collapse:collapse}"
+                "th,td{border:1px solid #ccc;padding:4px 8px;font-size:12px}"
+                "th{background:#eee;position:sticky;top:0}</style>"
+                "<h2>Inventario · Mediascraper</h2><table><thead><tr>"
+                + "".join(f"<th>{c}</th>" for c in cabeceras)
+                + f"</tr></thead><tbody>{cuerpo}</tbody></table>")
+        return Response(html, media_type="text/html",
+                        headers={"Content-Disposition": 'attachment; filename="biblioteca.html"'})
+    buf = io.StringIO()
+    writer = _csv.writer(buf, delimiter=";")
+    writer.writerow(cabeceras)
+    writer.writerows(datos)
+    return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="biblioteca.csv"'})

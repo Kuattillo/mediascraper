@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(tempfile.mkdtemp(prefix="mc-test-"))
 os.environ["MC_DATA"] = str(ROOT / "data")
 LIB_SERIES = ROOT / "lib" / "SERIESTV"
-LIB_MOVIES = ROOT / "lib" / "PELIS"
+LIB_MOVIES = ROOT / "lib" / "Peliculas"
 LIB_MUSIC = ROOT / "lib" / "MUSICA"
 for d in (LIB_SERIES, LIB_MOVIES, LIB_MUSIC):
     d.mkdir(parents=True, exist_ok=True)
