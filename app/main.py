@@ -1214,6 +1214,37 @@ async def review_season(request: Request):
     return {"ok": True, "files": n}
 
 
+@app.post("/api/review/infer")
+async def review_infer(request: Request):
+    """Deduce temporada y episodio desde la numeración absoluta y los recuentos del proveedor."""
+    body = await request.json()
+    ids = [int(i) for i in body.get("titles") or []]
+    if not ids:
+        return {"ok": False, "detail": "sin ficheros"}
+    resueltos = 0
+    with config.connect() as conn:
+        filas = conn.execute(
+            f"SELECT id, episode, payload FROM files WHERE id IN ({','.join('?' * len(ids))})",
+            ids).fetchall()
+        for r in filas:
+            if r["episode"] is None:
+                continue
+            try:
+                payload = json.loads(r["payload"] or "{}")
+            except ValueError:
+                continue
+            estaciones = payload.get("seasons") or []
+            temporada, episodio = match._absolute_to_season(int(r["episode"]), estaciones)
+            if temporada is not None:
+                conn.execute("UPDATE files SET season=?, episode=?, status='matched',"
+                             " note=NULL WHERE id=?", (temporada, episodio, r["id"]))
+                resueltos += 1
+        conn.commit()
+    if resueltos:
+        plan.plan_all(file_ids=ids)
+    return {"ok": True, "files": resueltos, "total": len(ids)}
+
+
 @app.post("/api/review/renumber")
 async def review_renumber(request: Request):
     body = await request.json()

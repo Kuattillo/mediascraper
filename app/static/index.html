@@ -992,7 +992,8 @@ async function loadReview(){
       <td>${g.total}</td>
       <td class="dim" style="font-size:11.5px">${Object.entries(g.motivos).map(([k,v])=>`${k} (${v})`).join(' · ')}</td>
       <td><input type="number" id="revS${i}" min="0" style="width:64px" placeholder="T">
-          <button onclick="applySeason(${i})">Aplicar</button></td>
+          <button onclick="applySeason(${i})">Aplicar</button>
+          <button onclick="inferGroup(${i})" title="Deducir temporada por numeración absoluta">Inferir</button></td>
       <td><button onclick="renumberGroup(${i})" title="Numera 1..N">Renumerar</button>
           <button class="danger" onclick="excludeGroup(${i})">Excluir</button></td>
     </tr>`).join("")}</tbody></table>` : `<div class="empty">Nada en revisión.</div>`;
@@ -1004,6 +1005,12 @@ async function applySeason(i){
   const ids = g.ficheros.map(f=>f.id);
   const d = await post("/api/review/season", {titles:ids, season});
   alert(d.ok ? `${d.files} ficheros asignados a la temporada ${season}` : d.detail);
+  loadReview();
+}
+async function inferGroup(i){
+  const g = REV[i];
+  const d = await post("/api/review/infer", {titles:g.ficheros.map(f=>f.id)});
+  alert(d.ok ? `${d.files} de ${d.total} resueltos por numeración absoluta` : d.detail);
   loadReview();
 }
 async function renumberGroup(i){

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.4.2 — 2026-11-29
+
+- Botón **Inferir** en la revisión asistida: deduce temporada y episodio desde la numeración
+  absoluta y los recuentos de episodios del proveedor. Probado con *La Pantera Rosa*:
+  124 de 124 ficheros resueltos.
+
 ## 1.4.1 — 2026-11-29
 
 - La pestaña **Revisar** no se mostraba al pulsarla (quedaba oculta por la lista de secciones
