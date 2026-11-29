@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.7.1 — 2026-11-29
+
+- Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
+
 ## 1.7.0 — 2026-11-29
 
 ### Carpetas de red (SMB)

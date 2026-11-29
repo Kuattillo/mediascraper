@@ -1405,8 +1405,8 @@ async def shares_save(request: Request):
     config.journal({"action": "shares", "src": "", "dst": str(MOUNTS_FILE),
                     "detail": f"{len(lineas)} recursos"})
     reiniciado = False
-    if body.get("mount") and lineas:
-        reiniciado = _restart_container()
+    if body.get("mount"):
+        reiniciado = _restart_container()   # también al quitar recursos, para desmontarlos
     return {"ok": True, "guardados": len(lineas), "reiniciado": reiniciado,
             "necesita_reinicio": not reiniciado}
 
