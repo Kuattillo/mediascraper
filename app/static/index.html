@@ -1428,7 +1428,7 @@ async function loadShares(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
@@ -1445,7 +1445,7 @@ function loadSharesRender(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>

@@ -42,7 +42,7 @@ equipos** de la red local en *Ajustes → Carpetas de red*:
 |---|---|
 | Tipo | `SMB` (Windows, Synology, QNAP) o `NFS` |
 | Nombre | `peliculas-pc` → queda montado en `/mnt/peliculas-pc` |
-| Servidor | `192.168.1.50` |
+| Servidor | `192.0.2.50` |
 | Ruta | SMB: `Peliculas` · NFS: `/volume1/video` |
 | Usuario y contraseña | solo SMB |
 
