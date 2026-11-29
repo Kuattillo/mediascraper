@@ -10,6 +10,11 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.8.3 — 2026-11-29
+
+- Los discos de varios artistas (recopilatorios) se agrupan como un solo álbum: la tarjeta
+  muestra el nombre del álbum, no una por cada artista participante.
+
 ## 1.8.2 — 2026-11-29
 
 - En la rejilla, una tarjeta de música representa el **álbum** («Artista – Álbum»), no cada

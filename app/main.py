@@ -796,10 +796,9 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             remote = remote.replace("/original/", "/w342/")
         titulo_tarjeta = payload.get("title") or row["title"] or row["name"]
         if k == "music":
-            # en música la tarjeta es el álbum, no la pista suelta
+            # la tarjeta es el álbum: agrupa también los discos de varios artistas
             album = payload.get("album") or row["title"] or ""
-            artista = payload.get("artist") or ""
-            titulo_tarjeta = f"{artista} – {album}" if artista and album else (album or titulo_tarjeta)
+            titulo_tarjeta = album or titulo_tarjeta
             payload = {**payload, "title": titulo_tarjeta}
         groups[key] = {
             "id": row["id"],
