@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.4.8 — 2026-11-29
+
+- **Selección múltiple en los listados** de Pendientes y Plan: casilla por fila, casilla
+  «Todos los mostrados», botón *Ninguno* y acciones en bloque (Scrapear metadatos, Renombrar,
+  Excluir).
+- **Botón «Ejecutar plan»** visible en la pestaña Plan, con ventana de confirmación que indica
+  cuántos ficheros se van a mover.
+
 ## 1.4.7 — 2026-11-29
 
 - **La aplicación ya no usa los diálogos del navegador.** Si en algún momento se marca
