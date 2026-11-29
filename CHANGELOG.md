@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.6.4 — 2026-11-29
+
+- Se elimina la salvaguarda de 1.6.3: marcar **todas** las bibliotecas como «No renombrar» es
+  una decisión legítima, no un error. La opción de renombrar sigue disponible título a título
+  desde cada ficha.
+
 ## 1.6.3 — 2026-11-29
 
 - **Salvaguarda en Ajustes**: no se puede guardar una lista de bibliotecas en la que todas

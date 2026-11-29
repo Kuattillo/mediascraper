@@ -399,14 +399,6 @@ async def set_libraries(request: Request):
     for lib in libs:
         if not lib.get("audience"):
             return {"ok": False, "detail": "cada ubicación necesita indicar si es infantil o de adultos"}
-    # salvaguarda: si todas quedan como «No renombrar», el plan se queda vacío para siempre
-    if len(libs) > 3 and all(int(lib.get("restructure", 1)) == 0 for lib in libs) \
-            and not body.get("force"):
-        return {"ok": False,
-                "detail": "todas las ubicaciones quedarían como «No renombrar» y no se "
-                          "planificaría nada. Revisa las casillas o fuerza el guardado."}
-        if lib.get("kind") == "anime":
-            lib["kind"] = "series"
     with config.connect() as conn:
         # OJO: nunca borrar y recrear; los ficheros apuntan a libraries.id.
         actuales = {r["path"]: dict(r) for r in conn.execute("SELECT * FROM libraries")}
