@@ -341,13 +341,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
 <main>
   <div class="stats" id="stats"></div>
-  <div class="filters" id="resetBar" style="border:1px solid var(--borde);border-radius:var(--radio);
-       background:var(--superficie);margin-bottom:14px">
-    <span class="dim" style="font-size:12px">Cola de trabajo:</span>
-    <button id="btnUnplan">Quitar plan (<span id="nPlanned">0</span>)</button>
-    <button id="btnClearQueue">Vaciar cola de nuevos (<span id="nNew">0</span>)</button>
-    <span class="dim" style="font-size:11.5px">Quitar plan devuelve los ficheros a «identificado», sin ruta destino.</span>
-  </div>
+
 
   <nav class="tabs">
     <button data-tab="library" class="on">Biblioteca</button>
@@ -442,6 +436,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div class="filters">
         <span class="dim" id="planInfo">Solo se ejecuta cuando tú lo pidas.</span>
         <span class="spacer"></span>
+        <button onclick="clearPlan()">Quitar plan (<span id="nPlanned">0</span>)</button>
         <button class="primary" onclick="runPlan()">Ejecutar plan</button>
       </div>
       <div id="planBody"></div>
@@ -1588,18 +1583,18 @@ $("#btnScan").onclick = ()=>launchTask(["scan"], "escaneo de bibliotecas",
 $("#btnMatch").onclick = ()=>launchTask(["match"], "análisis de metadatos", {}, C().new||0);
 $("#btnPlan").onclick = ()=>launchTask(["plan"], "cálculo del plan",
   {}, (C().matched||0)+(C().planned||0));
-$("#btnUnplan").onclick = async ()=>{
+async function clearPlan(){
   const n = C().planned||0;
   if(!n) return;
   if(!await confirmAsk(`Se quitará el plan a ${n.toLocaleString("es-ES")} ficheros (vuelven a «identificado», sin destino). ¿Continuar?`)) return;
-  const d = await post("/api/reset", {what:"planned"}); toast(`${d.files} ficheros sin plan`); refreshStatus();
-};
-$("#btnClearQueue").onclick = async ()=>{
+  const d = await post("/api/reset", {what:"planned"}); toast(`${d.files} ficheros sin plan`); refreshStatus(); loadPlan();
+}
+async function clearQueue(){
   const n = C().new||0;
   if(!n) return;
   if(!await confirmAsk(`Se sacarán ${n.toLocaleString("es-ES")} ficheros de la cola (quedan como ignorados). ¿Continuar?`)) return;
   const d = await post("/api/reset", {what:"queue"}); toast(`${d.files} ficheros fuera de la cola`); refreshStatus();
-};
+}
 $("#btnApply").onclick = async ()=>{
   const n = (STATUS.counts?.planned)||0;
   if(!n){ toast("No hay nada planificado."); return; }

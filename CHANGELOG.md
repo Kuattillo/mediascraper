@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.6.2 — 2026-11-29
+
+- «Quitar plan» sale de la barra superior y pasa a la pestaña Plan, junto a «Ejecutar plan».
+  Se ha pulsado por accidente tres veces y desplanificaba decenas de miles de ficheros.
+
 ## 1.6.1 — 2026-11-29
 
 - **Paginación en los listados**: duplicados, Pendientes y Plan muestran «página X de Y».
