@@ -263,6 +263,21 @@ def season_number(name: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+EXTRA_TAIL = re.compile(
+    r"(?i)(?:^|[\s._\-\[\]()])(?:trailer|teaser|sample|featurette|promo|extras?)"
+    r"[\s._-]?\d{0,2}\s*$")
+
+
+def is_extra_file(name: str) -> bool:
+    """Tráiler, teaser, sample o featurette: nunca es la película ni el episodio.
+
+    Solo cuenta si aparece al final del nombre (`Peli (2020)-trailer.mkv`), para no
+    descartar títulos legítimos como «Historias Corrientes - S04E28 - Trailer Trashed».
+    """
+    stem = re.sub(r"\.[a-z0-9]{2,4}$", "", name, flags=re.I).strip()
+    return bool(EXTRA_TAIL.search(stem))
+
+
 def trailer_like(name: str) -> bool:
     low = name.lower()
     return any(k in low for k in ("trailer", "teaser", "featurette", "sample",

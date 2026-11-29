@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.3.3 — 2026-11-29
+
+- **Los tráilers ya no cuentan como películas.** Un fichero cuyo nombre termina en
+  `-trailer`, `-teaser`, `-sample` o `-featurette` se ignora al escanear: no se identifica,
+  no entra en el plan y no aparece como duplicado. Se aplica solo al final del nombre, para
+  no descartar títulos legítimos como *Historias Corrientes - S04E28 - Trailer Trashed*.
+- Los tráilers descargados por el propio programa (`Nombre-trailer.mp4`) quedan fuera por
+  la misma regla.
+
 ## 1.3.2 — 2026-11-29
 
 - Corregido un error al leer el país de origen de una serie ( es una lista de

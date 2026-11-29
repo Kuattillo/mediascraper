@@ -34,6 +34,8 @@ def walk_library(lib: dict, max_depth: int = 6):
                 continue
             if fn.rsplit(".", 1)[0].lower() in ("theme", "sample", "trailer"):
                 continue
+            if parse.is_extra_file(fn):
+                continue
             yield os.path.join(dirpath, fn), fn, ext
 
 
