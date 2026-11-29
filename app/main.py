@@ -399,6 +399,13 @@ async def set_libraries(request: Request):
     for lib in libs:
         if not lib.get("audience"):
             return {"ok": False, "detail": "cada ubicación necesita indicar si es infantil o de adultos"}
+    unc = [l["path"] for l in libs if l["path"].startswith("//")]
+    if unc:
+        return {"ok": False,
+                "detail": "Estas rutas son de red SMB y no se pueden usar directamente: "
+                          + ", ".join(unc) +
+                          ". Declara el recurso en «Carpetas de red», pulsa «Guardar y montar», "
+                          "y usa después la ruta /mnt/<nombre> como biblioteca."}
     with config.connect() as conn:
         # OJO: nunca borrar y recrear; los ficheros apuntan a libraries.id.
         actuales = {r["path"]: dict(r) for r in conn.execute("SELECT * FROM libraries")}

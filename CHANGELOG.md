@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.7.2 — 2026-11-29
+
+- Las bibliotecas ya no aceptan rutas UNC (): dentro del contenedor no
+  existen. Se explica en el propio mensaje que hay que declarar el recurso en «Carpetas de red»
+  y usar .
+
 ## 1.7.1 — 2026-11-29
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.

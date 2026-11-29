@@ -1408,6 +1408,8 @@ $("#btnSaveLibs").onclick = async ()=>{
     kind: d.querySelector(".libKind").value,
     audience: d.querySelector(".libAud").value,
     restructure: d.querySelector(".libRest").checked ? 0 : 1 })).filter(l=>l.path);
+  const unc = libs.filter(l=>l.path.startsWith("//"));
+  if(unc.length){ alert("Las rutas //servidor/recurso no se leen dentro del contenedor. Declara el recurso en «Carpetas de red» y usa /mnt/nombre."); return; }
   const sinAud = libs.filter(l=>!l.audience);
   if(sinAud.length){ toast("Indica si cada ubicación es infantil o de adultos: " + sinAud.map(l=>l.path).join(", ")); return; }
   const d = await post("/api/libraries", {libraries:libs});
