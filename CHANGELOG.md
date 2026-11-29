@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.6.1 — 2026-11-29
+
+- **Paginación en los listados**: duplicados, Pendientes y Plan muestran «página X de Y».
+  -  - Selector de tamaño (25/50/100/200), botones Anterior y Siguiente, y el total real.
+- **Duplicados aceptados**: cada grupo tiene un botón «No es duplicado» que lo excluye del
+  informe sin tocar los ficheros. Se pueden ver y devolver desde «Ver aceptados como distintos».
+
 ## 1.6.0 — 2026-11-29
 
 ### Renombrado

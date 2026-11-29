@@ -1076,17 +1076,37 @@ async function ignoreTitle(id){
 }
 
 /* ---------------- cola / plan / actividad ---------------- */
+let QUEUE = {offset:0, size:50};
+async function gotoQueue(offset, size){
+  QUEUE.offset = offset; QUEUE.size = size; loadQueue();
+}
 async function loadQueue(){
   const st = $("#fStatus").value, q = $("#fQuery").value;
   if(st === "__dup"){ return loadDuplicates(q); }
-  const d = await api(`/api/files?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}&limit=200`);
-  $("#queueBody").innerHTML = table(d.items, d.total);
+  const d = await api(`/api/files?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`
+                      + `&limit=${QUEUE.size}&offset=${QUEUE.offset}`);
+  $("#queueBody").innerHTML = table(d.items, d.total)
+    + pager(d.total, QUEUE.offset, QUEUE.size, "gotoQueue");
 }
 async function loadPlan(){
   const d = await api(`/api/files?status=planned,conflict,ok&limit=300`);
   $("#planInfo").textContent = `${d.total.toLocaleString("es-ES")} ficheros en el plan · nada se ejecuta hasta que lo pidas`;
   $("#planBody").innerHTML = table(d.items, d.total);
 }
+function pager(total, offset, size, fn){
+  const paginas = Math.max(1, Math.ceil(total / size));
+  const actual = Math.floor(offset / size) + 1;
+  return `<div class="filters" style="border-top:1px solid var(--borde);border-bottom:none">
+    <span class="dim">${total.toLocaleString("es-ES")} en total · página ${actual} de ${paginas}</span>
+    <span class="spacer"></span>
+    <select onchange="${fn}(0, +this.value)" style="padding:5px 8px">
+      ${[25,50,100,200].map(n=>`<option value="${n}" ${n===size?"selected":""}>${n} por página</option>`).join("")}
+    </select>
+    <button ${actual<=1?"disabled":""} onclick="${fn}(${Math.max(0, offset-size)}, ${size})">« Anterior</button>
+    <button ${actual>=paginas?"disabled":""} onclick="${fn}(${offset+size}, ${size})">Siguiente »</button>
+  </div>`;
+}
+
 function table(items, total){
   if(!items.length) return `<div class="empty">Sin registros.</div>`;
   return `<div class="bulkbar">
@@ -1181,9 +1201,20 @@ async function loadHealth(){
     <td>${esc(p.motivo)}</td></tr>`).join("")}</tbody></table>`;
 }
 
+let DUP = {offset:0, size:25};
+async function gotoDup(offset, size){
+  DUP.offset = offset; DUP.size = size; loadDuplicates($("#fQuery").value);
+}
+async function ignoreDuplicate(key, titulo){
+  if(!await confirmAsk(`«${esc(titulo)}» dejará de considerarse duplicado.<br><br>Los ficheros no se tocan.`,
+                       {title:"No es un duplicado", ok:"Aceptar"})) return;
+  const d = await post("/api/duplicates/ignore", {key, titulo});
+  toast(d.ok ? "Ese título ya no se tratará como duplicado" : d.detail, d.ok?"":"err");
+  loadDuplicates($("#fQuery").value);
+}
 async function loadDuplicates(q){
   $("#queueBody").innerHTML = `<div class="empty">comparando calidades…</div>`;
-  const d = await api("/api/duplicates");
+  const d = await api(`/api/duplicates?offset=${DUP.offset}&limit=${DUP.size}`);
   const grupos = (d.grupos || []).filter(g => !q || g.titulo.toLowerCase().includes(q.toLowerCase()));
   if(!grupos.length){ $("#queueBody").innerHTML = `<div class="empty">No hay duplicados.</div>`; return; }
   $("#queueBody").innerHTML = `
@@ -1191,16 +1222,39 @@ async function loadDuplicates(q){
       <b>${d.total}</b> grupos · ahorro potencial
       <b>${(d.ahorro_total_mb/1024).toFixed(1)} GB</b>
       <span class="dim">Se propone conservar el mejor de cada grupo; no se toca nada.</span>
+      ${d.ignorados?`<span class="dim">· ${d.ignorados} aceptados como distintos</span>`:""}
     </div>
-    <table><thead><tr><th>Título</th><th>Ficheros</th><th>Recomendado</th><th>Ahorro</th></tr></thead><tbody>
+    <table><thead><tr><th>Título</th><th>Ficheros</th><th>Recomendado</th><th>Ahorro</th><th></th></tr></thead><tbody>
     ${grupos.slice(0,60).map(g=>`<tr>
       <td>${esc(g.titulo)} ${g.year?`<span class="dim">(${g.year})</span>`:''}</td>
       <td>${g.ficheros.map(f=>`<div class="mono" style="font-size:11px">
         ${f.id===g.recomendado?'✔':'·'} ${esc(f.name.slice(0,60))}
         <span class="dim">${f.resolucion} ${f.fuente} ${f.codec} · ${f.mb} MB</span></div>`).join("")}</td>
       <td class="mono">#${g.recomendado}</td>
-      <td>${(g.ahorro_mb/1024).toFixed(1)} GB</td></tr>`).join("")}
-    </tbody></table>`;
+      <td>${(g.ahorro_mb/1024).toFixed(1)} GB</td>
+      <td><button style="white-space:nowrap" onclick="ignoreDuplicate('${esc(g.key)}','${esc(g.titulo)}')">No es duplicado</button></td></tr>`).join("")}
+    </tbody></table>
+    ${pager(d.total, DUP.offset, DUP.size, "gotoDup")}
+    ${d.ignorados ? `<div class="filters" style="border-top:1px solid var(--borde)">
+        <button onclick="toggleDupIgnored()">Ver aceptados como distintos (${d.ignorados})</button>
+        <div id="dupIgnored" style="display:none;width:100%;margin-top:8px"></div></div>` : ""}`;
+  }
+async function toggleDupIgnored(){
+  const box = $("#dupIgnored");
+  if(!box) return;
+  if(box.style.display === "none"){
+    const d = await api("/api/duplicates/ignored");
+    box.innerHTML = (d.items||[]).map(i=>`<div class="lib">
+      <span style="flex:1">${esc(i.titulo||i.key)}</span>
+      <button onclick="restoreDuplicate('${esc(i.key)}')">Volver a considerar</button></div>`).join("")
+      || `<div class="dim">Ninguno.</div>`;
+    box.style.display = "block";
+  } else box.style.display = "none";
+}
+async function restoreDuplicate(key){
+  await post("/api/duplicates/restore", {key});
+  toast("Vuelve a considerarse duplicado");
+  loadDuplicates($("#fQuery").value);
 }
 async function loadOps(){
   const lotes = await api("/api/ops/batches");

@@ -1216,7 +1216,7 @@ def _quality(name: str, size: int | None) -> dict:
 
 
 @app.get("/api/duplicates")
-def duplicates():
+def duplicates(offset: int = 0, limit: int = 50):
     """Grupos de títulos repetidos con comparación de calidad."""
     with config.connect(busy=2000) as conn:
         rows = conn.execute(
@@ -1236,7 +1236,8 @@ def duplicates():
         # solo películas: en series cada episodio es un fichero distinto, no un duplicado
         if (payload.get("kind") or "movie") != "movie":
             continue
-        g = grupos.setdefault(key, {"titulo": title, "year": payload.get("year"),
+        g = grupos.setdefault(key, {"key": key, "titulo": title,
+                                    "year": payload.get("year"),
                                     "kind": "movie", "ficheros": []})
         q = _quality(r["name"], r["size"])
         g["ficheros"].append({"id": r["id"], "name": r["name"], "path": r["path"],
@@ -1251,9 +1252,44 @@ def duplicates():
         g["ahorro_mb"] = sum(f["mb"] for f in g["ficheros"][1:])
         g["titulo"] = g["titulo"]
         salida.append(g)
+    with config.connect(busy=2000) as conn:
+        ignorados = {r["key"] for r in conn.execute("SELECT key FROM dup_ignored")}
+    salida = [g for g in salida if g["key"] not in ignorados]
     salida.sort(key=lambda g: -g["ahorro_mb"])
-    return {"grupos": salida[:200], "total": len(salida),
-            "ahorro_total_mb": sum(g["ahorro_mb"] for g in salida)}
+    total = len(salida)
+    pagina = salida[offset:offset + limit]
+    return {"grupos": pagina, "total": total, "offset": offset, "limit": limit,
+            "ahorro_total_mb": sum(g["ahorro_mb"] for g in salida),
+            "ignorados": len(ignorados)}
+
+
+@app.post("/api/duplicates/ignore")
+async def duplicates_ignore(request: Request):
+    body = await request.json()
+    clave = (body.get("key") or "").strip()
+    if not clave:
+        return {"ok": False, "detail": "sin clave"}
+    with config.connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO dup_ignored(key, titulo, ts) VALUES (?,?,?)",
+                     (clave, body.get("titulo") or "", time.time()))
+        conn.commit()
+    return {"ok": True}
+
+
+@app.post("/api/duplicates/restore")
+async def duplicates_restore(request: Request):
+    body = await request.json()
+    with config.connect() as conn:
+        n = conn.execute("DELETE FROM dup_ignored WHERE key=?", (body.get("key") or "",)).rowcount
+        conn.commit()
+    return {"ok": bool(n)}
+
+
+@app.get("/api/duplicates/ignored")
+def duplicates_ignored():
+    with config.connect(busy=2000) as conn:
+        filas = conn.execute("SELECT key, titulo, ts FROM dup_ignored ORDER BY ts DESC").fetchall()
+    return {"items": [dict(r) for r in filas]}
 
 
 # ---------------------------------------------------------------- informe
