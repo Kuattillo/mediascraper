@@ -10,6 +10,11 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.8.2 — 2026-11-29
+
+- En la rejilla, una tarjeta de música representa el **álbum** («Artista – Álbum»), no cada
+  pista suelta.
+
 ## 1.8.1 — 2026-11-29
 
 - **La música se agrupa por sus etiquetas** (título, artista, álbum, año y pista) y no por la

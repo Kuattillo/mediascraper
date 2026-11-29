@@ -794,9 +794,16 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         remote = payload.get("poster")
         if remote and "/original/" in remote:
             remote = remote.replace("/original/", "/w342/")
+        titulo_tarjeta = payload.get("title") or row["title"] or row["name"]
+        if k == "music":
+            # en música la tarjeta es el álbum, no la pista suelta
+            album = payload.get("album") or row["title"] or ""
+            artista = payload.get("artist") or ""
+            titulo_tarjeta = f"{artista} – {album}" if artista and album else (album or titulo_tarjeta)
+            payload = {**payload, "title": titulo_tarjeta}
         groups[key] = {
             "id": row["id"],
-            "title": payload.get("title") or row["title"] or row["name"],
+            "title": titulo_tarjeta,
             "year": payload.get("year") or row["year"],
             "kind": k,
             "status": row["status"],
