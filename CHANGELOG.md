@@ -4,7 +4,7 @@
 
 - Los episodios cuyo **título** contiene «extra/extras» («La muerte trabaja horas extras»,
   «Horas extra») ya no se descartan: en un fichero con número de episodio solo se considera
-  extra un sufijo pegado con guion (, ).
+  extra un sufijo pegado con guion (`-trailer`, `_sample`).
 
 ## 1.3.4 — 2026-11-29
 
