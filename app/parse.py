@@ -268,6 +268,16 @@ EXTRA_TAIL = re.compile(
     r"[\s._-]?\d{0,2}\s*$")
 
 
+EXTRA_WORD = re.compile(
+    r"(?i)(?:^|[\(\[\-._ ])(?:extras?|cortos|featurettes?|bonus)(?:[\)\]\-._ ]|$)")
+EXTRA_DIR = re.compile(r"(?i)^(?:extras?|cortos?|featurettes?|bonus|deleted scenes)$")
+
+
+def is_extra_folder(name: str) -> bool:
+    """Carpeta de extras/cortos: su contenido no es la película de la carpeta de al lado."""
+    return bool(EXTRA_DIR.match(name.strip()))
+
+
 def is_extra_file(name: str) -> bool:
     """Tráiler, teaser, sample o featurette: nunca es la película ni el episodio.
 
@@ -275,7 +285,7 @@ def is_extra_file(name: str) -> bool:
     descartar títulos legítimos como «Historias Corrientes - S04E28 - Trailer Trashed».
     """
     stem = re.sub(r"\.[a-z0-9]{2,4}$", "", name, flags=re.I).strip()
-    return bool(EXTRA_TAIL.search(stem))
+    return bool(EXTRA_TAIL.search(stem)) or bool(EXTRA_WORD.search(stem))
 
 
 def trailer_like(name: str) -> bool:

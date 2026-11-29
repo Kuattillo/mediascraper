@@ -23,7 +23,8 @@ def walk_library(lib: dict, max_depth: int = 6):
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         if dirpath.rstrip("/").count("/") - base_depth >= max_depth:
             dirnames[:] = []
-        dirnames[:] = [d for d in dirnames if not _should_skip_dir(d)]
+        dirnames[:] = [d for d in dirnames
+                       if not _should_skip_dir(d) and not parse.is_extra_folder(d)]
         for fn in filenames:
             ext = os.path.splitext(fn)[1].lower()
             if ext in config.SKIP_EXT:

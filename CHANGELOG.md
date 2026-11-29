@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.3.4 — 2026-11-29
+
+- **Carpetas de extras y cortos fuera del catálogo**: el contenido de una carpeta llamada
+  `Extras`, `Cortos`, `Featurettes` o `Bonus` no se identifica como película ni entra en el
+  informe de duplicados. Tampoco los ficheros que llevan `(Extras)` o `Cortos` en el título.
+- Se excluye `corto` en singular para no descartar títulos legítimos.
+
 ## 1.3.3 — 2026-11-29
 
 - **Los tráilers ya no cuentan como películas.** Un fichero cuyo nombre termina en
