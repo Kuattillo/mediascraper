@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.6.5 — 2026-11-29
+
+- **El año de la carpeta también cuenta**: cuando el nombre del fichero no lleva año, se toma
+  el de la carpeta () y ese año invalida un NFO local que
+  apunte a otra película con el mismo título. Antes se aceptaba el id local y las dos *Dumbo*
+  quedaban como una sola.
+
 ## 1.6.4 — 2026-11-29
 
 - Se elimina la salvaguarda de 1.6.3: marcar **todas** las bibliotecas como «No renombrar» es

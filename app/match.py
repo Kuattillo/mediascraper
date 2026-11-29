@@ -419,13 +419,20 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
     # Película
     title = info.get("title") or parse.clean_title(row["name"])
     year = info.get("year")
+    # la carpeta también da el año: "Dumbo (2019)/Dumbo MicroHD.mkv"
+    carpeta = os.path.basename(os.path.dirname(path))
+    titulo_carpeta, anio_carpeta = parse._strip_paren_year(carpeta)
+    if year is None and anio_carpeta:
+        year = anio_carpeta
+        if not title or len(title) < 3:
+            title = parse.clean_title(titulo_carpeta)
     if is_ignored(conn, "movie", title, year):
         conn.execute("UPDATE files SET status='ignored', note='título ignorado' WHERE id=?",
                      (row["id"],))
         return
     res = _local_result(prov, os.path.dirname(path), "movie")
-    # La carpeta puede tener el id de otra película (un fichero suelto dentro): si el año
-    # del nombre no cuadra con el del título local, no se confía en el NFO.
+    # El NFO de la carpeta puede apuntar a otra película con el mismo nombre: si el año que
+    # da el fichero o la carpeta no cuadra con el del título local, no se confía en él.
     if res is not None and year and res.year and abs(int(year) - int(res.year)) > 1:
         res = None
     if res is None:
