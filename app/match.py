@@ -424,6 +424,10 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
                      (row["id"],))
         return
     res = _local_result(prov, os.path.dirname(path), "movie")
+    # La carpeta puede tener el id de otra película (un fichero suelto dentro): si el año
+    # del nombre no cuadra con el del título local, no se confía en el NFO.
+    if res is not None and year and res.year and abs(int(year) - int(res.year)) > 1:
+        res = None
     if res is None:
         res = identify(prov, "movie", title, year, conn=conn)
     if res is None:

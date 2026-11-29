@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.3.1 — 2026-11-29
+
+- **El año del fichero manda sobre el NFO de la carpeta.** Si un fichero suelto está dentro
+  de una carpeta cuyo `movie.nfo` apunta a otra película, la identificación local ya no se
+  acepta: se compara el año del nombre con el del título local y, si difieren, se vuelve a
+  buscar. Era el origen de que *Pinocho (2019)* y *(2022)* aparecieran como la de 1940.
+
 ## 1.3.0 — 2026-11-29
 
 ### Identificación
