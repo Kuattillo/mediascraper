@@ -149,6 +149,13 @@ def plan_all(only_matched: bool = True, root_ids: list[int] | None = None,
                 dst = series_target(lib, row, payload)
             else:
                 dst = movie_target(lib, row, payload, taken)
+            if not lib.get("restructure", 1):
+                # ubicación marcada como «No renombrar»: no se planifica nada
+                conn.execute("UPDATE files SET status='matched', target=NULL,"
+                             " note='biblioteca sin renombrado', updated=? WHERE id=?",
+                             (time.time(), row["id"]))
+                stats["skipped"] += 1
+                continue
             if not dst:
                 conn.execute("UPDATE files SET status='review', note='temporada desconocida',"
                              " updated=? WHERE id=?", (time.time(), row["id"]))

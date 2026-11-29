@@ -1093,6 +1093,63 @@ def title_sheet(file_id: int, force: int = 0):
     }
 
 
+@app.post("/api/files/{file_id}/rename")
+async def rename_title(file_id: int, request: Request):
+    """Renombra este título según la plantilla, aunque su biblioteca sea «No renombrar»."""
+    body = await request.json() if await request.body() else {}
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "no existe"}
+    if not row["payload"]:
+        return {"ok": False, "detail": "el título no está identificado"}
+    lib = scan.library_for(row["root_id"])
+    if not lib:
+        return {"ok": False, "detail": "biblioteca desconocida"}
+    payload = json.loads(row["payload"])
+    kind = payload.get("kind") or "movie"
+    if kind == "music":
+        dst = plan.music_target(lib, row, payload)
+    elif kind in ("series", "anime"):
+        dst = plan.series_target(lib, row, payload)
+    else:
+        dst = plan.movie_target(lib, row, payload, set())
+    if not dst:
+        return {"ok": False, "detail": "no se pudo calcular el destino (¿temporada desconocida?)"}
+    if os.path.normpath(dst) == os.path.normpath(row["path"]):
+        return {"ok": True, "detail": "ya está en su sitio", "target": dst}
+    with config.connect() as conn:
+        conn.execute("UPDATE files SET target=?, status='planned' WHERE id=?", (dst, file_id))
+        conn.commit()
+    if body.get("apply"):
+        config.set_setting("mode", "apply")
+        job = jobs.start("pipeline", "renombrado de un título", ["apply"],
+                         {"file_ids": [file_id]}, limit=1, queue=False)
+        return {"ok": True, "job": job.as_dict(), "target": dst}
+    return {"ok": True, "target": dst}
+
+
+@app.post("/api/files/{file_id}/check")
+def check_title(file_id: int):
+    """Revisa solo la carpeta de este título: episodios nuevos o fichero cambiado."""
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "no existe"}
+    from . import tools as _tools
+    folder = _media_dir(row)
+    stats = scan.rescan_folder(folder, row["root_id"])
+    # emparejar y planificar solo lo de esta carpeta
+    ids = []
+    with config.connect() as conn:
+        for r in conn.execute("SELECT id FROM files WHERE path LIKE ?", (folder + "/%",)):
+            ids.append(r["id"])
+    if stats["nuevos"] or stats["cambiados"]:
+        match.match_pending(limit=len(ids) + 10, file_ids=ids)
+        plan.plan_all(file_ids=ids)
+    return {"ok": True, **stats, "ficheros": len(ids)}
+
+
 @app.post("/api/files/{file_id}/refresh")
 def refresh_title(file_id: int):
     """Vuelve a identificar el título y recarga su ficha desde cero."""

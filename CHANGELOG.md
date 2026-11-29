@@ -1,5 +1,26 @@
 # Cambios
 
+## 1.6.0 — 2026-11-29
+
+### Renombrado
+- Las bibliotecas marcadas como **«No renombrar»** ya no generan plan: sus ficheros quedan
+  identificados, sin ruta destino, y no entran en la cola de renombrado.
+- La ficha de cada título incorpora **«Renombrar según plantilla»**, que calcula el destino y
+  renombra ese título aunque su biblioteca sea de solo metadatos.
+- **«Comprobar cambios»** en la ficha revisa solo esa carpeta (episodios nuevos, fichero
+  cambiado o desaparecido) y actualiza el título sin escanear la biblioteca entera.
+
+### Identificación
+- Se amplía la detección de **títulos homónimos**: si no hay año en el nombre y existe otra
+  película con ese título, el fichero va a revisión en vez de asumir una versión concreta.
+  Dos películas con el mismo nombre y distinto año son elementos distintos: nunca se tratan
+  como duplicado.
+
+### Interfaz
+- Al refrescar o re-identificar, la ficha muestra un **aviso de actividad en la propia ficha**
+  en lugar de cerrarse y quedarse en negro.
+- La pestaña Plan explica por qué está vacía cuando todas las bibliotecas son «No renombrar».
+
 ## 1.5.1 — 2026-11-29
 
 - **Re-identificar respeta la categoría**: una serie busca solo series y una película solo

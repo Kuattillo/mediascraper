@@ -182,7 +182,7 @@ class Providers:
         # Sin año en el nombre y varias películas con ese título: no se elige por popularidad.
         if year is None:
             rivales = [c for sc, c in candidatos
-                       if sc >= best[0] - 0.05 and c.year and c.year != res.year]
+                       if sc >= 0.75 and c.year and c.year != res.year]
             if rivales:
                 años = ", ".join(sorted({str(c.year) for c in rivales} | {str(res.year)}))
                 res.ambiguous = f"varios títulos con ese nombre ({años}); indica el año"

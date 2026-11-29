@@ -147,3 +147,49 @@ def series_hint(path: str, root: str) -> tuple[str | None, int | None]:
     if len(parts) == 2:
         return parts[0], None
     return None, None
+
+
+def rescan_folder(folder: str, root_id: int, job=None) -> dict:
+    """Vuelve a mirar una única carpeta: altas, cambios y bajas, sin tocar el resto."""
+    stats = {"nuevos": 0, "cambiados": 0, "ausentes": 0, "vistos": 0}
+    if not os.path.isdir(folder):
+        return stats
+    ahora = time.time()
+    conn = config.connect()
+    try:
+        vistos = set()
+        lib = {"id": root_id, "path": folder}
+        for path, name, ext in walk_library(lib, max_depth=4):
+            if job:
+                job.check()
+            stats["vistos"] += 1
+            vistos.add(path)
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            row = conn.execute("SELECT id, size, mtime, status FROM files WHERE path=?",
+                               (path,)).fetchone()
+            kind = "music" if ext in config.AUDIO_EXT else "video"
+            if row is None:
+                conn.execute(
+                    "INSERT INTO files(root_id, path, name, size, mtime, kind, status,"
+                    " last_seen, updated) VALUES (?,?,?,?,?,?,'new',?,?)",
+                    (root_id, path, name, st.st_size, st.st_mtime, kind, ahora, ahora))
+                stats["nuevos"] += 1
+            elif row["size"] != st.st_size or abs((row["mtime"] or 0) - st.st_mtime) > 1:
+                conn.execute(
+                    "UPDATE files SET size=?, mtime=?, status='new', last_seen=?, updated=?,"
+                    " media_key=NULL, target=NULL, confidence=0 WHERE id=?",
+                    (st.st_size, st.st_mtime, ahora, ahora, row["id"]))
+                stats["cambiados"] += 1
+            else:
+                conn.execute("UPDATE files SET last_seen=? WHERE id=?", (ahora, row["id"]))
+        for r in conn.execute("SELECT id, path FROM files WHERE root_id=?", (root_id,)).fetchall():
+            if r["path"].startswith(folder + "/") and r["path"] not in vistos:
+                conn.execute("UPDATE files SET status='missing' WHERE id=?", (r["id"],))
+                stats["ausentes"] += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return stats

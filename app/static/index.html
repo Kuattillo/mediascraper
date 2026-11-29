@@ -294,6 +294,9 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
 .dot.run{background:var(--acento);animation:pulse 1.4s infinite}
 .dot.q{background:var(--aviso)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.sheetload{position:sticky;top:0;z-index:80;display:flex;gap:10px;align-items:center;
+   background:var(--acento-suave);border-bottom:1px solid var(--acento);color:var(--acento-texto);
+   padding:10px 16px;font-size:13px;font-weight:600}
 .bulkbar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--borde);
    background:var(--superficie-2);flex-wrap:wrap;font-size:12.5px}
 .bulkbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
@@ -814,6 +817,37 @@ async function openSheet(id){
   CUR = d; EPS.clear();
   renderSheet(d);
 }
+async function reloadSheet(id, force){
+  const caja = document.createElement("div");
+  caja.className = "sheetload";
+  caja.innerHTML = `<div class="spin"></div> Actualizando la ficha…`;
+  $("#sheetBody").prepend(caja);
+  const d = await api(`/api/title/${id}${force ? "?force=1" : ""}`);
+  CUR = d; renderSheet(d);
+}
+
+async function checkTitle(id){
+  const caja = document.createElement("div");
+  caja.className = "sheetload";
+  caja.innerHTML = `<div class="spin"></div> Revisando la carpeta por si hay episodios nuevos…`;
+  $("#sheetBody").prepend(caja);
+  const d = await post(`/api/files/${id}/check`, {});
+  caja.remove();
+  if(!d.ok){ return toast(d.detail, "err"); }
+  toast(d.nuevos || d.cambiados || d.ausentes
+        ? `${d.nuevos} nuevos · ${d.cambiados} cambiados · ${d.ausentes} ausentes`
+        : "Sin novedades en la carpeta");
+  reloadSheet(id);
+}
+
+async function renameTitle(id){
+  if(!await confirmAsk("Se renombrará este título a su ruta según la plantilla de Ajustes.<br><br>" +
+                       "Nada se borra ni se sobrescribe.", {title:"Renombrar título", ok:"Renombrar"})) return;
+  const d = await post(`/api/files/${id}/rename`, {apply: true});
+  if(!d.ok) return toast(d.detail, "err");
+  toast("Renombrado encolado"); pollJobs(); setTimeout(()=>reloadSheet(id), 2500);
+}
+
 function closeSheet(){ $("#sheet").classList.remove("on"); document.body.style.overflow=""; CUR=null; loadLibrary(); }
 const crewRow = (label, arr) => (arr && arr.filter(x=>x && x.name).length)
   ? `<div class="crewrow"><b>${label}</b><span>${arr.filter(x=>x.name).slice(0,6).map(x=>esc(x.name)).join(', ')}</span></div>` : '';
@@ -850,7 +884,9 @@ function renderSheet(d){
         <div class="chips" style="margin-top:12px">
           <button class="primary playbtn" onclick="playFile(${d.file_id})">▶ Reproducir</button>
           <button onclick="playVlc(${d.file_id})" title="Abrir en VLC si lo tienes instalado">VLC</button>
-          <button onclick="refreshTitle(${d.file_id})">Refrescar datos</button>
+          <button onclick="reloadSheet(${d.file_id}, true)">Refrescar datos</button>
+          <button onclick="checkTitle(${d.file_id})">Comprobar cambios</button>
+          <button onclick="renameTitle(${d.file_id})">Renombrar según plantilla</button>
           <button onclick="toggleReidentify()">Re-identificar</button>
           ${isSeries?`<button onclick="scrapeSelected()">Scrapear seleccionados (${EPS.size})</button>`:''}
           <button onclick="changeArt(${d.file_id},'poster')">Cartel</button>
@@ -961,12 +997,12 @@ async function searchCands(id){
 }
 async function chooseCand(id, cand){
   const d = await post(`/api/files/${id}/choose`, {candidate:cand});
-  if(d.ok){ toast("Identificación actualizada."); openSheet(id); } else toast(d.detail||"error");
+  if(d.ok){ toast("Identificación actualizada."); reloadSheet(id); } else toast(d.detail||"error", "err");
 }
 async function refreshTitle(id){
   const d = await post(`/api/files/${id}/refresh`, {});
-  toast(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail);
-  openSheet(id);
+  toast(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail, d.ok?"":"err");
+  reloadSheet(id);
 }
 async function changeArt(id, type){
   const box = $("#artPicker"); box.style.display='block';
