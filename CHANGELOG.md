@@ -10,6 +10,15 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.9.1 — 2026-11-29
+
+- En la rejilla, cada serie muestra ahora **episodios en carpeta sobre episodios que tiene el
+  proveedor** (por ejemplo «4 ep de 7») y un **punto de color** con su estado:
+  verde = completa, ámbar = faltan episodios, azul = en emisión, rojo = faltan y está
+  finalizada, gris = sin datos. Hay una leyenda encima de la rejilla.
+- Nuevo paso de mantenimiento (`POST /api/enrich`) que rellena el estado y el recuento de
+  episodios de las series ya identificadas.
+
 ## 1.9.0 — 2026-11-29
 
 ### Corrección importante

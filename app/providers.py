@@ -61,6 +61,7 @@ class Result:
     edition: str | None = None
     extrafanart: list[str] = field(default_factory=list)
     ambiguous: str | None = None
+    series_status: str | None = None
 
     @property
     def media_key(self) -> str:
@@ -251,6 +252,7 @@ class Providers:
                            params=self._tmdb_lang_params(config.LANG))
         if detail:
             res.genres = [g["name"] for g in detail.get("genres", [])]
+            res.series_status = detail.get("status")
             res.overview = detail.get("overview") or res.overview
             cr = (detail.get("content_ratings") or {}).get("results", [])
             for entry in cr:
@@ -661,6 +663,18 @@ class Providers:
             return None
         return (self.tmdb_search_movie(pool[0].get("title") or "", None) if kind == "movie"
                 else self.tmdb_search_tv(pool[0].get("name") or "", None))
+
+    def tv_status(self, tmdb_id: str) -> tuple[str | None, list[dict]]:
+        """Estado y recuento de episodios por temporada, en una sola petición ligera."""
+        if not self.tmdb_key or not tmdb_id:
+            return None, []
+        data = self._get(f"{TMDB}/tv/{tmdb_id}",
+                         params={"api_key": self.tmdb_key, "language": config.LANG})
+        if not data:
+            return None, []
+        temporadas = [{"season": x.get("season_number"), "episodes": x.get("episode_count")}
+                      for x in data.get("seasons", []) if x.get("season_number") is not None]
+        return data.get("status"), temporadas
 
     # ------------------------------------------------------------- wikipedia
     def _wiki_content(self, title: str) -> str:

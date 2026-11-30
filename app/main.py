@@ -84,6 +84,45 @@ def _runner_health(job) -> None:
 jobs.register("health", _runner_health)
 
 
+def _runner_enrich(job) -> None:
+    """Rellena estado y número de episodios de las series ya identificadas."""
+    prov = Providers()
+    with config.connect(busy=5000) as conn:
+        filas = conn.execute(
+            "SELECT media_key, MIN(id) AS id, payload FROM files"
+            " WHERE payload IS NOT NULL AND payload LIKE ?"
+            " GROUP BY media_key", ('%"kind": "series"%',)).fetchall()
+    job.set_total(len(filas))
+    actualizados = 0
+    for r in filas:
+        job.check()
+        job.tick(1)
+        try:
+            payload = json.loads(r["payload"] or "{}")
+        except ValueError:
+            continue
+        if payload.get("series_status") and payload.get("seasons"):
+            continue
+        tmdb = (payload.get("ids") or {}).get("tmdb")
+        if not tmdb:
+            continue
+        estado, temporadas = prov.tv_status(str(tmdb))
+        if not estado and not temporadas:
+            continue
+        payload["series_status"] = estado
+        if temporadas and not payload.get("seasons"):
+            payload["seasons"] = temporadas
+        with config.connect() as conn:
+            conn.execute("UPDATE files SET payload=? WHERE media_key=?",
+                         (json.dumps(payload, ensure_ascii=False), r["media_key"]))
+            conn.commit()
+        actualizados += 1
+    job.say(f"{actualizados} series actualizadas")
+
+
+jobs.register("enrich", _runner_enrich)
+
+
 def launch(label: str, steps: list[str], body: dict, limit: int | None = None,
            queue: bool = False):
     root_ids, file_ids = _split_scope(body)
@@ -827,8 +866,14 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         remote = payload.get("poster")
         if remote and "/original/" in remote:
             remote = remote.replace("/original/", "/w342/")
+        esperados = 0
+        for est in (payload.get("seasons") or []):
+            if est.get("episodes"):
+                esperados += int(est["episodes"])
         groups[key] = {
             "id": row["id"],
+            "esperados": esperados,
+            "serie_estado": payload.get("series_status"),
             "title": titulo_tarjeta,
             "year": payload.get("year") or row["year"],
             "kind": k,
@@ -851,6 +896,17 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
     for g in groups.values():
         if missing and g["has_poster"]:
             continue
+        if g.get("kind") in ("series", "anime"):
+            esperados = g.get("esperados") or 0
+            presentes = g.get("files") or 0
+            estado = (g.get("serie_estado") or "").lower()
+            finalizada = estado in ("ended", "canceled")
+            if not esperados:
+                g["completa"] = None          # sin datos del proveedor
+            else:
+                g["completa"] = presentes >= esperados
+            g["finalizada"] = finalizada if estado else None
+            g["faltan"] = max(0, esperados - presentes)
         seasons = sorted(s for s in g.pop("seasons") if s is not None)
         g["seasons"] = seasons
         g["episodes"] = g["files"]
@@ -1625,3 +1681,9 @@ async def subtitles_fetch(request: Request):
         else:
             sin += 1
     return {"ok": True, "descargados": descargados, "sin": sin}
+
+
+@app.post("/api/enrich")
+def enrich_series():
+    job = jobs.start("enrich", "estado de las series", ["enrich"], {}, limit=None, queue=False)
+    return {"ok": True, "job": job.as_dict()}
