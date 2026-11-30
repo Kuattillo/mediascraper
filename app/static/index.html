@@ -350,6 +350,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 <header>
   <img class="brand" src="/static/logo-mark.svg" alt="Mediascraper">
   <h1 class="brandname">Mediascraper</h1>
+  <span id="verPill" class="pill" title="Versión instalada">—</span>
   <span id="keyPill" class="pill">TMDB</span>
   <div class="spacer"></div>
   <div class="themebtn">
@@ -606,7 +607,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
           placeholder="(?i)/sample/&#10;(?i)\.iso$"></textarea>
         <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Apprise (aviso al terminar tareas)</label>
-        <input id="sApprise" style="width:100%" placeholder="http://192.168.1.100:8000/notify/token">
+        <input id="sApprise" style="width:100%" placeholder="http://192.0.2.100:8000/notify/token">
         <div class="row" style="margin-top:10px">
           <button onclick="openStats()">Informe de espacio</button>
         </div>
@@ -704,10 +705,31 @@ async function refreshStatus(){
   k.textContent = "Falta la clave de TMDB";
   k.className = "pill warn";
   applyFeatures();
+  pintarVersion();
   fillLibSelect();
   if ($("#nPlanned")) $("#nPlanned").textContent = (c.planned||0).toLocaleString("es-ES");
   if ($("#nNew")) $("#nNew").textContent = (c.new||0).toLocaleString("es-ES");
 }
+let VER = {version: "", ultima: null, actualizado: true, consultado: false};
+async function pintarVersion(){
+  const chip = $("#verPill");
+  if(!chip) return;
+  chip.textContent = "v" + (STATUS.version || "?");
+  chip.className = "pill";
+  if(VER.consultado) return;
+  VER.consultado = true;
+  try {
+    VER = {...VER, ...(await api("/api/version")), consultado: true};
+    if(VER.ultima && !VER.actualizado){
+      chip.textContent = `v${VER.version} → ${VER.ultima}`;
+      chip.className = "pill warn";
+      chip.title = `Hay una versión más reciente (${VER.ultima}). Actualiza el contenedor desde Dockhand.`;
+    } else if(VER.ultima){
+      chip.title = `Última versión (${VER.version})`;
+    }
+  } catch(e){ /* sin red: se queda la versión local */ }
+}
+
 function applyFeatures(){
   const mus = STATUS.music_enabled !== false;
   const ren = STATUS.renaming_enabled !== false;
@@ -1586,7 +1608,7 @@ async function loadShares(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
@@ -1603,7 +1625,7 @@ function loadSharesRender(){
       <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
     </select>
     <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.168.1.50" style="width:120px">
+    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
     <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
     <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
     <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>

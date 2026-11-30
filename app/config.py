@@ -17,6 +17,17 @@ if _OLD_DB.exists() and not DB_PATH.exists():
     import shutil as _sh
     _sh.copy2(_OLD_DB, DB_PATH)
 
+def version() -> str:
+    """Versión de la imagen; la inyecta el build, con el fichero como respaldo."""
+    valor = os.getenv("APP_VERSION", "").strip()
+    if valor and valor != "dev":
+        return valor
+    try:
+        return (pathlib.Path(__file__).resolve().parent.parent / "VERSION").read_text().strip()
+    except OSError:
+        return valor or "dev"
+
+
 LANG = os.getenv("MC_LANG", "es-ES")
 FALLBACK_LANG = os.getenv("MC_FALLBACK_LANG", "en-US")
 SCAN_INTERVAL = int(os.getenv("MC_SCAN_INTERVAL", "1800"))  # segundos

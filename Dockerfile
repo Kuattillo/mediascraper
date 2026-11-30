@@ -1,5 +1,8 @@
 FROM python:3.12-slim
 
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION}
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     MC_DATA=/data
@@ -14,6 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY VERSION ./VERSION
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /data /mnt
 

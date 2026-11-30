@@ -230,7 +230,7 @@ def status():
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
         "auto": config.get_setting("auto", "1") == "1",
         "libraries": config.libraries(),
-        "version": "1.0.0",
+        "version": config.version(),
     }
 
 
@@ -1704,3 +1704,32 @@ def enrich_series():
 @app.get("/api/stats")
 def stats_global(kind: str = "", lib: int = 0, audience: str = "", status: str = ""):
     return tools.stats({"kind": kind, "lib": lib, "audience": audience, "status": status})
+
+
+@app.get("/api/version")
+def version_info():
+    """Compara la versión instalada con la última publicada en GitHub (caché de 6 h)."""
+    actual = config.version()
+    from . import netbrowse as _nb  # noqa: F401  (no se usa, evita import circular si cambia)
+    import httpx
+
+    cache = config.get_setting("version_check", "")
+    datos = {}
+    if cache:
+        try:
+            datos = json.loads(cache)
+        except ValueError:
+            datos = {}
+    if not datos or time.time() - datos.get("ts", 0) > 6 * 3600:
+        ultima = ""
+        try:
+            r = httpx.get("https://api.github.com/repos/Kuattillo/mediascraper/releases/latest",
+                          timeout=8, headers={"Accept": "application/vnd.github+json"})
+            ultima = (r.json() or {}).get("tag_name", "").lstrip("v")
+        except (httpx.HTTPError, ValueError):
+            ultima = datos.get("ultima", "")
+        datos = {"ts": time.time(), "ultima": ultima}
+        config.set_setting("version_check", json.dumps(datos))
+    ultima = datos.get("ultima", "")
+    return {"version": actual, "ultima": ultima or None,
+            "actualizado": (not ultima) or (actual == ultima)}
