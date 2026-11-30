@@ -10,6 +10,21 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.0.0 — 2026-11-29
+
+### Ajustes nuevos
+- **Globos de información**: al dejar el puntero dos segundos sobre un botón aparece una
+  explicación; se puede desactivar.
+- **Bibliotecas de música**: interruptor para desactivar toda la música (filtros, tipos de
+  biblioteca, escaneo y emparejamiento).
+- **Renombrado**: interruptor que oculta la pestaña Plan, el botón de la cabecera y todas las
+  acciones de renombrado; la API también las rechaza.
+
+### Estadísticas
+- Pestaña nueva entre Historial y Ajustes, con filtros por tipo, ubicación y audiencia.
+- Gráficas de barras (estado, resolución, década, géneros) y de tarta (tipo, biblioteca), más
+  una tabla de totales por biblioteca: ficheros, títulos y GB.
+
 ## 1.9.2 — 2026-11-29
 
 - El punto de estado no se dibujaba: el cálculo del color se quedó fuera de la plantilla de la

@@ -218,6 +218,9 @@ def status():
         },
         "themes": config.get_setting("themes", "1") == "1",
         "trailers": config.get_setting("trailers", "0") == "1",
+        "tooltips": config.get_setting("tooltips", "1") == "1",
+        "music_enabled": config.get_setting("music_enabled", "1") == "1",
+        "renaming_enabled": config.get_setting("renaming_enabled", "1") == "1",
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
         "apprise_url": config.get_setting("apprise_url", ""),
@@ -244,6 +247,8 @@ async def run(request: Request):
 @app.post("/api/apply")
 async def apply_selected(request: Request):
     """Renombrado SIEMPRE explícito. Alcance: all | library | audience | titles."""
+    if config.get_setting("renaming_enabled", "1") != "1":
+        return {"ok": False, "detail": "el renombrado está desactivado en Ajustes"}
     body = await request.json()
     scope = body.get("scope") or "titles"
     root_ids = file_ids = None
@@ -427,6 +432,9 @@ async def settings(request: Request):
             config.set_setting(key, body[key].strip())
     if "themes" in body:
         config.set_setting("themes", "1" if body["themes"] else "0")
+    for opcion in ("tooltips", "music_enabled", "renaming_enabled"):
+        if opcion in body:
+            config.set_setting(opcion, "1" if body[opcion] else "0")
     for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
                   "opensubtitles_pass"):
         if clave in body:
@@ -841,6 +849,8 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         k = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
         if k == "anime":
             k = "series"
+        if k == "music" and config.get_setting("music_enabled", "1") != "1":
+            continue
         if kind and k != kind:
             continue
         folder = _media_dir(row)
@@ -1193,6 +1203,8 @@ def title_sheet(file_id: int, force: int = 0):
 @app.post("/api/files/{file_id}/rename")
 async def rename_title(file_id: int, request: Request):
     """Renombra este título según la plantilla, aunque su biblioteca sea «No renombrar»."""
+    if config.get_setting("renaming_enabled", "1") != "1":
+        return {"ok": False, "detail": "el renombrado está desactivado en Ajustes"}
     body = await request.json() if await request.body() else {}
     with config.connect() as conn:
         row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
@@ -1687,3 +1699,8 @@ async def subtitles_fetch(request: Request):
 def enrich_series():
     job = jobs.start("enrich", "estado de las series", ["enrich"], {}, limit=None, queue=False)
     return {"ok": True, "job": job.as_dict()}
+
+
+@app.get("/api/stats")
+def stats_global(kind: str = "", lib: int = 0, audience: str = "", status: str = ""):
+    return tools.stats({"kind": kind, "lib": lib, "audience": audience, "status": status})

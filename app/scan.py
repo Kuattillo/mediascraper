@@ -52,6 +52,8 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
     stats = {"seen": 0, "new": 0, "changed": 0, "gone": 0, "errors": 0}
     now = time.time()
     libs = config.libraries()
+    if config.get_setting("music_enabled", "1") != "1":
+        libs = [l for l in libs if l["kind"] != "music"]
     if root_ids:
         libs = [l for l in libs if l["id"] in root_ids]
     conn = config.connect()

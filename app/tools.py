@@ -287,3 +287,80 @@ def undo_batches(limit: int = 30) -> list[dict]:
         lote["operaciones"] = len(lote["ops"])
         lote["cuando"] = lote["desde"]
     return lotes[:limit]
+
+
+# ------------------------------------------------------------- estadísticas
+def stats(filtro: dict | None = None) -> dict:
+    """Totales, estados, resoluciones, décadas, géneros y reparto por biblioteca."""
+    filtro = filtro or {}
+    conn = config.connect(busy=2000)
+    try:
+        filas = conn.execute(
+            "SELECT f.id, f.name, f.size, f.status, f.season, f.payload, f.genres,"
+            " l.id AS lib_id, l.label AS biblioteca, l.kind AS lib_kind, l.audience"
+            " FROM files f LEFT JOIN libraries l ON f.root_id = l.id").fetchall()
+    finally:
+        conn.close()
+
+    estados = Counter()
+    resoluciones = Counter()
+    decadas = Counter()
+    generos = Counter()
+    por_biblioteca: dict[str, dict] = {}
+    tipos = Counter()
+    total_bytes = 0
+    total_fich = 0
+    titulos: set[str] = set()
+
+    for r in filas:
+        try:
+            payload = json.loads(r["payload"] or "{}")
+        except ValueError:
+            payload = {}
+        kind = payload.get("kind") or ("music" if r["lib_kind"] == "music" else "movie")
+        if kind == "anime":
+            kind = "series"
+        if filtro.get("kind") and kind != filtro["kind"]:
+            continue
+        if filtro.get("lib") and r["lib_id"] != int(filtro["lib"]):
+            continue
+        if filtro.get("audience") and r["audience"] != filtro["audience"]:
+            continue
+        if filtro.get("status") and r["status"] not in str(filtro["status"]).split(","):
+            continue
+
+        total_fich += 1
+        total_bytes += r["size"] or 0
+        tipos[kind] += 1
+        clave = payload.get("title") or r["name"]
+        titulos.add(f"{kind}|{parse.title_key(str(clave))}")
+        estados[r["status"]] += 1
+        bajo = (r["name"] or "").lower()
+        resoluciones[next((x for x in RES if x in bajo), "otra")] += 1
+        anio = payload.get("year")
+        if anio:
+            decadas[f"{(int(anio) // 10) * 10}s"] += 1
+        generos_fila = r["genres"] or ",".join(payload.get("genres") or [])
+        for g in (generos_fila).split(","):
+            g = g.strip()
+            if g:
+                generos[g] += 1
+        b = por_biblioteca.setdefault(r["biblioteca"] or "—",
+                                      {"ficheros": 0, "bytes": 0, "titulos": set()})
+        b["ficheros"] += 1
+        b["bytes"] += r["size"] or 0
+        b["titulos"].add(f"{kind}|{parse.title_key(str(clave))}")
+
+    return {
+        "totales": {"ficheros": total_fich, "gb": round(total_bytes / 1073741824, 1),
+                    "titulos": len(titulos)},
+        "por_tipo": dict(tipos),
+        "por_estado": dict(estados),
+        "por_resolucion": dict(resoluciones),
+        "por_decada": dict(sorted(decadas.items())),
+        "por_genero": dict(generos.most_common(10)),
+        "por_biblioteca": [{"biblioteca": k, "ficheros": v["ficheros"],
+                            "gb": round(v["bytes"] / 1073741824, 1),
+                            "titulos": len(v["titulos"])}
+                           for k, v in sorted(por_biblioteca.items())],
+    }

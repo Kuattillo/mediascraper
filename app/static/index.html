@@ -301,6 +301,28 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
 .dot-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .mcard .estado{display:inline-block;width:8px;height:8px;border-radius:50%;
    margin-right:5px;vertical-align:middle}
+/* globo de información */
+.tip{position:fixed;z-index:200;max-width:260px;background:var(--superficie);
+   border:1px solid var(--borde);border-left:3px solid var(--acento);border-radius:8px;
+   padding:8px 11px;font-size:12px;color:var(--texto);box-shadow:var(--sombra-2);
+   pointer-events:none;opacity:0;transition:opacity .15s;line-height:1.45}
+.tip.on{opacity:1}
+/* estadísticas */
+.stgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.chart{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
+   padding:14px;box-shadow:var(--sombra)}
+.chart h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-3);margin:0 0 12px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar-row{display:grid;grid-template-columns:100px 1fr 58px;gap:8px;align-items:center;font-size:12px}
+.bar-row .lbl{color:var(--texto-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .trk{background:var(--gris-suave);border-radius:6px;height:10px;overflow:hidden}
+.bar-row .trk i{display:block;height:100%;border-radius:6px;transition:width .4s}
+.bar-row .val{text-align:right;color:var(--texto-3);font-variant-numeric:tabular-nums}
+.pie{width:150px;height:150px;border-radius:50%;flex:none}
+.pie-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pie-legend{display:flex;flex-direction:column;gap:5px;font-size:12px;min-width:120px}
+.pie-legend span{display:flex;align-items:center;gap:7px;color:var(--texto-2)}
+.pie-legend i{width:9px;height:9px;border-radius:3px;flex:none}
 .bulkbar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--borde);
    background:var(--superficie-2);flex-wrap:wrap;font-size:12.5px}
 .bulkbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
@@ -353,6 +375,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
     <button data-tab="review">Revisar</button>
     <button data-tab="plan">Plan</button>
     <button data-tab="activity">Historial</button>
+    <button data-tab="stats">Estadísticas</button>
     <button data-tab="settings">Ajustes</button>
   </nav>
 
@@ -459,6 +482,28 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
     <div class="panel"><div id="opsBody"></div></div>
   </section>
 
+  <section id="tab-stats" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <div class="kindbar">
+          <button class="sbtn on" data-k="">Todo</button>
+          <button class="sbtn" data-k="movie">Películas</button>
+          <button class="sbtn" data-k="series">Series</button>
+          <button class="sbtn music-only" data-k="music">Música</button>
+        </div>
+        <select id="stLib"><option value="0">Todas las ubicaciones</option></select>
+        <div class="kindbar">
+          <button class="abtn2 on" data-a="">Todo</button>
+          <button class="abtn2" data-a="kids">Infantil</button>
+          <button class="abtn2" data-a="adult">Adultos</button>
+        </div>
+        <button onclick="loadStats()">Actualizar</button>
+      </div>
+      <div class="stats" id="stTotales" style="margin:14px"></div>
+    </div>
+    <div class="stgrid" id="stCharts"></div>
+  </section>
+
   <section id="tab-settings" hidden>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div class="card2">
@@ -480,6 +525,12 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
             <input type="checkbox" id="sThemes" style="accent-color:var(--acento)"> Tema musical</label>
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
             <input type="checkbox" id="sTrailers" style="accent-color:var(--acento)"> Tráilers</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px" title="Muestra una explicación al dejar el puntero 2 segundos sobre un botón">
+            <input type="checkbox" id="sTips" style="accent-color:var(--acento)"> Globos de información</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+            <input type="checkbox" id="sMusic" style="accent-color:var(--acento)"> Bibliotecas de música</label>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
+            <input type="checkbox" id="sRename" style="accent-color:var(--acento)"> Renombrado</label>
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">
             <input type="checkbox" id="sAuto" style="accent-color:var(--acento)"> Escaneo automático</label>
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px">cada
@@ -591,7 +642,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
 <div class="selsum" id="selBar">
   <span id="selInfo">0 seleccionados</span>
-  <button class="primary" onclick="applySelection()">Renombrar selección</button>
+  <button class="primary" onclick="applySelection()" data-ren>Renombrar selección</button>
   <button onclick="clearSel()">Quitar</button>
 </div>
 
@@ -652,9 +703,27 @@ async function refreshStatus(){
   k.style.display = falta ? "" : "none";
   k.textContent = "Falta la clave de TMDB";
   k.className = "pill warn";
+  applyFeatures();
   fillLibSelect();
   if ($("#nPlanned")) $("#nPlanned").textContent = (c.planned||0).toLocaleString("es-ES");
   if ($("#nNew")) $("#nNew").textContent = (c.new||0).toLocaleString("es-ES");
+}
+function applyFeatures(){
+  const mus = STATUS.music_enabled !== false;
+  const ren = STATUS.renaming_enabled !== false;
+  document.querySelectorAll('.kbtn[data-kind="music"], .music-only').forEach(el => el.style.display = mus ? "" : "none");
+  document.querySelectorAll('.libKind option[value="music"]').forEach(o => o.disabled = !mus);
+  const btnApply = $("#btnApply"); if(btnApply) btnApply.style.display = ren ? "" : "none";
+  const tabPlan = document.querySelector('button[data-tab="plan"]');
+  if(tabPlan) tabPlan.style.display = ren ? "" : "none";
+  TIPS_ON = STATUS.tooltips !== false;
+  aplicarGlobos();
+}
+
+function fillStatsLibraries(){
+  const sel = $("#stLib"); if(!sel) return;
+  sel.innerHTML = '<option value="0">Todas las ubicaciones</option>' +
+    (STATUS.libraries||[]).map(l=>`<option value="${l.id}">${esc(l.label||l.path)}</option>`).join("");
 }
 function fillLibSelect(){
   const sel = $("#libSel"); if (!sel) return;
@@ -905,7 +974,7 @@ function renderSheet(d){
           <button onclick="playVlc(${d.file_id})" title="Abrir en VLC si lo tienes instalado">VLC</button>
           <button onclick="reloadSheet(${d.file_id}, true)">Refrescar datos</button>
           <button onclick="checkTitle(${d.file_id})">Comprobar cambios</button>
-          <button onclick="renameTitle(${d.file_id})">Renombrar según plantilla</button>
+          ${STATUS.renaming_enabled !== false ? `<button onclick="renameTitle(${d.file_id})">Renombrar según plantilla</button>` : ""}
           <button onclick="toggleReidentify()">Re-identificar</button>
           ${isSeries?`<button onclick="scrapeSelected()">Scrapear seleccionados (${EPS.size})</button>`:''}
           <button onclick="changeArt(${d.file_id},'poster')">Cartel</button>
@@ -1134,7 +1203,7 @@ function table(items, total){
       <span class="dim"><b class="bulkcount">${PICK.size}</b> seleccionados</span>
       <span class="spacer"></span>
       <button onclick="bulkScrape()">Scrapear metadatos</button>
-      <button onclick="bulkApply()">Renombrar</button>
+      ${STATUS.renaming_enabled !== false ? `<button onclick="bulkApply()">Renombrar</button>` : ""}
       <button class="danger" onclick="bulkExclude()">Excluir</button>
     </div>
   <table><thead><tr><th class="chk"></th><th>Estado</th><th>Fichero / destino</th><th>Título</th><th>Conf.</th></tr></thead><tbody>
@@ -1275,6 +1344,69 @@ async function restoreDuplicate(key){
   toast("Vuelve a considerarse duplicado");
   loadDuplicates($("#fQuery").value);
 }
+const ESTADOS = {matched:"Identificados", planned:"Planificados", applied:"Renombrados",
+  review:"En revisión", unmatched:"Sin coincidencia", duplicate:"Duplicados",
+  ignored:"Ignorados", missing:"Ausentes", error:"Errores", ok:"Ya correctos",
+  conflict:"Conflictos", new:"Nuevos"};
+const PALETA = ["#0f766e","#3b82f6","#a855f7","#f59e0b","#ef4444","#22c55e","#06b6d4","#ec4899","#84cc16","#64748b"];
+let ST = {kind:"", lib:0, audience:""};
+
+async function loadStats(){
+  const d = await api(`/api/stats?kind=${ST.kind}&lib=${ST.lib}&audience=${ST.audience}`);
+  const t = d.totales || {};
+  $("#stTotales").innerHTML = `
+    <div class="stat"><b>${(t.ficheros||0).toLocaleString("es-ES")}</b><span>ficheros</span></div>
+    <div class="stat"><b>${(t.titulos||0).toLocaleString("es-ES")}</b><span>títulos</span></div>
+    <div class="stat"><b>${(t.gb||0).toLocaleString("es-ES")} GB</b><span>tamaño</span></div>
+    <div class="stat"><b>${(d.por_tipo?.movie||0).toLocaleString("es-ES")}</b><span>películas</span></div>
+    <div class="stat"><b>${(d.por_tipo?.series||0).toLocaleString("es-ES")}</b><span>series</span></div>`;
+
+  const barras = (titulo, datos, color) => {
+    const total = Object.values(datos).reduce((a,b)=>a+b,0) || 1;
+    const filas = Object.entries(datos).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    return `<div class="chart"><h4>${titulo}</h4><div class="bars">${filas.map(([k,v])=>
+      `<div class="bar-row"><span class="lbl" title="${esc(k)}">${esc(k)}</span>
+       <span class="trk"><i style="width:${(v*100/total).toFixed(1)}%;background:${color}"></i></span>
+       <span class="val">${v.toLocaleString("es-ES")}</span></div>`).join("") || "<div class='dim'>sin datos</div>"}</div></div>`;
+  };
+
+  const tarta = (titulo, datos) => {
+    const total = Object.values(datos).reduce((a,b)=>a+b,0) || 1;
+    let acum = 0;
+    const tramos = Object.entries(datos).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>{
+      const ini = acum / total * 360; acum += v;
+      return `${PALETA[i % PALETA.length]} ${ini}deg ${acum/total*360}deg`;
+    });
+    return `<div class="chart"><h4>${titulo}</h4><div class="pie-wrap">
+      <div class="pie" style="background:conic-gradient(${tramos.join(",")})"></div>
+      <div class="pie-legend">${Object.entries(datos).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>
+        `<span><i style="background:${PALETA[i % PALETA.length]}"></i>${esc(k)} · ${v.toLocaleString("es-ES")}</span>`).join("")}</div>
+    </div></div>`;
+  };
+
+  const bibs = (d.por_biblioteca || []).map(b=>[b.biblioteca, b.ficheros]);
+  $("#stCharts").innerHTML =
+      barras("Por estado", Object.fromEntries(Object.entries(d.por_estado||{})
+        .map(([k,v])=>[ESTADOS[k]||k, v])), "var(--acento)")
+    + tarta("Por tipo", d.por_tipo || {})
+    + barras("Por resolución", d.por_resolucion || {}, "var(--info)")
+    + barras("Por década", d.por_decada || {}, "var(--violeta)")
+    + tarta("Por biblioteca", Object.fromEntries(bibs))
+    + barras("Géneros más frecuentes", d.por_genero || {}, "var(--warn)")
+    + `<div class="chart"><h4>Totales por biblioteca</h4><table><thead><tr><th>Biblioteca</th>
+        <th>Ficheros</th><th>Títulos</th><th>GB</th></tr></thead><tbody>
+        ${(d.por_biblioteca||[]).map(b=>`<tr><td>${esc(b.biblioteca)}</td><td>${b.ficheros.toLocaleString("es-ES")}</td>
+          <td>${b.titulos.toLocaleString("es-ES")}</td><td>${b.gb.toLocaleString("es-ES")}</td></tr>`).join("")}
+        </tbody></table></div>`;
+}
+document.querySelectorAll(".sbtn").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".sbtn").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); ST.kind = b.dataset.k; loadStats(); });
+document.querySelectorAll(".abtn2").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".abtn2").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); ST.audience = b.dataset.a; loadStats(); });
+$("#stLib").onchange = ()=>{ ST.lib = +$("#stLib").value; loadStats(); };
+
 async function loadOps(){
   const lotes = await api("/api/ops/batches");
   const items = (lotes.items || []).slice(0, 8);
@@ -1362,6 +1494,9 @@ async function loadSettings(){
   $("#sExclude").value = s.exclude_patterns || "";
   $("#sApprise").value = s.apprise_url || "";
   $("#sThemes").checked = s.themes !== false;
+  $("#sTips").checked = s.tooltips !== false;
+  $("#sMusic").checked = s.music_enabled !== false;
+  $("#sRename").checked = s.renaming_enabled !== false;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
   $("#tplTokens").innerHTML = ["{title}","{year}","{season:02}","{episode:02}","{episode_title}",
@@ -1407,6 +1542,9 @@ $("#btnSave").onclick = async ()=>{
                 episode_template:$("#tplEpisode").value.trim(),
                 interval: Math.max(5,+$("#sInterval").value||30)*60};
   body.trailers = $("#sTrailers").checked;
+  body.tooltips = $("#sTips").checked;
+  body.music_enabled = $("#sMusic").checked;
+  body.renaming_enabled = $("#sRename").checked;
   body.ytdlp_cookies = $("#sCookies").value.trim();
   body.exclude_patterns = $("#sExclude").value;
   body.apprise_url = $("#sApprise").value.trim();
@@ -1777,13 +1915,14 @@ $("#btnRenameLib").onclick = async ()=>{
 
 $$("nav.tabs button").forEach(b=>b.onclick=()=>{
   $$("nav.tabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["library","queue","review","plan","activity","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
+  ["library","queue","review","plan","activity","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();
   if(b.dataset.tab==="review") loadReview();
   if(b.dataset.tab==="plan") loadPlan();
   if(b.dataset.tab==="activity") loadOps();
+  if(b.dataset.tab==="stats"){ fillStatsLibraries(); loadStats(); }
   if(b.dataset.tab==="settings") loadSettings();
 });
 $("#btnRefreshQ").onclick = loadQueue;
