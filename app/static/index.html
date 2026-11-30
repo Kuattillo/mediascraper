@@ -674,6 +674,31 @@ let STATUS = {}, LIBM = {}, SEL = new Set(), EPS = new Set(), CUR = null;
 const api = (p, o) => fetch(p, o).then(r => r.json());
 const post = (p, b) => api(p, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(b||{})});
 
+/* ---------------- globos de información ---------------- */
+let TIPS_ON = true, TIP_TIMER = null;
+const TIP = document.createElement("div");
+TIP.className = "tip";
+function aplicarGlobos(){
+  document.querySelectorAll("[title]").forEach(el => {
+    if(!el.dataset.tip) el.dataset.tip = el.getAttribute("title");
+    el.removeAttribute("title");        // el globo propio controla el retardo
+  });
+}
+document.addEventListener("mouseover", ev => {
+  const el = ev.target.closest && ev.target.closest("[data-tip]");
+  if(!el || !TIPS_ON) return;
+  clearTimeout(TIP_TIMER);
+  TIP_TIMER = setTimeout(()=>{
+    TIP.textContent = el.dataset.tip;
+    const r = el.getBoundingClientRect();
+    TIP.style.left = Math.max(8, Math.min(window.innerWidth - 280, r.left)) + "px";
+    TIP.style.top = (r.bottom + 8) + "px";
+    TIP.classList.add("on");
+  }, 2000);
+});
+document.addEventListener("mouseout", () => { clearTimeout(TIP_TIMER); TIP.classList.remove("on"); });
+document.addEventListener("DOMContentLoaded", ()=>{ if(!TIP.parentNode) document.body.appendChild(TIP); });
+
 /* ---------------- tema ---------------- */
 const ACCENTS = {teal:"#0f766e",azul:"#1d4ed8",cian:"#0e7490",violeta:"#6d28d9",verde:"#15803d",
   purpura:"#7e22ce",rosa:"#be185d",ambar:"#b45309",rojo:"#b91c1c",naranja:"#c2410c",grafito:"#334155"};
@@ -731,6 +756,7 @@ async function pintarVersion(){
 }
 
 function applyFeatures(){
+ try {
   const mus = STATUS.music_enabled !== false;
   const ren = STATUS.renaming_enabled !== false;
   document.querySelectorAll('.kbtn[data-kind="music"], .music-only').forEach(el => el.style.display = mus ? "" : "none");
@@ -740,6 +766,7 @@ function applyFeatures(){
   if(tabPlan) tabPlan.style.display = ren ? "" : "none";
   TIPS_ON = STATUS.tooltips !== false;
   aplicarGlobos();
+ } catch(e) { console.warn("applyFeatures", e); }
 }
 
 function fillStatsLibraries(){

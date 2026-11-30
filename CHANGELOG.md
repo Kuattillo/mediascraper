@@ -10,6 +10,14 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.1.2 — 2026-11-29
+
+- **Corregido el selector de ubicaciones**, que se quedaba solo con «Todas las ubicaciones»:
+  faltaba el código de los globos de información y el error detenía la carga del estado. Ahora
+  un fallo de ese tipo no puede dejar la interfaz a medias.
+- El aviso de versión nueva **solo aparece si es realmente más reciente** (comparación
+  numérica), no cuando la última publicada es anterior.
+
 ## 2.1.1 — 2026-11-29
 
 - **Re-identificar vuelve a funcionar**: el endpoint lanzaba un error 500 (`NameError: row`)

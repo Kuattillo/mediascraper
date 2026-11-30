@@ -1737,5 +1737,13 @@ def version_info():
         datos = {"ts": time.time(), "ultima": ultima}
         config.set_setting("version_check", json.dumps(datos))
     ultima = datos.get("ultima", "")
+
+    def _tuplas(v: str) -> tuple:
+        partes = []
+        for trozo in str(v).lstrip("v").split("."):
+            partes.append(int(trozo) if trozo.isdigit() else 0)
+        return tuple(partes + [0] * (3 - len(partes)))[:3]
+
+    hay_nueva = bool(ultima) and _tuplas(ultima) > _tuplas(actual)
     return {"version": actual, "ultima": ultima or None,
-            "actualizado": (not ultima) or (actual == ultima)}
+            "actualizado": not hay_nueva, "hay_nueva": hay_nueva}

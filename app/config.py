@@ -19,7 +19,7 @@ if _OLD_DB.exists() and not DB_PATH.exists():
 
 def version() -> str:
     """Versión de la imagen; la inyecta el build, con el fichero como respaldo."""
-    valor = os.getenv("APP_VERSION", "").strip()
+    valor = os.getenv("APP_VERSION", "").strip().lstrip("v")
     if valor and valor != "dev":
         return valor
     try:
