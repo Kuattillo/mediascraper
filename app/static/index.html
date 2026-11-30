@@ -1729,8 +1729,9 @@ $("#btnApply").onclick = async ()=>{
 };
 $("#btnScrapeLib").onclick = ()=>{
   const id = +$("#libSel").value; if(!id){ toast("Elige una ubicación."); return; }
-  post("/api/run", {steps:["scan","match","plan"], library:id}).then(d=>{
-    toast(d.ok ? "Scrapeo de la ubicación encolado." : d.detail); refreshStatus(); });
+  post("/api/run", {steps:["scan","match","plan","metadata"], library:id}).then(d=>{
+    toast(d.ok ? "Procesando la ubicación: nuevos ficheros y metadatos" : d.detail, d.ok?"":"err");
+    pollJobs(); refreshStatus(); });
 };
 $("#btnArtAll").onclick = async ()=>{
   const id = +$("#libSel").value;

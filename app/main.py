@@ -62,7 +62,14 @@ def _runner(job) -> None:
             apply_mod.fetch_missing_art(root_ids=root_ids, file_ids=file_ids, job=job)
         elif step == "metadata":
             job.say("escribiendo metadatos en las carpetas")
-            apply_mod.write_metadata_only(file_ids or [], job=job)
+            ids = list(file_ids or [])
+            if not ids and root_ids:
+                with config.connect() as conn:
+                    ids = [r["id"] for r in conn.execute(
+                        f"SELECT id FROM files WHERE root_id IN"
+                        f" ({','.join('?' * len(root_ids))})"
+                        f" AND status IN ('matched','planned') LIMIT 2000", root_ids)]
+            apply_mod.write_metadata_only(ids, job=job)
     job.say("terminado")
 
 
@@ -525,13 +532,32 @@ async def choose(file_id: int, request: Request):
             "logo": full.logo, "seasons": full.seasons,
         })
     payload["kind"] = kind
+    # el título del candidato puede traer el año: "The Paper (2025)" + 2025 -> "The Paper (2025) (2025)"
+    if payload.get("year") and str(payload.get("title") or "").endswith(f"({payload['year']})"):
+        payload["title"] = str(payload["title"])[: -len(f"({payload['year']})")].strip()
+    # misma clave que la identificación automática: si no, la serie se parte en dos fichas
+    ids = payload.get("ids") or {}
+    if ids:
+        media_key = f"{payload.get('provider') or 'manual'}:" + ",".join(
+            f"{k}-{v}" for k, v in sorted(ids.items()))
+    else:
+        media_key = f"manual:{parse.title_key(str(payload.get('title') or ''))}"
     with config.connect() as conn:
         conn.execute(
             "UPDATE files SET status='matched', title=?, year=?, media_key=?, provider=?,"
             " confidence=1.0, payload=?, note='elegido manualmente', updated=? WHERE id=?",
-            (payload.get("title"), payload.get("year"),
-             f"manual:{payload.get('title')}", payload.get("provider") or "manual",
+            (payload.get("title"), payload.get("year"), media_key,
+             payload.get("provider") or "manual",
              json.dumps(payload, ensure_ascii=False), time.time(), file_id),
+        )
+        # el resto de ficheros del mismo título adoptan la misma identificación
+        conn.execute(
+            "UPDATE files SET media_key=?, provider=?, payload=?, title=?, year=?"
+            " WHERE id != ? AND path LIKE ? AND status IN ('matched','planned','review')",
+            (media_key, payload.get("provider") or "manual",
+             json.dumps(payload, ensure_ascii=False), payload.get("title"),
+             payload.get("year"), file_id,
+             os.path.dirname(row["path"]) + "/%"),
         )
         conn.commit()
     plan_all = plan.plan_all()

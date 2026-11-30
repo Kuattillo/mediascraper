@@ -10,6 +10,20 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.9.0 — 2026-11-29
+
+### Corrección importante
+- **La identificación manual partía las series en dos fichas.** Al elegir un candidato se
+  guardaba una clave propia (`manual:<título>`); el resto de episodios conservaba la de TMDB y
+  la ficha se dividía, dando la impresión de que faltaban ficheros. Ahora la clave manual se
+  construye con los identificadores reales y **el resto de ficheros de la carpeta adoptan la
+  misma identificación**.
+- El título elegido ya no duplica el año («The Paper (2025) (2025)»).
+
+### Comportamiento
+- **«Procesar ubicación»** escanea, identifica, planifica y **escribe los metadatos** de los
+  ficheros nuevos de esa ubicación, sin tocar las demás.
+
 ## 1.8.5 — 2026-11-29
 
 - Los ficheros de música **sin etiquetas** ya no consultan MusicBrainz: se quedan con los datos
