@@ -779,7 +779,14 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         if kind and k != kind:
             continue
         folder = _media_dir(row)
-        key = f"{k}|{parse.title_key(str(payload.get('title') or row['title'] or ''))}|{payload.get('year') or row['year']}"
+        titulo_tarjeta = payload.get("title") or row["title"] or row["name"]
+        if k == "music":
+            # la tarjeta y la agrupación son el álbum, no la pista
+            titulo_tarjeta = payload.get("album") or row["title"] or titulo_tarjeta
+            key = f"music|{parse.title_key(str(titulo_tarjeta))}"
+        else:
+            key = (f"{k}|{parse.title_key(str(titulo_tarjeta))}|"
+                   f"{payload.get('year') or row['year']}")
         if key in groups:
             groups[key]["files"] += 1
             if row["season"] is not None:
@@ -794,12 +801,6 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         remote = payload.get("poster")
         if remote and "/original/" in remote:
             remote = remote.replace("/original/", "/w342/")
-        titulo_tarjeta = payload.get("title") or row["title"] or row["name"]
-        if k == "music":
-            # la tarjeta es el álbum: agrupa también los discos de varios artistas
-            album = payload.get("album") or row["title"] or ""
-            titulo_tarjeta = album or titulo_tarjeta
-            payload = {**payload, "title": titulo_tarjeta}
         groups[key] = {
             "id": row["id"],
             "title": titulo_tarjeta,

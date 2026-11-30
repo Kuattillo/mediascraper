@@ -10,6 +10,12 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.8.4 — 2026-11-29
+
+- Corregida la agrupación de música: la clave se calculaba con el título de la pista antes de
+  normalizarla al álbum, así que cada canción seguía siendo una tarjeta. Ahora todas las pistas
+  del mismo álbum comparten tarjeta.
+
 ## 1.8.3 — 2026-11-29
 
 - Los discos de varios artistas (recopilatorios) se agrupan como un solo álbum: la tarjeta
