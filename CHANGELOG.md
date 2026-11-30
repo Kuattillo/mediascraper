@@ -10,6 +10,13 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.1.3 — 2026-11-29
+
+- Los interruptores de **Globos de información**, **Bibliotecas de música** y **Renombrado**
+  estaban metidos en la fila de casillas de «Claves de API», donde era imposible verlos. Ahora
+  tienen su propia tarjeta, **Funciones del programa**, la primera de Ajustes, con una
+  descripción en cada uno: también Tema musical, Tráilers y Escaneo automático.
+
 ## 2.1.2 — 2026-11-29
 
 - **Corregido el selector de ubicaciones**, que se quedaba solo con «Todas las ubicaciones»:
