@@ -10,6 +10,12 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.1.4 — 2026-11-29
+
+- La versión de una imagen construida desde `main` se mostraba como «main» y hacía creer que
+  había una actualización. Ahora, sin etiqueta, la imagen toma la versión del fichero
+  `VERSION`, así que siempre se ve un número.
+
 ## 2.1.3 — 2026-11-29
 
 - Los interruptores de **Globos de información**, **Bibliotecas de música** y **Renombrado**
