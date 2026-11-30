@@ -284,7 +284,10 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         ck = f"album|{parse.title_key(artist or '')}|{parse.title_key(album)}"
         cached = _cache_get(ck, conn)
         if cached is None:
-            cached = prov.musicbrainz_album(artist, album, info.get("year"))
+            if info.get("from_tags"):
+                cached = prov.musicbrainz_album(artist, album, info.get("year"))
+            else:
+                cached = {}      # sin etiquetas no se consulta MusicBrainz: 10.000 peticiones
             _cache_put(ck, cached, "musicbrainz", conn)
         payload = {
             "kind": "music",

@@ -248,6 +248,7 @@ def parse_music(path: str) -> dict:
     if etiquetas.get("album"):
         # las etiquetas manda: una carpeta plana de pistas es un álbum, no 300 álbumes
         etiquetas.setdefault("raw", path.rsplit("/", 1)[-1])
+        etiquetas["from_tags"] = True
         return etiquetas
 
     parts = path.split("/")

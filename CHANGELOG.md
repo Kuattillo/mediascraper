@@ -10,6 +10,12 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.8.5 — 2026-11-29
+
+- Los ficheros de música **sin etiquetas** ya no consultan MusicBrainz: se quedan con los datos
+  que da la ruta. Sin esto, 8.000 pistas sin ID3 generaban 8.000 peticiones y el análisis
+  tardaba horas.
+
 ## 1.8.4 — 2026-11-29
 
 - Corregida la agrupación de música: la clave se calculaba con el título de la pista antes de
