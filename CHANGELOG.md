@@ -10,6 +10,14 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.1.0 — 2026-11-29
+
+- **Versión a la vista**: junto al logo aparece la versión instalada. Se compara con la última
+  publicada en GitHub y, si hay una más reciente, la píldora se pone en ámbar con
+  «v2.1.0 → 2.2.0».
+- La versión se inyecta en la imagen al construir (`--build-arg VERSION`), así que siempre
+  coincide con la etiqueta publicada.
+
 ## 2.0.0 — 2026-11-29
 
 ### Ajustes nuevos
