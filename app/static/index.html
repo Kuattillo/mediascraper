@@ -1106,8 +1106,21 @@ async function searchCands(id){
     <div class="dim" style="font-size:11px">${esc((c.overview||'').slice(0,110))}</div></div></div>`).join("");
 }
 async function chooseCand(id, cand){
-  const d = await post(`/api/files/${id}/choose`, {candidate:cand});
-  if(d.ok){ toast("Identificación actualizada."); reloadSheet(id); } else toast(d.detail||"error", "err");
+  const caja = document.createElement("div");
+  caja.className = "sheetload";
+  caja.innerHTML = `<div class="spin"></div> Reidentificando como «${esc(cand.title||"")}» y planificando…`;
+  $("#sheetBody").prepend(caja);
+  document.querySelectorAll("#cands .cand").forEach(c => c.style.pointerEvents = "none");
+  try {
+    const d = await post(`/api/files/${id}/choose`, {candidate:cand});
+    if(!d.ok){ toast(d.detail || "no se pudo reidentificar", "err"); return; }
+    toast(`Identificado como «${cand.title}» · ${d.afectados} ficheros actualizados`);
+    await reloadSheet(id);
+  } catch(e){
+    toast("Error al reidentificar: " + e, "err");
+  } finally {
+    caja.remove();
+  }
 }
 async function refreshTitle(id){
   const d = await post(`/api/files/${id}/refresh`, {});

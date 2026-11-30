@@ -559,6 +559,10 @@ async def choose(file_id: int, request: Request):
     cand = body.get("candidate") or {}
     if not cand.get("title"):
         return {"ok": False, "detail": "candidato inválido"}
+    with config.connect() as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        return {"ok": False, "detail": "el fichero ya no existe"}
     prov = Providers()
     kind = cand.get("kind") or "movie"
     if cand.get("provider") == "tmdb":
@@ -607,8 +611,10 @@ async def choose(file_id: int, request: Request):
              os.path.dirname(row["path"]) + "/%"),
         )
         conn.commit()
-    plan_all = plan.plan_all()
-    return {"ok": True, "plan": plan_all}
+        afectados = [r["id"] for r in conn.execute(
+            "SELECT id FROM files WHERE path LIKE ?", (os.path.dirname(row["path"]) + "/%",))]
+    plan_all = plan.plan_all(file_ids=afectados or [file_id])
+    return {"ok": True, "plan": plan_all, "afectados": len(afectados) or 1}
 
 
 @app.post("/api/files/{file_id}/ignore")

@@ -10,6 +10,14 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.1.1 — 2026-11-29
+
+- **Re-identificar vuelve a funcionar**: el endpoint lanzaba un error 500 (`NameError: row`)
+  desde 1.9.0, así que elegir un candidato no hacía nada. Ahora aplica la identificación,
+  propaga a los ficheros de la carpeta y **planifica solo esos**, no las 50.000 filas.
+- La ficha muestra una barra «Reidentificando como «…» y planificando…» mientras trabaja, y al
+  terminar indica cuántos ficheros se han actualizado.
+
 ## 2.1.0 — 2026-11-29
 
 - **Versión a la vista**: junto al logo aparece la versión instalada. Se compara con la última
