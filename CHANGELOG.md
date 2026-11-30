@@ -10,6 +10,11 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 1.9.2 — 2026-11-29
+
+- El punto de estado no se dibujaba: el cálculo del color se quedó fuera de la plantilla de la
+  tarjeta. Ahora aparece junto al recuento de episodios, con su explicación al pasar el ratón.
+
 ## 1.9.1 — 2026-11-29
 
 - En la rejilla, cada serie muestra ahora **episodios en carpeta sobre episodios que tiene el

@@ -677,8 +677,16 @@ async function loadLibrary(){
   $("#libGrid").innerHTML = d.items.map(i=>{
     const b = i.kind==='movie'?'PELÍCULA':i.kind==='series'?'SERIE':'MÚSICA';
     const sub = (i.kind==='series')
-      ? `${i.files} ep${(i.seasons||[]).length?` · T${i.seasons.join(',')}`:''}`
+      ? `${i.files} ep${i.esperados?` de ${i.esperados}`:''}${(i.seasons||[]).length?` · T${i.seasons.join(',')}`:''}`
       : (i.kind==='music' ? `${i.files} pista${i.files>1?'s':''}` : i.library);
+    let color = null, tituloEstado = "";
+    if (i.kind === 'series') {
+      color = i.completa === null ? 'var(--texto-3)'
+            : (i.completa ? 'var(--ok)' : (i.finalizada ? 'var(--peligro)' : 'var(--warn)'));
+      tituloEstado = i.completa === null ? 'Sin datos del proveedor'
+        : ((i.completa ? 'Completa' : `Faltan ${i.faltan} episodios`)
+           + (i.finalizada === null ? '' : (i.finalizada ? ' · finalizada' : ' · en emisión')));
+    }
     return `<div class="mcard" data-letter="${i.letter}" onclick="openSheet(${i.id})">
       <div class="sh">
         ${i.poster?`<img loading="lazy" src="${esc(i.poster)}" onerror="this.style.display='none'">`:`<div class="noart">▢</div>`}
@@ -686,7 +694,7 @@ async function loadLibrary(){
         ${i.has_poster?'':'<span class="noartflag">SIN CARTEL</span>'}
         <input type="checkbox" class="pick" data-id="${i.id}" onclick="event.stopPropagation();togglePick(${i.id},this.checked)" ${SEL.has(i.id)?'checked':''}>
       </div>
-      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${esc(sub||'')}</div></div>
+      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}</div></div>
     </div>`;
   }).join("");
 }
