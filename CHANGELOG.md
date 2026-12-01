@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.3.1 — 2026-11-29
+
+- La biblioteca **recuerda los filtros**: tipo, ubicación, audiencia, búsqueda y «solo sin
+  carátula» se guardan en el navegador y se restauran al volver o al recargar.
+
 ## 2.3.0 — 2026-11-29
 
 ### Reproducción

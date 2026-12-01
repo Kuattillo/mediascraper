@@ -994,11 +994,11 @@ async function applySelection(){
   if(!d.ok) toast(d.detail); clearSel(); pollJobs(); refreshStatus();
 }
 $$(".kbtn").forEach(b=>b.onclick=()=>{ $$(".kbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  LIB.kind=b.dataset.kind; LIB.offset=0; loadLibrary(); });
+  LIB.kind=b.dataset.kind; LIB.offset=0; guardarFiltros(); loadLibrary(); });
 $$(".abtn").forEach(b=>b.onclick=()=>{ $$(".abtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  LIB.audience=b.dataset.aud; LIB.offset=0; loadLibrary(); });
-$("#libSel").onchange=()=>{ LIB.lib=+$("#libSel").value; LIB.offset=0; loadLibrary(); };
-$("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; loadLibrary(); };
+  LIB.audience=b.dataset.aud; LIB.offset=0; guardarFiltros(); loadLibrary(); });
+$("#libSel").onchange=()=>{ LIB.lib=+$("#libSel").value; LIB.offset=0; guardarFiltros(); loadLibrary(); };
+$("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; guardarFiltros(); loadLibrary(); };
 $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
   LIB.q=$("#libQuery").value; LIB.offset=0;
   if(LIB.q) LIB.letter="";
@@ -2127,6 +2127,7 @@ $("#btnRefreshQ").onclick = loadQueue;
 $("#fStatus").onchange = loadQueue;
 $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQueue,350);};})();
 
+restaurarFiltros();
 refreshStatus(); loadLibrary(); loadArtPending(); pollJobs();
 setInterval(pollJobs, 2000);
 setInterval(()=>{ if(!document.hidden && !$("#sheet").classList.contains("on")) refreshStatus(); }, 15000);
