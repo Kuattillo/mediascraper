@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.6.1 — 2026-11-29
+
+### Correcciones
+- **Título repetido en la lista de episodios**: si el payload guardado traía el título de otro
+  capítulo (herencia de datos antiguos), la lista mostraba el mismo nombre en todos. Ahora se
+  compara la pista del payload con el número real y, si no cuadra, el título se deduce del nombre
+  del fichero. Afecta también al NFO que se escribe.
+- Reparados en origen 19.447 títulos de episodio y vaciados 11.138 que no tenían nombre propio
+  (mostraban uno ajeno). Se rellenan con «Re-scrapear episodios».
+
 ## 2.6.0 — 2026-11-29
 
 ### Novedades

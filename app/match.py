@@ -485,6 +485,24 @@ def _temporada_datos(prov: Providers, res: Result, temporada: int) -> list[dict]
     return eps or []
 
 
+def episode_title_of(payload: dict, nombre: str, episodio) -> str:
+    """Título del episodio, sin fiarse de un payload que sea de otro capítulo.
+
+    Hay payloads antiguos con el título del primer episodio repetido: si la pista
+    guardada no coincide con el número real, se vuelve a deducir del nombre del fichero.
+    """
+    titulo = (payload or {}).get("episode_title") or ""
+    pista = (payload or {}).get("episode_hint")
+    try:
+        if titulo and pista is not None and episodio is not None and int(pista) != int(episodio):
+            titulo = ""
+    except (TypeError, ValueError):
+        pass
+    if not titulo:
+        titulo = parse.parse_name(nombre or "").get("episode_title") or ""
+    return titulo
+
+
 def _carpeta_serie(path: str) -> str:
     """Nombre de la carpeta de la serie, saltando la de temporada."""
     carpeta = os.path.dirname(path)

@@ -138,7 +138,7 @@ def episode_nfo(p: dict, season: int, episode: int, ep: dict | None) -> str:
     ep = ep or {}
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<episodedetails>\n'
-        f"  <title>{escape(ep.get('title') or p.get('episode_title') or '')}</title>\n"
+        f"  <title>{escape(ep.get('title') or _titulo_ep(p, row) or '')}</title>\n"
         f"  <season>{season}</season>\n  <episode>{episode}</episode>\n"
         f"  <plot>{escape(ep.get('overview') or '')}</plot>\n"
         f"  <aired>{ep.get('airdate') or ''}</aired>\n"
@@ -293,6 +293,12 @@ def apply_pending(limit: int = 200, force_artwork: bool = False,
         except Exception:  # noqa: BLE001
             pass
     return stats
+
+
+def _titulo_ep(payload: dict, row) -> str:
+    """Título del episodio evitando el payload viejo con el título del primer capítulo."""
+    from . import match as _match
+    return _match.episode_title_of(payload, row["name"], row["episode"])
 
 
 def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool) -> None:
