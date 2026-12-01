@@ -844,6 +844,31 @@ function fillLibSelect(){
 
 /* ---------------- biblioteca ---------------- */
 let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:""};
+
+function guardarFiltros(){
+  try {
+    localStorage.setItem("ms-filtros", JSON.stringify({
+      kind: LIB.kind, lib: LIB.lib, audience: LIB.audience,
+      missing: LIB.missing, q: LIB.q
+    }));
+  } catch(e){}
+}
+function restaurarFiltros(){
+  try {
+    const g = JSON.parse(localStorage.getItem("ms-filtros") || "{}");
+    LIB.kind = g.kind || "";
+    LIB.lib = Number(g.lib) || 0;
+    LIB.audience = g.audience || "";
+    LIB.missing = !!g.missing;
+    LIB.q = g.q || "";
+  } catch(e){}
+  document.querySelectorAll(".kbtn").forEach(b =>
+    b.classList.toggle("on", (b.dataset.kind || "") === LIB.kind));
+  document.querySelectorAll(".abtn").forEach(b =>
+    b.classList.toggle("on", (b.dataset.aud || "") === LIB.audience));
+  const cq = document.querySelector("#libQuery"); if(cq) cq.value = LIB.q;
+  const cm = document.querySelector("#libMissing"); if(cm) cm.checked = LIB.missing;
+}
 async function loadLibrary(){
   const d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
     + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}`);

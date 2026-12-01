@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.3.2 — 2026-11-29
+
+- Las funciones de guardado de filtros no llegaron al fichero en 2.3.1 (`restaurarFiltros is
+  not defined`), así que la biblioteca se quedaba sin ubicaciones. Corregido y verificado.
+
 ## 2.3.1 — 2026-11-29
 
 - La biblioteca **recuerda los filtros**: tipo, ubicación, audiencia, búsqueda y «solo sin
