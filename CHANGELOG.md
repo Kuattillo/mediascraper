@@ -10,6 +10,16 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.2.0 — 2026-11-29
+
+### Ficha de episodio
+- Dentro de una serie, **cada episodio se puede pulsar** y abre su propia ficha con: estado y
+  si tiene NFO y artwork, sinopsis, calificación, fecha de emisión, fecha en que se añadió a la
+  biblioteca, tamaño, duración, códecs de vídeo y audio con idiomas, subtítulos y ubicación.
+- Muestra **el frame descargado** como artwork del episodio, con las imágenes adicionales si
+  existen, y botones para descargar subtítulos o reproducirlo.
+- Los datos técnicos se leen con `ffprobe` en el momento, no se guardan.
+
 ## 2.1.4 — 2026-11-29
 
 - La versión de una imagen construida desde `main` se mostraba como «main» y hacía creer que

@@ -176,8 +176,8 @@ def rescan_folder(folder: str, root_id: int, job=None) -> dict:
             if row is None:
                 conn.execute(
                     "INSERT INTO files(root_id, path, name, size, mtime, kind, status,"
-                    " last_seen, updated) VALUES (?,?,?,?,?,?,'new',?,?)",
-                    (root_id, path, name, st.st_size, st.st_mtime, kind, ahora, ahora))
+                    " last_seen, updated, first_seen) VALUES (?,?,?,?,?,?,'new',?,?,?)",
+                    (root_id, path, name, st.st_size, st.st_mtime, kind, ahora, ahora, ahora))
                 stats["nuevos"] += 1
             elif row["size"] != st.st_size or abs((row["mtime"] or 0) - st.st_mtime) > 1:
                 conn.execute(

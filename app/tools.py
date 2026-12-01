@@ -289,6 +289,101 @@ def undo_batches(limit: int = 30) -> list[dict]:
     return lotes[:limit]
 
 
+# ---------------------------------------------------------- datos del episodio
+def media_info(path: str) -> dict:
+    """Codecs, resolución, duración y pistas, con ffprobe."""
+    try:
+        salida = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries",
+             "format=duration,bit_rate:stream=codec_type,codec_name,width,height,"
+             "channels,channel_layout:stream_tags=language",
+             "-of", "json", path], capture_output=True, text=True, timeout=25)
+        datos = json.loads(salida.stdout or "{}")
+    except (subprocess.SubprocessError, ValueError, OSError):
+        return {}
+    fmt = datos.get("format") or {}
+    info = {"duracion": None, "bitrate": None, "video": None, "audio": [], "subtitulos": []}
+    if fmt.get("duration"):
+        info["duracion"] = int(float(fmt["duration"]))
+    if fmt.get("bit_rate"):
+        info["bitrate"] = int(fmt["bit_rate"]) // 1000
+    for st in datos.get("streams") or []:
+        tipo = st.get("codec_type")
+        idioma = (st.get("tags") or {}).get("language")
+        if tipo == "video" and info["video"] is None:
+            info["video"] = {"codec": st.get("codec_name"),
+                             "ancho": st.get("width"), "alto": st.get("height")}
+        elif tipo == "audio":
+            info["audio"].append({"codec": st.get("codec_name"),
+                                  "canales": st.get("channels"),
+                                  "idioma": idioma})
+        elif tipo == "subtitle":
+            info["subtitulos"].append(idioma or "?")
+    return info
+
+
+def episode_sheet(file_id: int) -> dict:
+    """Todo lo que se sabe de un episodio: fichero, metadatos locales y del proveedor."""
+    conn = config.connect(busy=3000)
+    try:
+        r = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    finally:
+        conn.close()
+    if not r:
+        return {}
+    try:
+        payload = json.loads(r["payload"] or "{}")
+    except ValueError:
+        payload = {}
+    ruta = r["path"]
+    base = os.path.splitext(ruta)[0]
+    carpeta = os.path.dirname(ruta)
+
+    def existe(p):
+        return os.path.exists(p)
+
+    nfo = f"{base}.nfo"
+    datos_nfo = {}
+    if existe(nfo):
+        try:
+            import xml.etree.ElementTree as ET
+            arbol = ET.parse(nfo).getroot()
+            for etiqueta in ("title", "plot", "aired", "rating", "season", "episode"):
+                nodo = arbol.find(etiqueta)
+                if nodo is not None and (nodo.text or "").strip():
+                    datos_nfo[etiqueta] = nodo.text.strip()
+        except (ET.ParseError, OSError):
+            datos_nfo = {}
+
+    imagenes = []
+    for candidato in (f"{base}-thumb.jpg", f"{base}.jpg", f"{base}-fanart.jpg"):
+        if existe(candidato):
+            imagenes.append(candidato)
+
+    return {
+        "id": r["id"],
+        "path": ruta,
+        "carpeta": carpeta,
+        "name": r["name"],
+        "season": r["season"],
+        "episode": r["episode"],
+        "status": r["status"],
+        "title": payload.get("episode_title") or datos_nfo.get("title") or "",
+        "serie": payload.get("title"),
+        "overview": datos_nfo.get("plot") or payload.get("episode_overview") or "",
+        "aired": datos_nfo.get("aired") or payload.get("episode_airdate"),
+        "rating": datos_nfo.get("rating") or payload.get("rating"),
+        "size": r["size"],
+        "mtime": r["mtime"],
+        "added": r["first_seen"] or r["updated"],
+        "target": r["target"],
+        "nfo": existe(nfo),
+        "imagenes": imagenes,
+        "media": media_info(ruta) if existe(ruta) else {},
+        "payload": {k: payload.get(k) for k in ("title", "year", "provider", "ids")},
+    }
+
+
 # ------------------------------------------------------------- estadísticas
 def stats(filtro: dict | None = None) -> dict:
     """Totales, estados, resoluciones, décadas, géneros y reparto por biblioteca."""

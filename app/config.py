@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS files (
     note TEXT,
     people TEXT,
     genres TEXT,
+    first_seen REAL,
     last_seen REAL,
     updated REAL
 );
@@ -148,6 +149,9 @@ def init_db() -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(libraries)")}
         if "audience" not in cols:
             conn.execute("ALTER TABLE libraries ADD COLUMN audience TEXT NOT NULL DEFAULT 'adult'")
+        if "first_seen" not in {r["name"] for r in conn.execute("PRAGMA table_info(files)")}:
+            conn.execute("ALTER TABLE files ADD COLUMN first_seen REAL")
+            conn.execute("UPDATE files SET first_seen = COALESCE(last_seen, updated)")
         for columna in ("people", "genres"):
             if columna not in {r["name"] for r in conn.execute("PRAGMA table_info(files)")}:
                 conn.execute(f"ALTER TABLE files ADD COLUMN {columna} TEXT")

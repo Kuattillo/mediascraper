@@ -1747,3 +1747,12 @@ def version_info():
     hay_nueva = bool(ultima) and _tuplas(ultima) > _tuplas(actual)
     return {"version": actual, "ultima": ultima or None,
             "actualizado": not hay_nueva, "hay_nueva": hay_nueva}
+
+
+@app.get("/api/episode/{file_id}")
+def episode_detail(file_id: int):
+    datos = tools.episode_sheet(file_id)
+    if not datos:
+        return JSONResponse({"error": "no existe"}, status_code=404)
+    datos["imagenes"] = [f"/api/thumb?path={quote(p, safe='')}" for p in datos["imagenes"]]
+    return datos

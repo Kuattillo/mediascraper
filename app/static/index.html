@@ -336,6 +336,20 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
 .bulkbar button{padding:5px 10px;font-size:12px}
 td.chk,th.chk{width:34px;text-align:center}
 td.chk input{accent-color:var(--acento);cursor:pointer}
+.eppanel{position:fixed;inset:0;background:#000a;z-index:110;display:none;align-items:center;
+   justify-content:center;padding:24px}
+.eppanel.on{display:flex}
+.eppanel .box{background:var(--superficie);border:1px solid var(--borde);border-radius:14px;
+   max-width:820px;width:100%;max-height:88vh;overflow:auto;box-shadow:var(--sombra-2);
+   display:grid;grid-template-columns:220px 1fr;gap:18px;padding:18px;position:relative}
+.eppanel .frame{width:100%;border-radius:10px;border:1px solid var(--borde);background:var(--gris-suave);
+   aspect-ratio:16/9;object-fit:cover}
+.eppanel h3{margin:0 0 4px;font-size:18px}
+.eppanel .kv2{display:grid;grid-template-columns:120px 1fr;gap:5px 12px;font-size:12.5px;margin-top:12px}
+.eppanel .kv2 dt{color:var(--texto-3);font-size:11.5px}
+.eppanel .kv2 dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.eppanel .x{position:absolute;top:12px;right:14px;cursor:pointer;color:var(--texto-3);font-size:20px}
+@media(max-width:720px){.eppanel .box{grid-template-columns:1fr}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;
    background:var(--superficie);border:1px solid var(--borde);border-left:3px solid var(--acento);
    border-radius:10px;padding:11px 16px;font-size:13px;box-shadow:var(--sombra-2);
@@ -682,6 +696,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
   </div>
 </div>
 
+<div class="eppanel" id="epPanel">
+  <div class="box"><span class="x" onclick="closeEpisode()">×</span><div id="epBody"></div></div>
+</div>
+
 <div class="progress" id="progress"><div class="spin"></div><span id="progressText">trabajando…</span></div>
 
 <script>
@@ -981,6 +999,52 @@ async function reloadSheet(id, force){
   CUR = d; renderSheet(d);
 }
 
+async function openEpisode(id){
+  $("#epPanel").classList.add("on");
+  $("#epBody").innerHTML = `<div class="dim">cargando episodio…</div>`;
+  const d = await api(`/api/episode/${id}`);
+  if(d.error){ $("#epBody").innerHTML = `<div class="dim">${esc(d.error)}</div>`; return; }
+  const m = d.media || {};
+  const video = m.video ? `${m.video.codec} · ${m.video.ancho}×${m.video.alto}` : "—";
+  const audio = (m.audio||[]).map(a=>`${a.codec} ${a.canales? a.canales+"ch":""}${a.idioma?` (${a.idioma})`:""}`).join(", ") || "—";
+  const subs = (m.subtitulos||[]).join(", ") || "—";
+  const dur = m.duracion ? `${Math.floor(m.duracion/60)} min` : "—";
+  const frame = d.imagenes && d.imagenes.length ? d.imagenes[0] : null;
+  $("#epBody").innerHTML = `
+    <div>
+      ${frame?`<img class="frame" src="${esc(frame)}" onerror="this.style.display='none'">`
+             :`<div class="frame" style="display:flex;align-items:center;justify-content:center;color:var(--texto-3)">sin frame</div>`}
+      ${d.imagenes && d.imagenes.length>1?`<div class="row" style="margin-top:8px">${d.imagenes.slice(1).map(u=>`<img src="${esc(u)}" style="width:64px;border-radius:6px;border:1px solid var(--borde)">`).join("")}</div>`:""}
+    </div>
+    <div>
+      <h3>${d.season!=null?`T${String(d.season).padStart(2,'0')}E${String(d.episode).padStart(2,'0')} · `:""}${esc(d.title || d.name)}</h3>
+      <div class="dim" style="font-size:12px">${esc(d.serie || "")}</div>
+      <div class="row" style="margin:8px 0">
+        <span class="tag s-${d.status==='applied'?'scrapeado':d.status==='planned'?'identificado':'pendiente'}">${d.status}</span>
+        ${d.nfo?'<span class="tag s-scrapeado">NFO ✓</span>':'<span class="tag s-pendiente">sin NFO</span>'}
+        ${frame?'<span class="tag s-identificado">artwork ✓</span>':'<span class="tag s-pendiente">sin artwork</span>'}
+      </div>
+      <p style="font-size:13px;margin:6px 0 0">${esc(d.overview || "Sin sinopsis disponible.")}</p>
+      <dl class="kv2">
+        <dt>Calificación</dt><dd>${d.rating?`★ ${esc(d.rating)}`:"—"}</dd>
+        <dt>Emisión</dt><dd>${esc(d.aired || "—")}</dd>
+        <dt>Añadido</dt><dd>${d.added? new Date(d.added*1000).toLocaleString("es-ES") : "—"}</dd>
+        <dt>Tamaño</dt><dd>${d.size? (d.size/1073741824).toFixed(2)+" GB" : "—"}</dd>
+        <dt>Duración</dt><dd>${dur}</dd>
+        <dt>Vídeo</dt><dd>${esc(video)}</dd>
+        <dt>Audio</dt><dd>${esc(audio)}</dd>
+        <dt>Subtítulos</dt><dd>${esc(subs)}</dd>
+        <dt>Ubicación</dt><dd class="mono" style="font-size:11px;word-break:break-all">${esc(d.path)}</dd>
+        ${d.target?`<dt>Destino plan</dt><dd class="mono" style="font-size:11px;word-break:break-all">${esc(d.target)}</dd>`:""}
+      </dl>
+      <div class="row" style="margin-top:12px">
+        <button onclick="event.stopPropagation();fetchSubs(${id})">Subtítulos</button>
+        <button onclick="event.stopPropagation();playFile(${id})">▶ Reproducir</button>
+      </div>
+    </div>`;
+}
+function closeEpisode(){ $("#epPanel").classList.remove("on"); }
+
 async function checkTitle(id){
   const caja = document.createElement("div");
   caja.className = "sheetload";
@@ -1108,8 +1172,8 @@ function renderSheet(d){
           ${d.seasons.map(s=>`<details class="season" ${s.season===1?'open':''}>
             <summary>Temporada ${s.season}
               <span class="cnt">${s.episodes.filter(e=>e.state==='scrapeado').length}/${s.expected||s.episodes.length}</span></summary>
-            ${s.episodes.map(e=>`<div class="ep">
-              ${e.file_id?`<input type="checkbox" ${EPS.has(e.file_id)?'checked':''} onchange="toggleEp(${e.file_id},this.checked)">`:`<span style="width:13px"></span>`}
+            ${s.episodes.map(e=>`<div class="ep" ${e.file_id?`onclick="openEpisode(${e.file_id})" style="cursor:pointer"`:''}>
+              ${e.file_id?`<input type="checkbox" ${EPS.has(e.file_id)?'checked':''} onclick="event.stopPropagation()" onchange="toggleEp(${e.file_id},this.checked)">`:`<span style="width:13px"></span>`}
               <span class="num">T${String(s.season).padStart(2,'0')}E${String(e.episode).padStart(2,'0')}</span>
               <span class="nm ${e.file_id?'':'absent'}">${esc(e.title || e.name || 'sin fichero')}</span>
               ${e.file_id?`<a class="play" href="/api/play/${e.file_id}" target="_blank"
