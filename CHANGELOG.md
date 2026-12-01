@@ -1,15 +1,5 @@
 # Cambios
 
-## 1.7.2 — 2026-11-29
-
-- Las bibliotecas ya no aceptan rutas UNC del tipo //servidor/recurso: dentro del contenedor
-  no existen. El mensaje explica que hay que declarar el recurso en «Carpetas de red» y usar
-  /mnt/nombre.
-
-## 1.7.1 — 2026-11-29
-
-- Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
-
 ## 2.2.2 — 2026-11-29
 
 - La cabecera de la ficha de episodio ocupaba solo media anchura:  combinado con
@@ -153,6 +143,16 @@
 ### Bibliotecas
 - La **música no tiene distinción infantil/adulto**: al guardar, toda ubicación de tipo música
   queda como adulta y el selector aparece deshabilitado.
+
+## 1.7.2 — 2026-11-29
+
+- Las bibliotecas ya no aceptan rutas UNC del tipo //servidor/recurso: dentro del contenedor
+  no existen. El mensaje explica que hay que declarar el recurso en «Carpetas de red» y usar
+  /mnt/nombre.
+
+## 1.7.1 — 2026-11-29
+
+- Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
 ## 1.7.0 — 2026-11-29
 
@@ -417,3 +417,4 @@ Primera versión pública.
 - Biblioteca visual con carátulas, buscador, abecedario y ficha con reparto, equipo y estado por episodio.
 - Tareas concurrentes con progreso en directo y cancelación.
 - Temas claro / oscuro / OLED y 11 acentos.
+
