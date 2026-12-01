@@ -84,6 +84,15 @@ def _runner_health(job) -> None:
 jobs.register("health", _runner_health)
 
 
+def _runner_repair(job) -> None:
+    """Devuelve al catálogo los ficheros marcados como ausentes que existen."""
+    d = tools.repair_missing(root_ids=job.scope.get("root_ids"), job=job)
+    job.say(f"recuperados {d['recuperados']} · siguen ausentes {d['siguen_ausentes']}")
+
+
+jobs.register("repair", _runner_repair)
+
+
 def _runner_enrich(job) -> None:
     """Rellena estado y número de episodios de las series ya identificadas."""
     prov = Providers()
@@ -1082,31 +1091,6 @@ def fetch_theme(file_id: int):
             "detail": "" if name else "sin tema disponible en las fuentes"}
 
 
-@app.post("/api/themes/bulk")
-def themes_bulk(limit: int = 40):
-    """Descarga temas que falten en carpetas de títulos ya emparejados."""
-    from . import theme as theme_mod
-    with config.connect() as conn:
-        rows = conn.execute(
-            "SELECT * FROM files WHERE status IN ('applied','ok','planned')"
-            " AND payload IS NOT NULL GROUP BY media_key LIMIT ?", (limit,)
-        ).fetchall()
-    done, skipped = 0, 0
-    for row in rows:
-        folder = _media_dir(row)
-        if not os.path.isdir(folder) or os.path.exists(os.path.join(folder, "theme.mp3")):
-            skipped += 1
-            continue
-        try:
-            if theme_mod.write_theme(json.loads(row["payload"] or "{}"), folder):
-                done += 1
-            else:
-                skipped += 1
-        except Exception:  # noqa: BLE001
-            skipped += 1
-    return {"ok": True, "downloaded": done, "skipped": skipped}
-
-
 # ------------------------------------------------------------ ficha de título
 DETAILS_TTL = 24 * 3600
 
@@ -1259,7 +1243,6 @@ def check_title(file_id: int):
         row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
     if not row:
         return {"ok": False, "detail": "no existe"}
-    from . import tools as _tools
     folder = _media_dir(row)
     stats = scan.rescan_folder(folder, row["root_id"])
     # emparejar y planificar solo lo de esta carpeta
@@ -1653,17 +1636,20 @@ def health_files(request: Request):
     return {"ok": True, "job": job.as_dict()}
 
 
+@app.post("/api/review/repair-missing")
+def repair_missing(root_ids: str = "", queue: int = 0):
+    """Devuelve al catálogo los ficheros dados por ausentes que aún existen."""
+    ids = [int(x) for x in root_ids.split(",") if x.strip().isdigit()] or None
+    return jobs.start("repair", "reparar ausentes",
+                      ["repair"], {"root_ids": ids}, 0, bool(queue))
+
+
 @app.get("/api/health/files")
 def health_report():
     return tools.health_report()
 
 
 # ------------------------------------------------------------ estadísticas
-@app.get("/api/stats/libraries")
-def stats_libraries():
-    return tools.library_stats()
-
-
 # ------------------------------------------------------- deshacer por lote
 @app.get("/api/ops/batches")
 def ops_batches():
@@ -1724,7 +1710,6 @@ def stats_global(kind: str = "", lib: int = 0, audience: str = "", status: str =
 def version_info():
     """Compara la versión instalada con la última publicada en GitHub (caché de 6 h)."""
     actual = config.version()
-    from . import netbrowse as _nb  # noqa: F401  (no se usa, evita import circular si cambia)
     import httpx
 
     cache = config.get_setting("version_check", "")

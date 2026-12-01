@@ -145,9 +145,46 @@ def gaps() -> list[dict]:
 
 
 # ------------------------------------------------------------------ salud
+def repair_missing(root_ids: list[int] | None = None, job=None) -> dict:
+    """Devuelve al catálogo los ficheros marcados como ausentes que sí existen.
+
+    Corrige el daño de las pasadas en las que una unidad estaba desmontada o una
+    biblioteca desactivada: el barrido de bajas las daba todas por perdidas.
+    """
+    import os as _os
+    conn = config.connect(busy=5000)
+    out = {"revisados": 0, "recuperados": 0, "siguen_ausentes": 0}
+    try:
+        where = "status='missing'"
+        params: list = []
+        if root_ids:
+            where += f" AND root_id IN ({','.join('?' * len(root_ids))})"
+            params += root_ids
+        filas = conn.execute(f"SELECT id, path, payload FROM files WHERE {where}",
+                             params).fetchall()
+        if job:
+            job.set_total(len(filas))
+        for fila in filas:
+            if job:
+                job.check()
+                job.tick(1, fila["path"][-50:])
+            out["revisados"] += 1
+            if _os.path.exists(fila["path"]):
+                conn.execute(
+                    "UPDATE files SET status=?, note=NULL, last_seen=? WHERE id=?",
+                    ("matched" if fila["payload"] else "new", time.time(), fila["id"]))
+                out["recuperados"] += 1
+            else:
+                out["siguen_ausentes"] += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return out
+
+
 def check_health(root_ids: list[int] | None = None, job=None) -> dict:
     """ffprobe rápido sobre cada fichero: detecta rotos, vacíos o sin audio."""
-    where = "status NOT IN ('ignored','missing')"
+    where = "kind='video' AND status NOT IN ('ignored','missing')"
     params: list = []
     if root_ids:
         where += f" AND root_id IN ({','.join('?' * len(root_ids))})"

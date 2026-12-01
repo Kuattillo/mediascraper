@@ -229,9 +229,9 @@ def apply_pending(limit: int = 200, force_artwork: bool = False,
                         " VALUES (?,?,?,?,?,?)",
                         (time.time(), "metadata", dst, dst, "ok", "nfo/artwork"),
                     )
-                    conn.execute("UPDATE files SET status='applied', updated=? WHERE id=?",
+                    conn.execute("UPDATE files SET status='ok', updated=? WHERE id=?",
                                  (time.time(), row["id"]))
-                    stats["applied"] += 1
+                    stats["already"] = stats.get("already", 0) + 1
                 except Exception as exc:  # noqa: BLE001
                     conn.execute("UPDATE files SET status='error', note=? WHERE id=?",
                                  (f"metadatos: {exc}"[:300], row["id"]))

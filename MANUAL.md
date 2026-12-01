@@ -137,7 +137,7 @@ Solo cuando tú lo decides. Cuatro alcances:
 | Botón | Alcance |
 |---|---|
 | **Renombrar…** (cabecera) | Todo el plan, salvo ubicaciones «No renombrar» |
-| **Renombrar ubicación** | Solo la ubicación elegida en el desplegable |
+| **Ejecutar plan de esta ubicación** | Solo la ubicación elegida en el desplegable |
 | **Renombrar selección** | Las tarjetas marcadas con la casilla |
 | Botón en la ficha | Ese título |
 

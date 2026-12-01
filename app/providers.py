@@ -329,10 +329,6 @@ class Providers:
                 break
         return vistos[:limit]
 
-    def trailer_key(self, tmdb_id: str, kind: str) -> str | None:
-        keys = self.trailer_keys(tmdb_id, kind, 1)
-        return keys[0] if keys else None
-
     # ----------------------------------------------------------------- tvmaze
     def tvmaze_search(self, title: str, year: int | None) -> Result | None:
         data = self._get("https://api.tvmaze.com/search/shows", params={"q": title})

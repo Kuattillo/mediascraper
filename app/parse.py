@@ -58,6 +58,11 @@ def strip_accents(text: str) -> str:
     )
 
 
+EDITION_RE = re.compile(
+    r"(?i)\b(director'?s?[ ._-]?cut|ultimate[ ._-]?cut|final[ ._-]?cut|extended[ ._-]?(?:edition|cut)?"
+    r"|uncut|unrated|remastered|special[ ._-]?edition|collector'?s?[ ._-]?edition|imax)\b")
+
+
 def clean_title(raw: str) -> str:
     text = BRACKET_RE.sub(" ", raw)
     text = text.replace("(", " ").replace(")", " ")
@@ -84,20 +89,6 @@ def safe_name(text: str, maxlen: int = 140) -> str:
 # --------------------------------------------------------------------------
 # Detección de tipo y parseo
 # --------------------------------------------------------------------------
-def kind_for(path: str) -> str:
-    low = path.lower()
-    if path.lower().endswith(tuple(config.AUDIO_EXT)):
-        return "music"
-    if path.lower().endswith(tuple(config.VIDEO_EXT)):
-        return "video"
-    return "unknown"
-
-
-EDITION_RE = re.compile(
-    r"(?i)\b(director'?s?[ ._-]?cut|ultimate[ ._-]?cut|final[ ._-]?cut|extended[ ._-]?(?:edition|cut)?"
-    r"|uncut|unrated|remastered|special[ ._-]?edition|collector'?s?[ ._-]?edition|imax)\b")
-
-
 def edition_of(name: str) -> str | None:
     """Detecta la edición/corte y la devuelve con formato legible."""
     m = EDITION_RE.search(name.replace(".", " "))
@@ -276,13 +267,6 @@ def is_episode_like(name: str) -> bool:
     return bool(PAT_SXXEXX.search(name) or PAT_NXNN.search(name))
 
 
-def looks_like_sample(name: str, size: int | None) -> bool:
-    low = name.lower()
-    if "sample" in low and size and size < 300 * 1024 * 1024:
-        return True
-    return False
-
-
 def season_folder_re(name: str) -> re.Match | None:
     """`Season 01`, `Temporada 3`, `3ª Temporada`, `S01`, `T1`, `Kim Possible S04`."""
     name = name.strip()
@@ -337,7 +321,3 @@ def is_extra_file(name: str) -> bool:
     return bool(EXTRA_TAIL.search(stem)) or bool(EXTRA_WORD.search(stem))
 
 
-def trailer_like(name: str) -> bool:
-    low = name.lower()
-    return any(k in low for k in ("trailer", "teaser", "featurette", "sample",
-                                  "extras", "-deleted", "making of"))

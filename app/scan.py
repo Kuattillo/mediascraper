@@ -60,7 +60,12 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
     try:
         total = 0
         arte: dict[str, tuple] = {}
+        recorridas: dict[int, int] = {}
         for lib in libs:
+            if not os.path.isdir(lib["path"]):
+                stats.setdefault("sin_acceso", []).append(lib["path"])
+                continue
+            recorridas[lib["id"]] = 0
             if job:
                 job.say(f"recorriendo {lib['path']}")
             def _anota(dirpath, poster, fanart):
@@ -72,6 +77,7 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
                     job.set_total(total)
                     job.tick(1, f"{stats['new']} nuevos · {path.rsplit('/', 1)[-1][:40]}")
                 stats["seen"] += 1
+                recorridas[lib["id"]] = recorridas.get(lib["id"], 0) + 1
                 try:
                     st = os.stat(path)
                 except OSError:
@@ -96,7 +102,11 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
                     )
                     stats["changed"] += 1
                 else:
-                    conn.execute("UPDATE files SET last_seen=? WHERE id=?", (now, row["id"]))
+                    # Reaparece un fichero que se dio por ausente: vuelve al catálogo
+                    conn.execute(
+                        "UPDATE files SET last_seen=?, status=CASE WHEN status='missing'"
+                        " THEN (CASE WHEN payload IS NOT NULL THEN 'matched' ELSE 'new' END)"
+                        " ELSE status END WHERE id=?", (now, row["id"]))
                 if progress and stats["seen"] % 250 == 0:
                     conn.commit()
                     progress(stats)
@@ -109,18 +119,18 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
                 " fanart=excluded.fanart, ts=excluded.ts",
                 (dirpath, poster, fanart, ahora))
         conn.commit()
-        # Bajas: no se borran registros, se marcan como ausentes.
-        if root_ids:
-            marks = ",".join("?" * len(root_ids))
+        # Bajas: solo en las bibliotecas realmente recorridas esta pasada y con contenido.
+        # Una unidad desmontada o una biblioteca desactivada (p. ej. música) no son «bajas».
+        alcance = [i for i, n in recorridas.items() if n > 0]
+        if alcance:
+            marks = ",".join("?" * len(alcance))
             cur = conn.execute(
-                f"UPDATE files SET status='missing' WHERE last_seen < ? AND status != 'missing'"
-                f" AND root_id IN ({marks})", (now - 5, *root_ids))
+                "UPDATE files SET status='missing' WHERE last_seen < ?"
+                " AND status NOT IN ('missing','ignored')"
+                f" AND root_id IN ({marks})", (now - 5, *alcance))
+            stats["gone"] = cur.rowcount or 0
         else:
-            cur = conn.execute(
-                "UPDATE files SET status='missing' WHERE last_seen < ? AND status != 'missing'",
-                (now - 5,),
-            )
-        stats["gone"] = cur.rowcount or 0
+            stats["gone"] = 0
         conn.commit()
     finally:
         conn.close()

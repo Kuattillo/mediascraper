@@ -1,5 +1,29 @@
 # Cambios
 
+## 2.5.0 — 2026-11-29
+
+### Correcciones
+- **Ficheros marcados como perdidos en masa**: el barrido de bajas se aplicaba a todas las
+  bibliotecas aunque solo se hubieran recorrido algunas. Desactivar la música marcó sus
+  10.128 ficheros como ausentes y desaparecieron del catálogo. Ahora el barrido se limita a las
+  bibliotecas recorridas y se omite si la ruta no está accesible.
+- **Un fichero que reaparece sigue invisible**: solo se actualizaba la fecha de avistamiento.
+  Ahora recupera su estado anterior (emparejado o pendiente).
+- **Duplicados permanentes**: los marcados como duplicado no volvían a evaluarse nunca. Ahora
+  entran en cada planificación y se descartan si ya no hay copia.
+- **Renombrados falsos**: los ficheros que solo recibían metadatos se contaban como renombrados.
+- «Revisar integridad» analizaba también la música: ahora solo vídeo y con alcance por biblioteca.
+- El botón × de «Carpetas de red» borraba sin preguntar según cómo se hubiera pintado la lista
+  (había dos pintores distintos). Unificado.
+- Las bibliotecas marcadas «No renombrar» degradaban los ficheros ya correctos a `matched`.
+
+### Novedades
+- Botón **Recuperar ausentes** en Revisar: devuelve al catálogo lo perdido que aún existe.
+- «Renombrar ubicación» pasa a llamarse **Ejecutar plan de esta ubicación** y se separa del resto.
+
+### Limpieza
+- Retirados el panel «Informe de espacio» (duplicaba Estadísticas) y siete funciones sin uso.
+
 ## 2.4.0 — 2026-11-29
 
 - **Quitar una biblioteca pide confirmación** y avisa de que su contenido dejará de mostrarse;

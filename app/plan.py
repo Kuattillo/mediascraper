@@ -54,7 +54,7 @@ def series_target(lib: dict, row, payload: dict) -> str:
     folder = f"{title} ({year})" if year else title
     season = row["season"]
     episode = row["episode"]
-    ep_end = payload.get("episode_end") or payload.get("episode_hint")
+    ep_end = payload.get("episode_end") or 0
     ext = os.path.splitext(row["name"])[1].lower()
     if season is None:
         return ""
@@ -97,7 +97,7 @@ def plan_all(only_matched: bool = True, root_ids: list[int] | None = None,
     conn = config.connect()
     libs = {lib["id"]: lib for lib in config.libraries()}
     try:
-        where = "status IN ('matched','planned','ok','applied')"
+        where = "status IN ('matched','planned','ok','applied','duplicate')"
         params: list = []
         if root_ids:
             where += f" AND root_id IN ({','.join('?' * len(root_ids))})"
@@ -149,6 +149,9 @@ def plan_all(only_matched: bool = True, root_ids: list[int] | None = None,
                 dst = series_target(lib, row, payload)
             else:
                 dst = movie_target(lib, row, payload, taken)
+            if row["status"] == "ok" and not lib.get("restructure", 1):
+                stats["ok"] += 1
+                continue
             if not lib.get("restructure", 1):
                 # ubicación marcada como «No renombrar»: no se planifica nada
                 conn.execute("UPDATE files SET status='matched', target=NULL,"

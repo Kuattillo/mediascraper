@@ -441,7 +441,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         </div>
         <select id="libSel"><option value="0">Todas las ubicaciones</option></select>
         <button id="btnScrapeLib">Procesar ubicación</button>
-        <button id="btnRenameLib" class="danger">Renombrar ubicación</button>
+
         <button id="btnArtAll" title="Descargar carteles y fondos que falten">Artwork faltante (<span id="artPending">…</span>)</button>
         <div class="kindbar">
           <button class="abtn on" data-aud="">Todo</button>
@@ -452,6 +452,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <input type="checkbox" id="libMissing" style="accent-color:var(--acento)"> Sin carátula
           (<span id="missingCount">0</span>)</label>
         <button id="btnLibRefresh">Refrescar</button>
+        <button id="btnRenameLib" class="danger" style="margin-left:auto"
+                title="Renombra los ficheros ya planificados de la ubicación elegida">Ejecutar plan de esta ubicación</button>
       </div>
       <div class="filters" id="legend" style="border-bottom:none;font-size:11.5px">
         <span class="dim">Series:</span>
@@ -498,6 +500,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <span class="spacer"></span>
         <button onclick="loadReview()">Refrescar</button>
         <button onclick="runHealth()">Revisar integridad de ficheros</button>
+        <button onclick="runRepair()" title="Devuelve al catálogo los ficheros dados por ausentes que siguen existiendo">Recuperar ausentes</button>
       </div>
       <div id="revBody"></div>
     </div>
@@ -682,15 +685,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           placeholder="(?i)/sample/&#10;(?i)\.iso$"></textarea>
         <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Apprise (aviso al terminar tareas)</label>
         <input id="sApprise" style="width:100%" placeholder="http://192.0.2.100:8000/notify/token">
-        <div class="row" style="margin-top:10px">
-          <button onclick="openStats()">Informe de espacio</button>
-        </div>
       </div>
 
-      <div class="card2" style="grid-column:1/-1" id="statsCard" hidden>
-        <h3>Espacio y calidad</h3>
-        <div id="statsBody"></div>
-      </div>
 
       <div class="card2" style="grid-column:1/-1">
         <h3>Títulos excluidos</h3>
@@ -1310,11 +1306,6 @@ async function chooseCand(id, cand){
     caja.remove();
   }
 }
-async function refreshTitle(id){
-  const d = await post(`/api/files/${id}/refresh`, {});
-  toast(d.ok ? `Ficha actualizada: ${d.title} (${d.year||'s/a'})` : d.detail, d.ok?"":"err");
-  reloadSheet(id);
-}
 async function changeArt(id, type){
   const box = $("#artPicker"); box.style.display='block';
   box.innerHTML = `<h3>${type==='poster'?'Cartel':'Fondo'}</h3><div class="dim">buscando en TMDB, Fanart.tv y TVDB…</div>`;
@@ -1501,6 +1492,14 @@ async function loadGaps(){
       <td><div class="bar" style="width:90px"><i style="width:${g.porcentaje}%"></i></div></td>
       </tr>`).join("")}</tbody></table>` : `<div class="empty">Sin huecos detectados.</div>`;
 }
+async function runRepair(){
+  if(!await confirmAsk("Se revisará cada fichero marcado como ausente y volverá al catálogo si sigue existiendo. ¿Continuar?",
+      {title: "Recuperar ausentes", ok: "Revisar"})) return;
+  const d = await post("/api/review/repair-missing", {});
+  if(!d.ok) toast(d.detail || "no se pudo lanzar");
+  pollJobs();
+}
+
 async function runHealth(){
   const d = await post("/api/health/files", {});
   if(!d.ok){ toast(d.detail || "no se pudo lanzar"); return; }
@@ -1832,22 +1831,8 @@ let SHR = [];
 async function loadShares(){
   const d = await api("/api/shares");
   SHR = d.items || [];
-  $("#shrList").innerHTML = SHR.map((v,i)=>`<div class="lib shr">
-    <select class="shrType" style="width:78px">
-      <option value="smb" ${v.tipo==="smb"?"selected":""}>SMB</option>
-      <option value="nfs" ${v.tipo==="nfs"?"selected":""}>NFS</option>
-    </select>
-    <input class="shrName" value="${esc(v.nombre||"")}" placeholder="nombre" style="width:90px">
-    <input class="shrHost" value="${esc(v.servidor||"")}" placeholder="192.0.2.50" style="width:120px">
-    <input class="shrPath" value="${esc(v.ruta||"")}" placeholder="carpeta o /volume1/video" style="flex:1;min-width:140px">
-    <button onclick="openCreds(${i})" title="Usuario y contraseña">Credenciales</button>
-    <button onclick="checkShare(${i})" title="Probar la conexión">Comprobar</button>
-    <span class="dim" style="font-size:11px">${v.montado?"montado":"sin montar"}</span>
-    <button onclick="SHR.splice(${i},1);renderShares()">×</button>
-  </div>`).join("") || `<div class="dim" style="font-size:12px">Sin carpetas de red.</div>`;
-  $("#shrHint").textContent = SHR.some(x=>x.montado) ? "" : "";
+  loadSharesRender();
 }
-function renderShares(){ const l = SHR; SHR = l; loadSharesRender(); }
 function loadSharesRender(){
   $("#shrList").innerHTML = SHR.map((v,i)=>`<div class="lib shr">
     <select class="shrType" style="width:78px">
@@ -2002,25 +1987,6 @@ async function quitarRecurso(index){
   SHR.splice(index, 1); loadSharesRender();
 }
 
-async function openStats(){
-  const card = $("#statsCard"); card.hidden = false;
-  $("#statsBody").innerHTML = `<div class="dim">calculando…</div>`;
-  const d = await api("/api/stats/libraries");
-  const t = d.total || {};
-  $("#statsBody").innerHTML = `
-    <div class="stats" style="margin-bottom:12px">
-      <div class="stat"><b>${(t.gb||0).toLocaleString("es-ES")} GB</b><span>total</span></div>
-      <div class="stat"><b>${(t.ficheros||0).toLocaleString("es-ES")}</b><span>ficheros</span></div>
-      <div class="stat"><b>${(t.sin_caratula||0).toLocaleString("es-ES")}</b><span>sin carátula</span></div>
-      <div class="stat"><b>${(t.sin_subtitulos||0).toLocaleString("es-ES")}</b><span>sin subs externos</span></div>
-    </div>
-    <table><thead><tr><th>Biblioteca</th><th>Ficheros</th><th>GB</th><th>Resoluciones</th>
-      <th>Sin carátula</th><th>Sin subs ext.</th></tr></thead><tbody>
-    ${(d.por_biblioteca||[]).map(b=>`<tr><td>${esc(b.biblioteca)}</td><td>${b.ficheros}</td>
-      <td>${b.gb}</td><td class="dim" style="font-size:11.5px">${Object.entries(b.resoluciones||{}).map(([k,v])=>`${k}:${v}`).join(' ')}</td>
-      <td>${b.sin_caratula}</td><td>${b.sin_subtitulos}</td></tr>`).join("")}
-    </tbody></table>`;
-}
 
 async function restoreIgnored(key){
   const d = await post("/api/ignored/restore", {key});
@@ -2127,12 +2093,6 @@ async function clearPlan(){
   if(!n) return;
   if(!await confirmAsk(`Se quitará el plan a ${n.toLocaleString("es-ES")} ficheros (vuelven a «identificado», sin destino). ¿Continuar?`)) return;
   const d = await post("/api/reset", {what:"planned"}); toast(`${d.files} ficheros sin plan`); refreshStatus(); loadPlan();
-}
-async function clearQueue(){
-  const n = C().new||0;
-  if(!n) return;
-  if(!await confirmAsk(`Se sacarán ${n.toLocaleString("es-ES")} ficheros de la cola (quedan como ignorados). ¿Continuar?`)) return;
-  const d = await post("/api/reset", {what:"queue"}); toast(`${d.files} ficheros fuera de la cola`); refreshStatus();
 }
 $("#btnApply").onclick = async ()=>{
   const n = (STATUS.counts?.planned)||0;

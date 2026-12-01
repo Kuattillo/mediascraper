@@ -89,15 +89,3 @@ def read_local(folder: str) -> dict:
     return {k: v for k, v in data.items() if v}
 
 
-def has_artwork(folder: str) -> bool:
-    return any(os.path.exists(os.path.join(folder, n))
-               for n in ("poster.jpg", "folder.jpg", "cover.jpg"))
-
-
-def image_files(folder: str) -> list[str]:
-    try:
-        return sorted(f for f in os.listdir(folder)
-                      if f.lower().endswith((".jpg", ".png"))
-                      and any(k in f.lower() for k in ("poster", "fanart", "logo", "banner", "folder")))
-    except OSError:
-        return []

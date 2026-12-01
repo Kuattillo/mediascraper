@@ -151,5 +151,3 @@ def render(template: str, ctx: dict) -> str:
     return out.strip(" .-_")[:180] or "Sin titulo"
 
 
-def sanitize_path_part(text: str) -> str:
-    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", text).strip(" .-_")[:150]
