@@ -10,6 +10,11 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.2.2 — 2026-11-29
+
+- La cabecera de la ficha de episodio ocupaba solo media anchura:  combinado con
+   reducía el ancho. Ahora la altura es fija y la imagen ocupa todo el ancho.
+
 ## 2.2.1 — 2026-11-29
 
 - **Rediseño de la ficha de episodio**: cabecera con el frame a todo el ancho y el título
