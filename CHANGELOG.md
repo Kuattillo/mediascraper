@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.3.3 — 2026-11-29
+
+- El selector **Reproductor externo** no existía en la página: en 2.3.0 solo se añadió su
+  JavaScript, no el desplegable. Ahora está en «Funciones del programa» con VLC, mpv, PotPlayer,
+  IINA, Infuse y esquema personalizado. La carga de Ajustes es defensiva: si un campo falta,
+  ya no rompe el resto de la pantalla.
+
 ## 2.3.2 — 2026-11-29
 
 - Las funciones de guardado de filtros no llegaron al fichero en 2.3.1 (`restaurarFiltros is

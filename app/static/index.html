@@ -567,6 +567,23 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <label class="opt"><span><b>Renombrado</b>
             <small>Oculta la pestaña Plan y todos los botones de renombrado.</small></span>
             <input type="checkbox" id="sRename"></label>
+          <label class="opt" style="grid-column:1/-1;align-items:flex-start"><span>
+            <b>Reproductor externo</b>
+            <small>Esquema con el que se abre el botón «Reproducción externa». El navegador no
+            puede lanzar una ruta del disco: el reproductor debe tener registrado su esquema
+            (<code>vlc://</code>, <code>mpv://</code>, <code>potplayer://</code>, <code>iina://</code>).</small></span>
+            <select id="sPlayer" style="min-width:170px">
+              <option value="vlc">VLC (vlc://)</option>
+              <option value="mpv">mpv (mpv://)</option>
+              <option value="potplayer">PotPlayer (potplayer://)</option>
+              <option value="iina">IINA (iina://)</option>
+              <option value="infuse">Infuse (infuse://)</option>
+              <option value="custom">Personalizado…</option>
+            </select></label>
+          <label class="opt" id="playerCustomBox" style="grid-column:1/-1;display:none"><span>
+            <b>Esquema personalizado</b>
+            <small>Escribe solo el esquema, sin <code>://</code>.</small></span>
+            <input id="sPlayerCustom" placeholder="mi-reproductor" style="width:190px"></label>
           <label class="opt"><span><b>Tema musical</b>
             <small>Descarga theme.mp3 en las carpetas de películas y series.</small></span>
             <input type="checkbox" id="sThemes"></label>
@@ -1708,9 +1725,13 @@ async function loadSettings(){
   $("#sMusic").checked = s.music_enabled !== false;
   const esquema = (s.player_scheme || "vlc").toLowerCase();
   const conocidos = ["vlc","mpv","potplayer","iina","infuse"];
-  $("#sPlayer").value = conocidos.includes(esquema) ? esquema : "custom";
-  $("#sPlayerCustom").value = conocidos.includes(esquema) ? "" : esquema;
-  $("#playerCustomBox").style.display = conocidos.includes(esquema) ? "none" : "flex";
+  const sp = $("#sPlayer"), spc = $("#sPlayerCustom"), spb = $("#playerCustomBox");
+  if(sp){
+    sp.value = conocidos.includes(esquema) ? esquema : "custom";
+    if(spc) spc.value = conocidos.includes(esquema) ? "" : esquema;
+    if(spb) spb.style.display = conocidos.includes(esquema) ? "none" : "flex";
+    sp.onchange = ()=>{ if(spb) spb.style.display = sp.value === "custom" ? "flex" : "none"; };
+  }
   $("#sRename").checked = s.renaming_enabled !== false;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
@@ -1760,14 +1781,12 @@ $("#btnSave").onclick = async ()=>{
   body.tooltips = $("#sTips").checked;
   body.music_enabled = $("#sMusic").checked;
   body.renaming_enabled = $("#sRename").checked;
-  body.player_scheme = $("#sPlayer").value === "custom"
-    ? ($("#sPlayerCustom").value.trim().replace(/:\/\/$/, "") || "vlc")
-    : $("#sPlayer").value;
-  if($("#sPlayer")){
-    $("#sPlayer").onchange = ()=>{
-      $("#playerCustomBox").style.display = $("#sPlayer").value === "custom" ? "flex" : "none";
-    };
-  }
+  const _sp = $("#sPlayer");
+  body.player_scheme = _sp
+    ? (_sp.value === "custom"
+        ? (($("#sPlayerCustom")||{}).value || "").trim().replace(/:\/\/$/, "") || "vlc"
+        : _sp.value)
+    : (STATUS.player_scheme || "vlc");
   body.ytdlp_cookies = $("#sCookies").value.trim();
   body.exclude_patterns = $("#sExclude").value;
   body.apprise_url = $("#sApprise").value.trim();
