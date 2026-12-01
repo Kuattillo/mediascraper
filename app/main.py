@@ -221,6 +221,7 @@ def status():
         "tooltips": config.get_setting("tooltips", "1") == "1",
         "music_enabled": config.get_setting("music_enabled", "1") == "1",
         "renaming_enabled": config.get_setting("renaming_enabled", "1") == "1",
+        "player_scheme": config.get_setting("player_scheme", "vlc"),
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
         "apprise_url": config.get_setting("apprise_url", ""),
@@ -432,6 +433,9 @@ async def settings(request: Request):
             config.set_setting(key, body[key].strip())
     if "themes" in body:
         config.set_setting("themes", "1" if body["themes"] else "0")
+    if "player_scheme" in body:
+        esquema = (body.get("player_scheme") or "vlc").strip().replace("://", "")
+        config.set_setting("player_scheme", esquema or "vlc")
     for opcion in ("tooltips", "music_enabled", "renaming_enabled"):
         if opcion in body:
             config.set_setting(opcion, "1" if body[opcion] else "0")

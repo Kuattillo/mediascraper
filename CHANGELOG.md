@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.3.0 — 2026-11-29
+
+### Reproducción
+- **Corregida la reproducción doble**: se abría la pestaña nueva y además se navegaba en la
+  actual, porque `window.open` con la opción `noopener` devuelve `null`. Ahora solo se abre una.
+- Botón **«Reproducción externa»** (antes «VLC») y ajuste para elegir el reproductor: VLC, mpv,
+  PotPlayer, IINA, Infuse o un esquema propio. El navegador no puede lanzar una ruta del disco;
+  necesita que el reproductor registre su esquema.
+
+### Interfaz
+- **Cada pestaña tiene su color** y la activa se resalta con su color, fondo y un punto luminoso.
+
 ## 2.2.2 — 2026-11-29
 
 - La cabecera de la ficha de episodio ocupaba solo media anchura:  combinado con
