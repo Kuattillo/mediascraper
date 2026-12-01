@@ -484,12 +484,16 @@ async def set_libraries(request: Request):
                      audiencia, lib.get("restructure", prev["restructure"]), prev["id"]),
                 )
             else:
-                conn.execute(
+                nuevo = conn.execute(
                     "INSERT INTO libraries(path, kind, label, audience, restructure, enabled)"
                     " VALUES (?,?,?,?,?,1)",
                     (path, lib["kind"], lib.get("label") or path,
                      audiencia, lib.get("restructure", 1)),
-                )
+                ).lastrowid
+                # si la ruta se retiró antes, su contenido vuelve al catálogo
+                conn.execute(
+                    "UPDATE files SET status='new', note=NULL WHERE root_id=?"
+                    " AND status='ignored' AND note='biblioteca retirada'", (nuevo,))
         for path, prev in actuales.items():
             if path in vistos:
                 continue

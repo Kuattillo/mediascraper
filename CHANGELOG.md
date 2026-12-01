@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.4.0 — 2026-11-29
+
+- **Quitar una biblioteca pide confirmación** y avisa de que su contenido dejará de mostrarse;
+  aclara que los ficheros no se borran. Lo mismo al quitar una **carpeta de red**, indicando
+  que se desmontará al reiniciar.
+- Al volver a añadir una ruta que se había retirado, su contenido **reaparece** en el catálogo
+  en lugar de quedarse ignorado.
+
 ## 2.3.3 — 2026-11-29
 
 - El selector **Reproductor externo** no existía en la página: en 2.3.0 solo se añadió su
