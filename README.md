@@ -247,6 +247,12 @@ app/
 La interfaz usa el mismo sistema de diseño que otros proyectos del autor:
 **claro / oscuro / OLED** y 11 colores de acento, guardados en `localStorage`.
 
+## Publicación de cambios
+
+El repositorio se mantiene desde una clave SSH de despliegue con permiso de escritura
+(*Settings → Deploy keys → Allow write access*). No depende de tokens personales ni de la
+doble verificación de la cuenta.
+
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
