@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import httpx
 import json
 import os
 import re
@@ -465,3 +466,159 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
                     ensure_ascii=False), time.time(), row["id"]),
     )
     stats["matched" if status == "matched" else "review"] += 1
+
+
+# ---------------------------------------------------------------- re-scrape
+def _temporada_datos(prov: Providers, res: Result, temporada: int) -> list[dict]:
+    """Episodios de una temporada: TMDB primero, TVDB como respaldo."""
+    eps: list[dict] = []
+    if res.ids.get("tmdb"):
+        try:
+            eps = prov.tmdb_episodes(res, int(temporada))
+        except Exception:  # noqa: BLE001
+            eps = []
+    if not eps and res.ids.get("tvdb"):
+        try:
+            eps = prov.tvdb_episodes(str(res.ids["tvdb"]), int(temporada))
+        except Exception:  # noqa: BLE001
+            eps = []
+    return eps or []
+
+
+def _carpeta_serie(path: str) -> str:
+    """Nombre de la carpeta de la serie, saltando la de temporada."""
+    carpeta = os.path.dirname(path)
+    base = os.path.basename(carpeta).lower()
+    if re.match(r"^(?:season|temporada|temp|s|t)[\s._-]*\d{1,2}$", base):
+        carpeta = os.path.dirname(carpeta)
+    return os.path.basename(carpeta)
+
+
+def _sospechosa(payload: dict, path: str) -> bool:
+    """True si el título guardado se parece poco al nombre de la carpeta."""
+    import difflib
+    guardado = parse.title_key(str(payload.get("title") or ""))
+    carpeta = parse.title_key(_carpeta_serie(path))
+    if not guardado or not carpeta:
+        return False
+    if guardado in carpeta or carpeta in guardado:
+        return False  # «Lioness» dentro de «Operaciones especiales Lioness»
+    return difflib.SequenceMatcher(None, guardado, carpeta).ratio() < 0.55
+
+
+def _bajar_thumb(url: str, destino: str) -> bool:
+    """Guarda la imagen del episodio como `<fichero>-thumb.jpg` si aún no existe."""
+    if not url or os.path.exists(destino):
+        return False
+    try:
+        with httpx.Client(timeout=30, follow_redirects=True) as cli:
+            r = cli.get(url)
+            if r.status_code != 200 or len(r.content) < 1024:
+                return False
+        os.makedirs(os.path.dirname(destino) or ".", exist_ok=True)
+        with open(destino, "wb") as fh:
+            fh.write(r.content)
+        return True
+    except (httpx.HTTPError, OSError):
+        return False
+
+
+def rescrape_series(root_ids: list[int] | None = None, reidentify: str = "missing",
+                    job=None) -> dict:
+    """Actualiza los metadatos de episodios de series ya identificadas.
+
+    No vuelve a emparejar nada salvo que se pida: `reidentify` vale
+    `none` (conservar), `missing` (solo las que no tienen id) o `all`.
+    """
+    prov = Providers()
+    stats = {"series": 0, "episodios": 0, "actualizados": 0, "sin_datos": 0,
+             "reidentificadas": 0, "thumbs": 0}
+    conn = config.connect(busy=5000)
+    libs = {lib["id"]: lib for lib in config.libraries()}
+    try:
+        where = ("kind != 'music' AND payload IS NOT NULL AND"
+                 " status IN ('matched','planned','ok','applied','review')")
+        params: list = []
+        if root_ids:
+            where += f" AND root_id IN ({','.join('?' * len(root_ids))})"
+            params += root_ids
+        filas = conn.execute(
+            f"SELECT * FROM files WHERE {where} ORDER BY root_id, media_key, season, episode",
+            params).fetchall()
+        grupos: dict[tuple, list] = {}
+        for fila in filas:
+            lib = libs.get(fila["root_id"])
+            if not lib or lib["kind"] not in ("series", "anime"):
+                continue
+            grupos.setdefault((fila["root_id"], fila["media_key"] or fila["path"]), []).append(fila)
+        if job:
+            job.set_total(len(grupos))
+        for (_root, _clave), grupo in grupos.items():
+            if job:
+                job.check()
+                job.tick(1, (grupo[0]["title"] or grupo[0]["name"])[:50])
+            base = json.loads(grupo[0]["payload"] or "{}")
+            if (base.get("kind") or "movie") != "series":
+                continue
+            ids = dict(base.get("ids") or {})
+            res = _from_dict({**base, "kind": "series",
+                              "title": base.get("title") or grupo[0]["title"] or "",
+                              "year": base.get("year") or grupo[0]["year"]})
+            sin_id = not (ids.get("tmdb") or ids.get("tvdb"))
+            dudosa = (reidentify == "auto" and not sin_id
+                      and _sospechosa(base, grupo[0]["path"]))
+            if reidentify == "all" or (reidentify in ("missing", "auto") and sin_id) or dudosa:
+                # el nombre de la carpeta suele ser más fiel que el título guardado
+                pista = re.sub(r"[._]+", " ", _carpeta_serie(grupo[0]["path"])).strip()
+                pista = re.sub(r"\s*\((?:19|20)\d{2}\)\s*$", "", pista) or res.title
+                # sin año primero: el año guardado puede venir de una identificación errónea
+                cand = _primary(prov, "series", pista, None)
+                if not cand or cand.score < 0.6:
+                    cand = identify(prov, "series", pista, res.year)
+                if cand and cand.score >= 0.6:
+                    stats["reidentificadas"] += 1
+                    nuevo = {**base, **_asdict(cand)}
+                    if _via(cand):
+                        nuevo["via"] = _via(cand)
+                    base = nuevo
+                    res = cand
+                    for fila in grupo:
+                        conn.execute(
+                            "UPDATE files SET title=?, year=?, media_key=?, provider=?,"
+                            " confidence=?, payload=?, updated=? WHERE id=?",
+                            (res.title, res.year, res.media_key, res.provider,
+                             max(float(fila["confidence"] or 0), res.score),
+                             json.dumps(base, ensure_ascii=False), time.time(), fila["id"]))
+            stats["series"] += 1
+            temporadas = sorted({f["season"] for f in grupo if f["season"] is not None})
+            for temporada in temporadas:
+                episodios = _temporada_datos(prov, res, int(temporada))
+                if not episodios:
+                    stats["sin_datos"] += 1
+                    continue
+                por_numero = {e["episode"]: e for e in episodios if e.get("episode") is not None}
+                for fila in [f for f in grupo if f["season"] == temporada]:
+                    dato = por_numero.get(fila["episode"])
+                    if not dato:
+                        continue
+                    payload = json.loads(fila["payload"] or "{}")
+                    payload.update({k: v for k, v in base.items() if k != "ids"})
+                    payload["ids"] = base.get("ids") or payload.get("ids") or {}
+                    payload["episode_title"] = dato.get("title") or payload.get("episode_title")
+                    payload["episode_overview"] = dato.get("overview") or payload.get("episode_overview")
+                    payload["episode_airdate"] = dato.get("airdate") or payload.get("episode_airdate")
+                    if dato.get("still"):
+                        payload["episode_still"] = dato["still"]
+                    conn.execute("UPDATE files SET payload=?, updated=? WHERE id=?",
+                                 (json.dumps(payload, ensure_ascii=False), time.time(), fila["id"]))
+                    stats["actualizados"] += 1
+                    if fila["kind"] == "video" and dato.get("still"):
+                        destino = f"{os.path.splitext(fila['path'])[0]}-thumb.jpg"
+                        if _bajar_thumb(dato["still"], destino):
+                            stats["thumbs"] += 1
+                stats["episodios"] += len(episodios)
+            conn.commit()
+        conn.commit()
+    finally:
+        conn.close()
+    return stats

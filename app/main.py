@@ -93,6 +93,17 @@ def _runner_repair(job) -> None:
 jobs.register("repair", _runner_repair)
 
 
+def _runner_rescrape(job) -> None:
+    """Refresca los metadatos de episodios de series ya identificadas."""
+    d = match.rescrape_series(root_ids=job.scope.get("root_ids"),
+                              reidentify=job.scope.get("reidentify", "auto"), job=job)
+    job.say(f"{d['series']} series · {d['actualizados']} episodios actualizados"
+            f" · {d['reidentificadas']} reidentificadas · {d['thumbs']} imágenes")
+
+
+jobs.register("rescrape", _runner_rescrape)
+
+
 def _runner_enrich(job) -> None:
     """Rellena estado y número de episodios de las series ya identificadas."""
     prov = Providers()
@@ -1634,6 +1645,23 @@ def health_files(request: Request):
     job = jobs.start("health", "revisión de integridad", ["health"], body,
                      limit=None, queue=False)
     return {"ok": True, "job": job.as_dict()}
+
+
+@app.post("/api/rescrape")
+def rescrape(body: dict | None = None):
+    """Re-scrapea episodios de series sin volver a identificarlas (o sí, a elección)."""
+    body = body or {}
+    root_ids = None
+    if body.get("scope") == "library" and body.get("library"):
+        root_ids = [int(body["library"])]
+    elif body.get("root_ids"):
+        root_ids = [int(x) for x in body["root_ids"]]
+    reidentify = body.get("reidentify") or "auto"
+    if reidentify not in ("none", "missing", "auto", "all"):
+        reidentify = "auto"
+    return jobs.start("rescrape", "re-scrapear episodios", ["rescrape"],
+                      {"root_ids": root_ids, "reidentify": reidentify}, 0,
+                      bool(body.get("queue")))
 
 
 @app.post("/api/review/repair-missing")

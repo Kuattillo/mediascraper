@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.6.0 — 2026-11-29
+
+### Novedades
+- **Re-scrapear episodios**: nuevo botón en la Biblioteca que refresca título, sinopsis, fecha de
+  emisión y miniatura de cada episodio sin volver a identificar la serie. Se puede limitar a una
+  ubicación o lanzarlo sobre toda la biblioteca.
+- Al reidentificar se busca por el **nombre de la carpeta** y sin el año guardado: corrige casos
+  como «Special Ops» (2020) en lugar de «Operaciones Especiales: Lioness» (2023).
+- La ficha de episodio ya muestra sinopsis y fecha de emisión (antes leía claves que nadie escribía).
+- Respaldo de episodios por TVDB cuando la serie no tiene id de TMDB.
+
 ## 2.5.0 — 2026-11-29
 
 ### Correcciones

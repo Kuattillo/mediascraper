@@ -206,7 +206,33 @@ Los tokens vacíos no dejan guiones sueltos. En series, si tu plantilla no inclu
 
 ---
 
-## 9. Reproducir para identificar
+## 9. Re-scrapear episodios
+
+Actualiza los metadatos **de los episodios** de series que ya están identificadas, sin volver a
+emparejarlas. Sirve cuando las fichas salen sin sinopsis, sin fecha de emisión o con títulos en
+inglés.
+
+Botón **«Re-scrapear episodios»** en la barra de la Biblioteca. Abre un diálogo con dos decisiones:
+
+| Opción | Qué hace |
+|---|---|
+| **Todas las series de la biblioteca** | Recorre todas las series de todas las ubicaciones |
+| **Solo la ubicación seleccionada** | Solo la que esté elegida en el desplegable |
+
+| Identificación | Cuándo usarla |
+|---|---|
+| **Reidentificar las que no tienen id o parecen mal identificadas** (recomendado) | Busca solo cuando falta el identificador o cuando el título guardado no se parece al nombre de la carpeta. Al reidentificar busca por el **nombre de la carpeta**, que suele ser más fiel |
+| **Reidentificar solo las que no tienen identificador** | Conserva todo lo demás tal cual |
+| **Conservar la identificación actual** | No toca las series; solo refresca los episodios |
+| **Reidentificar todas por la mejor coincidencia** | Revisa todas las series y se queda con la primera coincidencia. Útil tras un renombrado masivo equivocado; conviene revisar el resultado |
+
+Qué escribe, por episodio: **título, sinopsis, fecha de emisión**, la valoración de la serie y la
+imagen del episodio como `<fichero>-thumb.jpg` junto al vídeo, que es lo que leen Plex y Jellyfin.
+
+No renombra, no mueve y no borra nada. Se ejecuta en segundo plano: el progreso sale en la barra
+lateral y se puede cancelar.
+
+## 10. Reproducir para identificar
 
 El botón ▶ de la cabecera y el de cada episodio sirven el fichero por HTTP con soporte de
 *Range*. Si el navegador soporta el códec, se reproduce ahí; si no (MKV/HEVC), lo descarga
@@ -215,7 +241,7 @@ instalado en tu equipo).
 
 ---
 
-## 10. Operaciones y deshacer
+## 11. Operaciones y deshacer
 
 Pestaña **Actividad**: cada movimiento con fecha, origen, destino y botón **Deshacer**.
 También queda en `/data/journal.jsonl`.
@@ -226,7 +252,7 @@ decidas.
 
 ---
 
-## 11. Problemas frecuentes
+## 12. Problemas frecuentes
 
 **No encuentra una serie que sí existe.**
 Comprueba el nombre de la carpeta: si el título está traducido y TMDB/TVDB no lo tienen así,
@@ -254,7 +280,7 @@ ficheros.
 
 ---
 
-## 12. NFO completo, colecciones y extras
+## 13. NFO completo, colecciones y extras
 
 Cada película recibe un `movie.nfo` con **título original, argumento, tagline, certificación
 por edad, país, estudio, género, colección y edición**, además de los ids de TMDB/IMDb.

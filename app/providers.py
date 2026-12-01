@@ -297,6 +297,36 @@ class Providers:
             })
         return out
 
+    def tvdb_episodes(self, tvdb_id: str, season: int) -> list[dict]:
+        """Episodios de una temporada en TVDB (respaldo cuando no hay id de TMDB)."""
+        token = _tvdb_token(self)
+        if not token or not tvdb_id:
+            return []
+        cabeceras = {"Authorization": f"Bearer {token}"}
+        out: list[dict] = []
+        for page in range(0, 5):
+            data = self._get(f"https://api4.thetvdb.com/v4/series/{tvdb_id}/episodes/default",
+                             params={"page": page}, headers=cabeceras)
+            if not data:
+                break
+            cuerpo = data.get("data") or {}
+            episodios = cuerpo.get("episodes") or []
+            if not episodios:
+                break
+            for ep in episodios:
+                if ep.get("seasonNumber") != season:
+                    continue
+                out.append({
+                    "episode": ep.get("number"),
+                    "title": ep.get("name"),
+                    "overview": ep.get("overview"),
+                    "still": ep.get("image"),
+                    "airdate": (ep.get("aired") or "")[:10] or None,
+                })
+            if len(episodios) < 500:
+                break
+        return out
+
     @staticmethod
     def _certification(detail: dict, country: str) -> str | None:
         for entry in (detail.get("release_dates") or {}).get("results", []):

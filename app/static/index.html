@@ -443,6 +443,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <button id="btnScrapeLib">Procesar ubicación</button>
 
         <button id="btnArtAll" title="Descargar carteles y fondos que falten">Artwork faltante (<span id="artPending">…</span>)</button>
+        <button id="btnRescrape" title="Actualiza sinopsis, fecha de emisión, título e imagen de cada episodio sin volver a identificar la serie">Re-scrapear episodios</button>
         <div class="kindbar">
           <button class="abtn on" data-aud="">Todo</button>
           <button class="abtn" data-aud="kids">Infantil</button>
@@ -1042,6 +1043,7 @@ $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
   if(LIB.q) LIB.letter="";
   loadLibrary();},300);};})();
 $("#libClear").onclick = ()=>{ $("#libQuery").value=""; LIB.q=""; LIB.offset=0; LIB.letter=""; loadLibrary(); };
+$("#btnRescrape").onclick = openRescrape;
 $("#btnLibRefresh").onclick=()=>{LIB.offset=0;loadLibrary();};
 
 
@@ -1492,6 +1494,45 @@ async function loadGaps(){
       <td><div class="bar" style="width:90px"><i style="width:${g.porcentaje}%"></i></div></td>
       </tr>`).join("")}</tbody></table>` : `<div class="empty">Sin huecos detectados.</div>`;
 }
+async function openRescrape(){
+  const id = +$("#libSel").value;
+  const nombre = id ? $("#libSel").selectedOptions[0].textContent : "";
+  $("#mdTitle").textContent = "Re-scrapear episodios";
+  $("#mdText").innerHTML = `
+    <p style="margin:0 0 10px">Actualiza <b>sinopsis, título, fecha de emisión y miniatura</b>
+    de cada episodio a partir de la serie ya identificada. No renombra ni borra nada.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+      <input type="radio" name="rsScope" value="all" ${id ? "" : "checked"}>
+      Todas las series de la biblioteca</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+      <input type="radio" name="rsScope" value="lib" ${id ? "checked" : "disabled"}>
+      Solo la ubicación seleccionada${id ? ": <b>" + esc(nombre) + "</b>" : " (selecciona una arriba)"}</label>
+    <label style="display:block;font-size:12px;color:var(--texto-3);margin-bottom:4px">Identificación</label>
+    <select id="rsIdent" style="width:100%">
+      <option value="auto">Reidentificar las que no tienen id o parecen mal identificadas (recomendado)</option>
+      <option value="missing">Reidentificar solo las que no tienen identificador</option>
+      <option value="none">Conservar la identificación actual</option>
+      <option value="all">Reidentificar todas por la mejor coincidencia</option>
+    </select>`;
+  $("#mdActions").innerHTML = "";
+  const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "Empezar";
+  ok.onclick = async ()=>{
+    const scope = document.querySelector('input[name="rsScope"]:checked')?.value || "all";
+    $("#modal").classList.remove("show");
+    const d = await post("/api/rescrape", {
+      scope: scope === "lib" ? "library" : "all",
+      library: scope === "lib" ? id : null,
+      reidentify: $("#rsIdent").value});
+    if(!d.ok){ toast(d.detail || "no se pudo lanzar"); return; }
+    toast("Re-scrape en marcha · sigue el progreso en la barra lateral");
+    pollJobs();
+  };
+  const cancel = document.createElement("button"); cancel.textContent = "Cancelar";
+  cancel.onclick = ()=> $("#modal").classList.remove("show");
+  $("#mdActions").append(ok, cancel);
+  $("#modal").classList.add("show");
+}
+
 async function runRepair(){
   if(!await confirmAsk("Se revisará cada fichero marcado como ausente y volverá al catálogo si sigue existiendo. ¿Continuar?",
       {title: "Recuperar ausentes", ok: "Revisar"})) return;
