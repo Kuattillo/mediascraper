@@ -10,6 +10,12 @@
 
 - Al **quitar** una carpeta de red también se reinicia el contenedor, para que se desmonte.
 
+## 2.2.1 — 2026-11-29
+
+- **Rediseño de la ficha de episodio**: cabecera con el frame a todo el ancho y el título
+  superpuesto, y debajo dos columnas — sinopsis con miniaturas y botones a la izquierda, datos
+  técnicos y ubicación a la derecha. Se elimina el marco duplicado y el amontonamiento.
+
 ## 2.2.0 — 2026-11-29
 
 ### Ficha de episodio
