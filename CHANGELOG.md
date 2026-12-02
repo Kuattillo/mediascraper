@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.7.1 — 2026-11-29
+
+### Correcciones
+- **Episodios que faltaban en la ficha**: la clave de identidad incluía todos los
+  identificadores, así que un mismo título identificado por dos caminos (con y sin id de TVDB)
+  se partía en dos grupos. El capítulo aparecía en la biblioteca pero no dentro de su serie.
+  La clave pasa a ser canónica (`series:tmdb-253391`) y se migraron 39.080 filas.
+- Caso reproducido con *Sheriff Country*: el S01E08 quedaba fuera de la ficha; ahora aparecen
+  los 8 en una sola serie.
+
 ## 2.7.0 — 2026-11-29
 
 ### Novedades

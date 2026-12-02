@@ -166,6 +166,7 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO libraries(path, kind, label) VALUES (?,?,?)",
                 (lib["path"], lib["kind"], lib["label"]),
             )
+        _migrar_claves(conn)
 
 
 def get_setting(key: str, default: str = "") -> str:
@@ -215,3 +216,34 @@ def journal(op: dict) -> None:
     op = {"ts": time.time(), **op}
     with open(JOURNAL, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(op, ensure_ascii=False) + "\n")
+
+
+def _migrar_claves(conn) -> None:
+    """Reescribe `media_key` con la forma canónica (una sola vez).
+
+    Antes la clave incluía todos los identificadores, así que un mismo título
+    identificado por dos caminos distintos acababa en dos fichas separadas.
+    """
+    fila_flag = conn.execute("SELECT value FROM settings WHERE key='media_key_v2'").fetchone()
+    if fila_flag and fila_flag[0] == "1":
+        return
+    import json
+    from .providers import canonical_key
+    cambios = 0
+    filas = conn.execute(
+        "SELECT id, kind, payload FROM files WHERE payload IS NOT NULL AND kind != 'music'"
+    ).fetchall()
+    for fila in filas:
+        try:
+            datos = json.loads(fila["payload"] or "{}")
+        except ValueError:
+            continue
+        tipo = datos.get("kind") or "movie"
+        clave = canonical_key(tipo, datos.get("ids") or {})
+        if clave:
+            conn.execute("UPDATE files SET media_key=? WHERE id=?", (clave, fila["id"]))
+            cambios += 1
+    conn.execute("INSERT INTO settings(key, value) VALUES ('media_key_v2','1')"
+                 " ON CONFLICT(key) DO UPDATE SET value='1'")
+    conn.commit()
+    print(f"[migración] claves de identidad normalizadas: {cambios}", flush=True)

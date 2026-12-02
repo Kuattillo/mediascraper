@@ -65,8 +65,26 @@ class Result:
 
     @property
     def media_key(self) -> str:
+        """Clave estable: el mismo título da la misma clave se identifique como se identifique."""
+        ident = canonical_key(self.kind, self.ids)
+        if ident:
+            return ident
         ident = ",".join(f"{k}-{v}" for k, v in sorted(self.ids.items()))
         return f"{self.provider}:{ident}"
+
+
+ORDEN_IDS = ("tmdb", "tvdb", "imdb", "tvmaze", "anilist", "trakt")
+
+
+def canonical_key(kind: str | None, ids: dict | None) -> str:
+    """`tmdb-253391` y no `tmdb-253391,tvdb-449708`: con todos los ids cambia según
+    por dónde se identificó y el mismo título acababa en dos fichas."""
+    ids = ids or {}
+    for clave in ORDEN_IDS:
+        valor = ids.get(clave)
+        if valor:
+            return f"{kind or 'movie'}:{clave}-{valor}"
+    return ""
 
 
 class Providers:
