@@ -65,7 +65,7 @@ class Job:
             "id": self.id, "kind": self.kind, "label": self.label, "steps": self.steps,
             "status": self.status, "total": self.total, "done": self.done,
             "percent": pct, "message": self.message, "error": self.error,
-            "started": self.started, "finished": self.finished,
+            "started": self.started, "finished": self.finished, "scope": self.scope,
             "elapsed": round((self.finished or time.time()) - (self.started or self.created), 1),
             "log": [t for _, t in self.log[-8:]],
         }

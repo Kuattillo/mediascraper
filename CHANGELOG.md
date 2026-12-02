@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.7.0 — 2026-11-29
+
+### Novedades
+- **«Comprobar cambios» pasa a ser una tarea**: antes se ejecutaba dentro de la petición y no se
+  veía nada. Ahora reescanea la carpeta del título, empareja lo nuevo y recalcula el plan como
+  trabajo en segundo plano, con progreso en la barra lateral y la ficha recargada al terminar.
+- Las tareas muestran su alcance en el panel lateral.
+
+### Correcciones
+- El contador de episodios «scrapeados» ya cuenta los que tienen sinopsis y fecha, aunque no se
+  haya renombrado nada: tras el reescrapeo salía 0/12 con los datos ya descargados.
+
 ## 2.6.3 — 2026-11-29
 
 ### Correcciones

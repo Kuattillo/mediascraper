@@ -1123,17 +1123,21 @@ async function openEpisode(id){
 function closeEpisode(){ $("#epPanel").classList.remove("on"); }
 
 async function checkTitle(id){
-  const caja = document.createElement("div");
-  caja.className = "sheetload";
-  caja.innerHTML = `<div class="spin"></div> Revisando la carpeta por si hay episodios nuevos…`;
-  $("#sheetBody").prepend(caja);
   const d = await post(`/api/files/${id}/check`, {});
-  caja.remove();
   if(!d.ok){ return toast(d.detail, "err"); }
-  toast(d.nuevos || d.cambiados || d.ausentes
-        ? `${d.nuevos} nuevos · ${d.cambiados} cambiados · ${d.ausentes} ausentes`
-        : "Sin novedades en la carpeta");
-  reloadSheet(id);
+  toast("Revisando la carpeta… el progreso aparece en el lateral");
+  pollJobs();
+  const jid = d.job;
+  const t = setInterval(async ()=>{
+    let st;
+    try { st = await api(`/api/jobs/${jid}`); } catch(e){ return; }
+    if(st.status && st.status !== "running" && st.status !== "queued"){
+      clearInterval(t);
+      const r = (st.scope && st.scope.resultado) || {};
+      toast(`${r.nuevos||0} nuevos · ${r.cambiados||0} cambiados · ${r.ausentes||0} ausentes`);
+      if(CUR) reloadSheet(CUR.file_id, true);
+    }
+  }, 1500);
 }
 
 async function renameTitle(id){

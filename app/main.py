@@ -104,6 +104,32 @@ def _runner_rescrape(job) -> None:
 jobs.register("rescrape", _runner_rescrape)
 
 
+def _runner_check(job) -> None:
+    """Revisa la carpeta de un título: altas, cambios y bajas, con progreso visible."""
+    file_id = job.scope.get("file_id")
+    with config.connect(busy=3000) as conn:
+        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
+    if not row:
+        job.say("el título ya no existe")
+        return
+    folder = _media_dir(row)
+    job.say(f"revisando {folder}")
+    stats = scan.rescan_folder(folder, row["root_id"], job=job)
+    job.say(f"{stats['nuevos']} nuevos · {stats['cambiados']} cambiados · {stats['ausentes']} ausentes")
+    with config.connect(busy=3000) as conn:
+        ids = [r["id"] for r in conn.execute("SELECT id FROM files WHERE path LIKE ?",
+                                             (folder + "/%",))]
+    if stats["nuevos"] or stats["cambiados"]:
+        job.say("emparejando los nuevos")
+        match.match_pending(limit=len(ids) + 10, file_ids=ids, job=job)
+        job.say("recalculando el plan")
+        plan.plan_all(file_ids=ids, job=job)
+    job.scope["resultado"] = stats
+
+
+jobs.register("check", _runner_check)
+
+
 def _runner_enrich(job) -> None:
     """Rellena estado y número de episodios de las series ya identificadas."""
     prov = Providers()
@@ -1124,6 +1150,23 @@ def _details_cache_put(key: str, value: dict) -> None:
         conn.commit()
 
 
+def _state_of(fila) -> str:
+    """Estado que ve el usuario: con datos del episodio ya cuenta como scrapeado."""
+    mapa = {"applied": "scrapeado", "ok": "scrapeado", "planned": "identificado",
+            "matched": "identificado", "review": "pendiente", "unmatched": "pendiente",
+            "ignored": "ignorado", "duplicate": "duplicado", "conflict": "conflicto",
+            "missing": "perdido", "new": "pendiente", "error": "error"}
+    estado = mapa.get(fila["status"], fila["status"])
+    if estado in ("identificado", "scrapeado"):
+        try:
+            datos = json.loads(fila["payload"] or "{}")
+        except ValueError:
+            datos = {}
+        if datos.get("episode_overview") or datos.get("episode_airdate"):
+            return "scrapeado"
+    return estado
+
+
 @app.get("/api/title/{file_id}")
 def title_sheet(file_id: int, force: int = 0):
     """Ficha completa: datos, reparto, equipo y estado de cada episodio."""
@@ -1168,7 +1211,7 @@ def title_sheet(file_id: int, force: int = 0):
             "title": match.episode_title_of(json.loads(f["payload"] or "{}"),
                                             f["name"], f["episode"]),
             "status": f["status"],
-            "state": STATUS_MAP.get(f["status"], f["status"]),
+            "state": _state_of(f),
             "path": f["path"],
         })
 
@@ -1250,22 +1293,14 @@ async def rename_title(file_id: int, request: Request):
 
 @app.post("/api/files/{file_id}/check")
 def check_title(file_id: int):
-    """Revisa solo la carpeta de este título: episodios nuevos o fichero cambiado."""
-    with config.connect() as conn:
+    """Revisa solo la carpeta de este título, como tarea visible en el lateral."""
+    with config.connect(busy=3000) as conn:
         row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
     if not row:
         return {"ok": False, "detail": "no existe"}
-    folder = _media_dir(row)
-    stats = scan.rescan_folder(folder, row["root_id"])
-    # emparejar y planificar solo lo de esta carpeta
-    ids = []
-    with config.connect() as conn:
-        for r in conn.execute("SELECT id FROM files WHERE path LIKE ?", (folder + "/%",)):
-            ids.append(r["id"])
-    if stats["nuevos"] or stats["cambiados"]:
-        match.match_pending(limit=len(ids) + 10, file_ids=ids)
-        plan.plan_all(file_ids=ids)
-    return {"ok": True, **stats, "ficheros": len(ids)}
+    job = jobs.start("check", f"comprobar {row['title'] or row['name'][:30]}",
+                     ["check"], {"file_id": file_id}, 0, False)
+    return {"ok": True, "job": job.id}
 
 
 @app.post("/api/files/{file_id}/refresh")
