@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-tema="oscuro" data-acento="teal">
+<html lang="es" data-atmosphere="aurora">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -391,41 +391,66 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
+<link rel="stylesheet" href="/static/v3.css">
 </head>
 <body>
+<aside class="sidenav">
+  <a class="side-brand" href="#" onclick="document.querySelector('.side-nav button[data-tab=&quot;library&quot;]').click();return false">
+    <img class="side-logo" src="/static/logo-mark.svg" alt="">
+    <span><span class="side-title">MediaScraper</span>
+      <span class="side-meta" id="sideVer">Mediascraper</span></span>
+  </a>
+  <nav class="side-nav">
+    <button data-tab="library" class="on">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 4v16M16.5 4v16M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg>
+      <span class="lbl">Biblioteca</span></button>
+    <button data-tab="queue">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5l3.2 1.9"/></svg>
+      <span class="lbl">Pendientes</span></button>
+    <button data-tab="review">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.2 12.2l2.6 2.6 5-5.2"/></svg>
+      <span class="lbl">Revisar</span></button>
+    <button data-tab="plan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h11M4 17.5h7"/><path d="M17.5 15.5l2.5 2-2.5 2"/></svg>
+      <span class="lbl">Plan</span></button>
+    <button data-tab="activity">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.8-6.4"/><path d="M3.2 4.6v4.8h4.8"/><path d="M12 8.4v4.2l3 1.8"/></svg>
+      <span class="lbl">Historial</span></button>
+    <button data-tab="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M9.7 20V4.5M15.4 20v-6.4M21 20H3"/></svg>
+      <span class="lbl">Estadísticas</span></button>
+    <button data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M4.5 4.5l1.9 1.9M17.6 17.6l1.9 1.9M2.8 12h2.6M18.6 12h2.6M4.5 19.5l1.9-1.9M17.6 6.4l1.9-1.9"/></svg>
+      <span class="lbl">Ajustes</span></button>
+  </nav>
+  <div class="side-foot">
+    <div class="lbl">Atmósfera</div>
+    <div class="atm-row" id="atmRow"></div>
+  </div>
+</aside>
+
 <header>
-  <img class="brand" src="/static/logo-mark.svg" alt="Mediascraper">
-  <h1 class="brandname">Mediascraper</h1>
   <span id="verPill" class="pill" title="Versión instalada">—</span>
   <span id="keyPill" class="pill">TMDB</span>
   <div class="spacer"></div>
-  <div class="themebtn">
-    <button data-tema="claro">Claro</button>
-    <button data-tema="oscuro">Oscuro</button>
-    <button data-tema="oled">OLED</button>
-    <button id="btnAccent" title="Color de acento">●</button>
-  </div>
   <button id="btnScan">Escanear</button>
   <button id="btnMatch">Identificar</button>
   <button id="btnPlan">Planificar</button>
   <button id="btnApply" class="primary">Renombrar…</button>
 </header>
-<div class="swatches" id="swatches"></div>
 
 <main>
   <div class="stats" id="stats"></div>
 
 
-  <nav class="tabs">
-    <button data-tab="library" class="on">Biblioteca</button>
-    <button data-tab="queue">Pendientes</button>
-    <button data-tab="review">Revisar</button>
-    <button data-tab="plan">Plan</button>
-    <button data-tab="activity">Historial</button>
-    <button data-tab="stats">Estadísticas</button>
-    <button data-tab="settings">Ajustes</button>
-  </nav>
-
+  
   <section id="tab-library">
     <div class="panel">
       <div class="searchbar">
@@ -557,6 +582,13 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
   <section id="tab-settings" hidden>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div class="card2" style="grid-column:1/-1">
+        <h3>Aspecto</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 12px">
+          Atmósferas portadas de Pulse Core. Se aplican al instante y se recuerdan en este navegador;
+          también están en los puntos de colores al pie de la barra lateral.</p>
+        <div id="atmGrid" class="atm-row" style="gap:10px"></div>
+      </div>
       <div class="card2" style="grid-column:1/-1">
         <h3>Funciones del programa</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 12px">
@@ -777,20 +809,42 @@ document.addEventListener("DOMContentLoaded", ()=>{ if(!TIP.parentNode) document
 /* ---------------- tema ---------------- */
 const ACCENTS = {teal:"#0f766e",azul:"#1d4ed8",cian:"#0e7490",violeta:"#6d28d9",verde:"#15803d",
   purpura:"#7e22ce",rosa:"#be185d",ambar:"#b45309",rojo:"#b91c1c",naranja:"#c2410c",grafito:"#334155"};
-function setTema(t){ document.documentElement.dataset.tema = t; localStorage.setItem("ms-tema", t);
-  $$(".themebtn button[data-tema]").forEach(b => b.classList.toggle("on", b.dataset.tema === t)); }
-function setAcento(a){ document.documentElement.dataset.acento = a; localStorage.setItem("ms-acento", a);
-  $$("#swatches i").forEach(i => i.classList.toggle("on", i.dataset.a === a)); }
-$("#swatches").innerHTML = Object.entries(ACCENTS).map(([k,v]) =>
-  `<i data-a="${k}" style="background:${v}" onclick="setAcento('${k}')"></i>`).join("");
-$$(".themebtn button[data-tema]").forEach(b => b.onclick = () => setTema(b.dataset.tema));
-$("#btnAccent").onclick = () => $("#swatches").classList.toggle("show");
-setTema(localStorage.getItem("ms-tema") || "oscuro");
-setAcento(localStorage.getItem("ms-acento") || "teal");
+const ATMOSFERAS = [
+  ["aurora","Aurora","linear-gradient(135deg,#00e5c8,#7c3aed)"],
+  ["cinema","Cine ámbar","linear-gradient(135deg,#fbbf24,#7c2d12)"],
+  ["silk","Seda","linear-gradient(135deg,#f8fafc,#94a3b8)"],
+  ["obsidian","Obsidiana","linear-gradient(135deg,#1e293b,#0b1120)"],
+  ["black","Negro puro","linear-gradient(135deg,#111827,#000)"],
+  ["graphite","Grafito","linear-gradient(135deg,#9ca3af,#111827)"],
+  ["midnight","Medianoche","linear-gradient(135deg,#3b82f6,#0b1220)"],
+  ["emerald","Esmeralda","linear-gradient(135deg,#34d399,#064e3b)"],
+  ["violet","Violeta","linear-gradient(135deg,#a78bfa,#4c1d95)"],
+  ["daylight","Día claro","linear-gradient(135deg,#fef3c7,#93c5fd)"],
+];
+function setAtm(a){
+  if(!ATMOSFERAS.some(x=>x[0]===a)) a = "aurora";
+  document.documentElement.dataset.atmosphere = a;
+  localStorage.setItem("ms-atm", a);
+  $$(".atm-dot").forEach(d=>d.classList.toggle("on", d.dataset.atm===a));
+}
+function pintarVersion(){
+  const v = (STATUS && STATUS.version) || "";
+  const el = $("#sideVer"); if(el) el.textContent = v ? "v" + v : "Mediascraper";
+}
+
+function pintarAtm(){
+  const html = ATMOSFERAS.map(([k,n,g])=>
+    `<button class="atm-dot" data-atm="${k}" title="${n}" style="background:${g}"></button>`).join("");
+  [$("#atmRow"), $("#atmGrid")].forEach(c=>{ if(c){ c.innerHTML = html;
+    c.querySelectorAll(".atm-dot").forEach(b=>b.onclick=()=>setAtm(b.dataset.atm)); } });
+  setAtm(localStorage.getItem("ms-atm") || "aurora");
+}
+pintarAtm();
 
 /* ---------------- estado ---------------- */
 async function refreshStatus(){
   STATUS = await api("/api/status");
+  if(typeof pintarVersion === "function") pintarVersion();
   const c = STATUS.counts || {}, sum = Object.values(c).reduce((a,b)=>a+b,0);
   $("#stats").innerHTML = [
     ["Total", sum], ["Nuevos", c.new||0],
@@ -1168,11 +1222,6 @@ function renderSheet(d){
     ...(det.genres||[]).filter(Boolean) ].filter(Boolean);
   const cnt = d.counts || {};
   $("#sheetBody").innerHTML = `
-  <div class="themebtn" style="position:fixed;top:16px;right:78px;z-index:80;background:var(--superficie)">
-    <button onclick="setTema('claro')" data-tema="claro">Claro</button>
-    <button onclick="setTema('oscuro')" data-tema="oscuro">Oscuro</button>
-    <button onclick="setTema('oled')" data-tema="oled">OLED</button>
-  </div>
   <div class="hero" style="${fanart?`background-image:url('${esc(fanart)}')`:''}">
     <div class="inner">
       ${poster?`<img class="poster" src="${esc(poster)}">`:''}
@@ -2181,8 +2230,8 @@ $("#btnRenameLib").onclick = async ()=>{
   await send(false);
 };
 
-$$("nav.tabs button").forEach(b=>b.onclick=()=>{
-  $$("nav.tabs button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+$$(".side-nav button").forEach(b=>b.onclick=()=>{
+  $$(".side-nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
   ["library","queue","review","plan","activity","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
@@ -2198,6 +2247,7 @@ $("#fStatus").onchange = loadQueue;
 $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQueue,350);};})();
 
 restaurarFiltros();
+pintarAtm();
 refreshStatus(); loadLibrary(); loadArtPending(); pollJobs();
 setInterval(pollJobs, 2000);
 setInterval(()=>{ if(!document.hidden && !$("#sheet").classList.contains("on")) refreshStatus(); }, 15000);

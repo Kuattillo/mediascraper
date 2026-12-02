@@ -253,6 +253,15 @@ El repositorio se mantiene desde una clave SSH de despliegue con permiso de escr
 (*Settings → Deploy keys → Allow write access*). No depende de tokens personales ni de la
 doble verificación de la cuenta.
 
+## Créditos
+
+Este proyecto ha sido **desarrollado mediante Hermes Agent y DeepSeek** siguiendo la metodología
+*Vibe Coding*: el autor describe el comportamiento deseado y el agente escribe, prueba y despliega
+el código, con revisión humana en cada paso.
+
+El sistema de atmósferas visuales (Aurora, Cine ámbar, Seda, Obsidiana, Medianoche, Esmeralda…) y
+el lenguaje de cristal esmerilado están portados del proyecto **Pulse Core**.
+
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).

@@ -1,5 +1,17 @@
 # Cambios
 
+## 3.0.0 — 2026-11-29
+
+### Interfaz nueva
+- **Barra lateral** con las siete secciones (Biblioteca, Pendientes, Revisar, Plan, Historial,
+  Estadísticas, Ajustes), icono y color propios por sección y modo compacto por debajo de 1180 px.
+- **Sistema de atmósferas** portado de Pulse Core: diez paletas completas (aurora, cine ámbar, seda,
+  obsidiana, negro puro, grafito, medianoche, esmeralda, violeta y día claro) con fondos ambiente,
+  superficies de cristal y tipografías Space Grotesk / Plus Jakarta Sans.
+- **Logotipo nuevo**: anillo de apertura con degradado turquesa-violeta-magenta, destellos y aura.
+- El título **MediaScraper** usa un degradado de blanco a verde turquesa.
+- El selector de aspecto vive en Ajustes y en los puntos de color del pie de la barra lateral.
+
 ## 2.7.1 — 2026-11-29
 
 ### Correcciones
