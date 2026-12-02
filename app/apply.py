@@ -134,11 +134,12 @@ def tvshow_nfo(p: dict) -> str:
     )
 
 
-def episode_nfo(p: dict, season: int, episode: int, ep: dict | None) -> str:
+def episode_nfo(p: dict, season: int, episode: int, ep: dict | None,
+                nombre: str = "") -> str:
     ep = ep or {}
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<episodedetails>\n'
-        f"  <title>{escape(ep.get('title') or _titulo_ep(p, row) or '')}</title>\n"
+        f"  <title>{escape(ep.get('title') or _titulo_ep(p, nombre, episode) or '')}</title>\n"
         f"  <season>{season}</season>\n  <episode>{episode}</episode>\n"
         f"  <plot>{escape(ep.get('overview') or '')}</plot>\n"
         f"  <aired>{ep.get('airdate') or ''}</aired>\n"
@@ -295,10 +296,10 @@ def apply_pending(limit: int = 200, force_artwork: bool = False,
     return stats
 
 
-def _titulo_ep(payload: dict, row) -> str:
+def _titulo_ep(payload: dict, nombre: str, episodio) -> str:
     """Título del episodio evitando el payload viejo con el título del primer capítulo."""
     from . import match as _match
-    return _match.episode_title_of(payload, row["name"], row["episode"])
+    return _match.episode_title_of(payload, nombre, episodio)
 
 
 def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool) -> None:
@@ -324,7 +325,7 @@ def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool
         season = row["season"] if row["season"] is not None else 1
         stem = os.path.splitext(os.path.basename(dst))[0]
         ep = _episode_details(payload, season, row["episode"])
-        _write(os.path.join(dirpath, f"{stem}.nfo"), episode_nfo(payload, season, row["episode"] or 0, ep))
+        _write(os.path.join(dirpath, f"{stem}.nfo"), episode_nfo(payload, season, row["episode"] or 0, ep, row["name"]))
         if ep and ep.get("still"):
             download(ep["still"], __import__("pathlib").Path(os.path.join(dirpath, f"{stem}-thumb.jpg")))
         return

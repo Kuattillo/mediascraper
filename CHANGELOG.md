@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.6.3 — 2026-11-29
+
+### Correcciones
+- El NFO del episodio no se escribía cuando el proveedor no traía título: la función usaba una
+  variable fuera de su ámbito. Detectado por la prueba end-to-end, que vuelve a pasar entera.
+
 ## 2.6.2 — 2026-11-29
 
 ### Correcciones
