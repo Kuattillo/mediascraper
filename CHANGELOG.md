@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.6.2 — 2026-11-29
+
+### Correcciones
+- **La lista de episodios mostraba el nombre del fichero** en series cuyo payload sí tenía el
+  título correcto: el reescrapeo copiaba la marca `episode_hint` del primer capítulo a todos, y
+  la comprobación descartaba títulos válidos. Ahora se confía en el título cuando el payload trae
+  sinopsis o fecha de emisión de ese episodio.
+- El reescrapeo ya no pisa las claves propias de cada episodio (título, sinopsis, fecha, imagen)
+  ni su número de pista.
+- Si lo único que queda es basura de ripeo («WEB-DL 1080p AVC…»), no se muestra como título.
+- Corregidas 16.521 marcas de episodio en la base de datos.
+
 ## 2.6.1 — 2026-11-29
 
 ### Correcciones

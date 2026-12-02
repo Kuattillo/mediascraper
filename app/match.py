@@ -485,21 +485,43 @@ def _temporada_datos(prov: Providers, res: Result, temporada: int) -> list[dict]
     return eps or []
 
 
+_TECNICO = re.compile(
+    r"\b(web[- ]?dl|webrip|bluray|bdrip|brrip|hdtv|hdrip|remux|microhd|x264|x265|h\.?264|h\.?265"
+    r"|hevc|avc|av1|xvid|aac|ac3|eac3|ddp|dd\+|dts|truehd|flac|mp3|1080p|1080i|720p|2160p|480p"
+    r"|4k|uhd|nf|amzn|dsnp|hmax|atvp|subs?|dual|vose|castellano|latino)\b", re.I)
+
+
+def es_tecnico(titulo: str) -> bool:
+    """True si el texto es en realidad basura de ripeo, no un título de episodio."""
+    limpio = (titulo or "").strip()
+    if not limpio:
+        return True
+    if limpio.startswith("[") and limpio.endswith("]"):
+        return True
+    return len(_TECNICO.findall(limpio)) >= 2
+
+
 def episode_title_of(payload: dict, nombre: str, episodio) -> str:
     """Título del episodio, sin fiarse de un payload que sea de otro capítulo.
 
     Hay payloads antiguos con el título del primer episodio repetido: si la pista
     guardada no coincide con el número real, se vuelve a deducir del nombre del fichero.
     """
-    titulo = (payload or {}).get("episode_title") or ""
-    pista = (payload or {}).get("episode_hint")
+    datos = payload or {}
+    titulo = datos.get("episode_title") or ""
+    pista = datos.get("episode_hint")
+    # Un payload con sinopsis o fecha es de este episodio: la pista puede estar mal.
+    fresco = bool(datos.get("episode_overview") or datos.get("episode_airdate"))
     try:
-        if titulo and pista is not None and episodio is not None and int(pista) != int(episodio):
+        if (titulo and not fresco and pista is not None
+                and episodio is not None and int(pista) != int(episodio)):
             titulo = ""
     except (TypeError, ValueError):
         pass
     if not titulo:
         titulo = parse.parse_name(nombre or "").get("episode_title") or ""
+    if es_tecnico(titulo):
+        return ""
     return titulo
 
 
@@ -620,8 +642,12 @@ def rescrape_series(root_ids: list[int] | None = None, reidentify: str = "missin
                     if not dato:
                         continue
                     payload = json.loads(fila["payload"] or "{}")
-                    payload.update({k: v for k, v in base.items() if k != "ids"})
+                    propias = ("episode_title", "episode_overview", "episode_airdate",
+                               "episode_still", "episode_hint")
+                    payload.update({k: v for k, v in base.items()
+                                    if k != "ids" and k not in propias})
                     payload["ids"] = base.get("ids") or payload.get("ids") or {}
+                    payload["episode_hint"] = int(fila["episode"]) if fila["episode"] is not None else None
                     payload["episode_title"] = dato.get("title") or payload.get("episode_title")
                     payload["episode_overview"] = dato.get("overview") or payload.get("episode_overview")
                     payload["episode_airdate"] = dato.get("airdate") or payload.get("episode_airdate")
