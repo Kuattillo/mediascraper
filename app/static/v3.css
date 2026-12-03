@@ -323,7 +323,8 @@
   color-scheme: dark;
 }
 /* --------- fondo ambiente --------- */
-html,body{background:var(--bg-base)}
+html{background:var(--bg-base)}
+body{background:transparent !important}
 body::before{
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:
@@ -465,3 +466,20 @@ main .card2, main .stat, .job, .lib, .ep, .jobpanel, .modal .box, #sheetBody .ca
 }
 main .card2:hover{border-color:color-mix(in srgb, var(--primary) 28%, var(--border))}
 #sGlass{height:22px;cursor:pointer}
+
+/* orbes de nebulosa en movimiento lento, como en Pulse Core */
+body::after{
+  content:""; position:fixed; inset:-12%; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(36vw 36vw at 16% 24%, var(--ambient-glow-a), transparent 70%),
+    radial-gradient(40vw 40vw at 84% 76%, var(--ambient-glow-b), transparent 72%),
+    radial-gradient(30vw 30vw at 70% 12%, var(--ambient-glow-c), transparent 74%);
+  filter:blur(38px); opacity:.6;
+  animation:orbDrift 26s ease-in-out infinite alternate;
+}
+@keyframes orbDrift{
+  from{transform:translate3d(-1.6%,-1%,0) scale(1)}
+  to{transform:translate3d(1.6%,1.4%,0) scale(1.06)}
+}
+body.no-ambient::before, body.no-ambient::after{opacity:.18}
+@media (prefers-reduced-motion: reduce){ body::after{animation:none} }

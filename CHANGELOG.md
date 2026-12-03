@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.1.3 — 2026-11-29
+
+### Correcciones
+- **La luz de fondo no se veía nunca**: la capa ambiente estaba pintada detrás del color de fondo
+  del `body`, así que quedaba tapada por completo. Con el fondo del cuerpo transparente, el halo
+  del puntero y los degradados se ven de verdad, también a través de las fichas.
+- La transparencia de las fichas se nota ahora al mover el control: antes cambiaba el valor pero
+  el fondo era plano, de modo que no había nada que dejar ver.
+- Añadidos tres orbes de nebulosa con deriva lenta (26 s), como el fondo de Pulse Core, y respeto
+  por `prefers-reduced-motion`.
+
 ## 3.1.2 — 2026-11-29
 
 ### Tematización
