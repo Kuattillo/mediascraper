@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.0.1 — 2026-11-29
+
+### Correcciones
+- **El scrapeo de episodios entra en el barrido automático**: antes el pipeline hacía
+  escanear → emparejar → planificar y se detenía ahí; los capítulos de una serie recién
+  identificada se quedaban sin sinopsis ni fecha hasta que alguien pulsaba «Re-scrapear».
+  El pipeline incorpora ahora el paso `episodes`, que descarga los datos de las series tocadas
+  en esa pasada y, además, va completando cada media hora 25 series a las que aún les falten.
+- «Identificar» en la cabecera y «Procesar ubicación» incluyen ese paso.
+- Caso reproducido con *El buen jefe* (DS916): identificada pero sin datos de capítulos.
+
 ## 3.0.0 — 2026-11-29
 
 ### Interfaz nueva

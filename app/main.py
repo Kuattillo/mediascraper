@@ -36,6 +36,27 @@ def _split_scope(body: dict) -> tuple[list[int] | None, list[int] | None]:
     return root_ids, file_ids
 
 
+def _series_sin_datos(limite: int = 25) -> set[str]:
+    """Series emparejadas a las que aún les faltan datos de episodios (relleno continuo)."""
+    with config.connect(busy=3000) as conn:
+        filas = conn.execute(
+            "SELECT media_key, COUNT(*) n FROM files WHERE media_key IS NOT NULL"
+            " AND kind='video' AND status IN ('matched','planned')"
+            " AND (payload IS NULL OR payload NOT LIKE '%episode_overview%')"
+            " GROUP BY media_key ORDER BY MIN(updated) LIMIT ?", (limite,)).fetchall()
+    return {f["media_key"] for f in filas if f["media_key"]}
+
+
+def _series_tocadas(desde: float) -> set[str]:
+    """Claves de las series con ficheros nuevos o recién emparejados en esta pasada."""
+    with config.connect(busy=3000) as conn:
+        filas = conn.execute(
+            "SELECT DISTINCT media_key FROM files WHERE media_key IS NOT NULL"
+            " AND kind != 'music' AND updated >= ? AND status IN ('matched','review','new')",
+            (desde - 120,)).fetchall()
+    return {f["media_key"] for f in filas if f["media_key"]}
+
+
 def _runner(job) -> None:
     """Ejecuta los pasos de una tarea, informando del progreso y atendiendo la cancelación."""
     root_ids = job.scope.get("root_ids")
@@ -54,6 +75,15 @@ def _runner(job) -> None:
         elif step == "plan":
             job.say("calculando rutas destino")
             plan.plan_all(root_ids=root_ids, file_ids=file_ids, job=job)
+        elif step == "episodes":
+            job.say("descargando datos de los episodios")
+            claves = _series_tocadas(job.started or 0) | _series_sin_datos()
+            if claves:
+                d = match.rescrape_series(media_keys=claves, reidentify="auto", job=job)
+                job.say(f"{d['actualizados']} episodios con datos ·"
+                        f" {d['reidentificadas']} series reidentificadas")
+            else:
+                job.say("sin series nuevas que scrapear")
         elif step == "apply":
             job.say("renombrando ficheros")
             apply_mod.apply_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
@@ -189,7 +219,7 @@ async def _scheduler():
                     config.set_setting("last_auto", str(time.time()))
                     await asyncio.to_thread(
                         jobs.start, "pipeline", "escaneo automático",
-                        ["scan", "match", "plan"], {}, 400, True)
+                        ["scan", "match", "episodes", "plan"], {}, 400, True)
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(60)
@@ -285,7 +315,7 @@ def status():
 async def run(request: Request):
     """Pasos del pipeline. Filtros: library (id), audience (kids|adult), titles ([id])."""
     body = await request.json()
-    steps = body.get("steps") or ["scan", "match", "plan"]
+    steps = body.get("steps") or ["scan", "match", "episodes", "plan"]
     label = body.get("label") or _label_for(steps)
     job = launch(label, steps, body, limit=body.get("limit"), queue=bool(body.get("queue")))
     return {"ok": True, "job": job.as_dict()}

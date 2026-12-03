@@ -564,7 +564,7 @@ def _bajar_thumb(url: str, destino: str) -> bool:
 
 
 def rescrape_series(root_ids: list[int] | None = None, reidentify: str = "missing",
-                    job=None) -> dict:
+                    job=None, media_keys: set[str] | None = None) -> dict:
     """Actualiza los metadatos de episodios de series ya identificadas.
 
     No vuelve a emparejar nada salvo que se pida: `reidentify` vale
@@ -589,6 +589,8 @@ def rescrape_series(root_ids: list[int] | None = None, reidentify: str = "missin
         for fila in filas:
             lib = libs.get(fila["root_id"])
             if not lib or lib["kind"] not in ("series", "anime"):
+                continue
+            if media_keys is not None and fila["media_key"] not in media_keys:
                 continue
             grupos.setdefault((fila["root_id"], fila["media_key"] or fila["path"]), []).append(fila)
         if job:

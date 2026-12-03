@@ -2179,7 +2179,7 @@ async function launchTask(steps, label, extra = {}, estimate = 0){
 const C = () => STATUS.counts || {};
 $("#btnScan").onclick = ()=>launchTask(["scan"], "escaneo de bibliotecas",
   {}, Object.values(C()).reduce((a,b)=>a+b,0));
-$("#btnMatch").onclick = ()=>launchTask(["match"], "análisis de metadatos", {}, C().new||0);
+$("#btnMatch").onclick = ()=>launchTask(["match","episodes"], "identificar y scrapear episodios", {}, C().new||0);
 $("#btnPlan").onclick = ()=>launchTask(["plan"], "cálculo del plan",
   {}, (C().matched||0)+(C().planned||0));
 async function clearPlan(){
@@ -2204,7 +2204,7 @@ $("#btnApply").onclick = async ()=>{
 };
 $("#btnScrapeLib").onclick = ()=>{
   const id = +$("#libSel").value; if(!id){ toast("Elige una ubicación."); return; }
-  post("/api/run", {steps:["scan","match","plan","metadata"], library:id}).then(d=>{
+  post("/api/run", {steps:["scan","match","episodes","plan","metadata"], library:id}).then(d=>{
     toast(d.ok ? "Procesando la ubicación: nuevos ficheros y metadatos" : d.detail, d.ok?"":"err");
     pollJobs(); refreshStatus(); });
 };

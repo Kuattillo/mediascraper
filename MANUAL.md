@@ -147,6 +147,18 @@ Si la tarea supera 2.000 ficheros, se ofrece **Ejecutar ahora / Encolar / Cancel
 
 ## 6. Tareas
 
+El barrido programado (**Ajustes → Escaneo automático**) ejecuta cuatro pasos:
+
+1. **Escanear** las bibliotecas en busca de altas, cambios y bajas.
+2. **Emparejar** los ficheros nuevos con su serie o película.
+3. **Scrapear episodios**: descarga sinopsis, título y fecha de cada capítulo de las series
+   detectadas en esa pasada. Además completa 25 series por pasada a las que aún les falten datos,
+   así que una serie nueva queda lista sin intervención manual.
+4. **Planificar** las rutas destino.
+
+Los botones de la cabecera usan los mismos pasos: «Identificar» empareja y scrapea episodios.
+
+
 Cada acción abre un panel a la derecha (no tapa el contenido) con:
 
 - Barra de progreso y contador `hechos / total`.
