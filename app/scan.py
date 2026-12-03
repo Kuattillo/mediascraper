@@ -8,6 +8,8 @@ from . import config, parse, tools
 
 
 def _should_skip_dir(name: str) -> bool:
+    if name.lower() in SISTEMA:
+        return True
     if name in config.SKIP_DIRS:
         return True
     if name.startswith(".") and name not in (".", ".."):
@@ -45,6 +47,10 @@ def walk_library(lib: dict, max_depth: int = 6, on_dir=None):
             if tools.is_excluded(os.path.join(dirpath, fn)):
                 continue
             yield os.path.join(dirpath, fn), fn, ext
+
+
+SISTEMA = {"#recycle", "@eadir", ".@__thumb", "$recycle.bin", ".trash", ".trashes",
+           "lost+found", ".snapshot"}
 
 
 def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict:

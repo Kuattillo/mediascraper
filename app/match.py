@@ -338,6 +338,10 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
             title = title[: -len(f"({year})")].strip()
         folder = os.path.dirname(path)
         res = _local_result(prov, folder, "movie" if media_kind == "movie" else "series")
+        # El id heredado de otro scraper puede ser de otra adaptación: si el año de la
+        # carpeta no cuadra, no se acepta y se busca de nuevo.
+        if res is not None and year and res.year and abs(int(res.year) - int(year)) > 3:
+            res = None
         via_local = res is not None
         ck = f"{media_kind}|{parse.title_key(title)}|{year or ''}"
         fkey = f"{media_kind}|{folder}"
@@ -406,6 +410,10 @@ def _match_one(prov: Providers, conn, row, lib: dict, stats: dict) -> None:
         payload["episode_title"] = info.get("episode_title")
         payload["edition"] = parse.edition_of(row["name"])
         payload["episode_hint"] = info.get("episode")
+        # Un candidato de otro año es otra adaptación: a revisión, no se da por bueno.
+        if year and getattr(res, "year", None) and abs(int(res.year) - int(year)) > 3:
+            res.score = min(float(res.score or 0), 0.5)
+            payload_nota = f"año {res.year} ≠ {year} de la carpeta"
         confidence = res.score
         if getattr(res, "local_ids", False):
             confidence = 1.0

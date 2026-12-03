@@ -224,7 +224,7 @@ def _migrar_claves(conn) -> None:
     Antes la clave incluía todos los identificadores, así que un mismo título
     identificado por dos caminos distintos acababa en dos fichas separadas.
     """
-    fila_flag = conn.execute("SELECT value FROM settings WHERE key='media_key_v2'").fetchone()
+    fila_flag = conn.execute("SELECT value FROM settings WHERE key='media_key_v3'").fetchone()
     if fila_flag and fila_flag[0] == "1":
         return
     import json
@@ -243,7 +243,11 @@ def _migrar_claves(conn) -> None:
         if clave:
             conn.execute("UPDATE files SET media_key=? WHERE id=?", (clave, fila["id"]))
             cambios += 1
-    conn.execute("INSERT INTO settings(key, value) VALUES ('media_key_v2','1')"
+    # La papelera y las carpetas de sistema del NAS no son biblioteca
+    for patron in ("%/#recycle/%", "%/@eaDir/%", "%/.@__thumb/%", "%/$RECYCLE.BIN/%"):
+        conn.execute("UPDATE files SET status='ignored', note='papelera del NAS'"
+                     " WHERE path LIKE ? AND status != 'ignored'", (patron,))
+    conn.execute("INSERT INTO settings(key, value) VALUES ('media_key_v3','1')"
                  " ON CONFLICT(key) DO UPDATE SET value='1'")
     conn.commit()
     print(f"[migración] claves de identidad normalizadas: {cambios}", flush=True)

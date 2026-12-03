@@ -1,5 +1,19 @@
 # Cambios
 
+## 3.2.0 — 2026-11-29
+
+### Correcciones
+- **Dos adaptaciones distintas del mismo título se fundían en una.** Si un id heredado de otro
+  scraper no cuadraba con el año de la carpeta, se daba por bueno; ahora se descarta y se busca de
+  nuevo, y si el candidato sigue siendo de otro año el fichero va a revisión en lugar de darse por
+  identificado. Caso real: *Orgullo y prejuicio* (1995, BBC) y *Orgullo y prejuicio* (2026, Netflix)
+  aparecían como una sola serie.
+- El escáner **ignora la papelera y las carpetas de sistema** del NAS (`#recycle`, `@eaDir`,
+  `.@__thumb`, `$RECYCLE.BIN`, `lost+found`, `.snapshot`). Antes indexaba los ficheros borrados y
+  creaba fichas fantasma.
+- Los registros ya existentes en esas carpetas pasan a ignorados, y las claves de identidad se
+  recalculan otra vez para unificar las que quedaron en el formato antiguo.
+
 ## 3.1.3 — 2026-11-29
 
 ### Correcciones
