@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.2.3 — 2026-11-29
+
+### Correcciones
+- El recuento de la rejilla («6 ep de 15») también excluye ahora la temporada de especiales; 3.2.2
+  solo lo arreglaba dentro de la ficha.
+
 ## 3.2.2 — 2026-11-29
 
 ### Correcciones

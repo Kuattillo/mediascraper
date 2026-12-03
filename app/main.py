@@ -971,8 +971,12 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             remote = remote.replace("/original/", "/w342/")
         esperados = 0
         for est in (payload.get("seasons") or []):
-            if est.get("episodes"):
-                esperados += int(est["episodes"])
+            if not est.get("episodes"):
+                continue
+            # los especiales (temporada 0) no cuentan como episodios que faltan
+            if est.get("season") == 0:
+                continue
+            esperados += int(est["episodes"])
         groups[key] = {
             "id": row["id"],
             "esperados": esperados,
