@@ -1250,7 +1250,11 @@ def title_sheet(file_id: int, force: int = 0):
 
     seasons_out = []
     counts = {"scrapeado": 0, "identificado": 0, "pendiente": 0, "faltante": 0}
-    expected = {s["season"]: s["episodes"] for s in details.get("seasons", []) if s.get("season") is not None}
+    expected = {s["season"]: s["episodes"] for s in details.get("seasons", [])
+                if s.get("season") is not None}
+    # Los especiales (temporada 0) solo cuentan si hay ficheros de ellos.
+    if by_season.get(0) is None:
+        expected.pop(0, None)
     for snum in sorted(set(list(by_season.keys()) + list(expected.keys()))):
         eps = by_season.get(snum, [])
         have = {e["episode"] for e in eps if e["episode"] is not None}

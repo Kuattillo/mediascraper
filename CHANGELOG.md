@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.2.2 — 2026-11-29
+
+### Correcciones
+- Los **especiales** (temporada 0) ya no cuentan como episodios que faltan: la serie de 1995 de
+  *Orgullo y prejuicio* mostraba «6 ep de 15» porque TMDB le asigna 9 especiales.
+
 ## 3.2.1 — 2026-11-29
 
 ### Correcciones
