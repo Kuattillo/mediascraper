@@ -1,5 +1,15 @@
 # Cambios
 
+## 3.2.1 — 2026-11-29
+
+### Correcciones
+- **La consulta por identificador descartaba el identificador**: `tmdb_find` localizaba el id
+  correcto y después volvía a buscar por título, quedándose con la versión más popular del mismo
+  nombre. Un NFO con el id de la serie de 2026 acababa resuelto como la de 1995. Ahora se pide la
+  ficha directa de TMDB por id, sin búsqueda intermedia.
+- Afecta a todo el que dependa de ids heredados (`.plexmatch`, `tvshow.nfo`, IMDb, TVDB): es la
+  causa de fondo de las adaptaciones que se fundían en una sola.
+
 ## 3.2.0 — 2026-11-29
 
 ### Correcciones

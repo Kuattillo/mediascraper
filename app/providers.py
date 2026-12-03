@@ -557,11 +557,62 @@ class Providers:
         pool = data.get("movie_results" if kind == "movie" else "tv_results") or []
         if not pool:
             return None
-        item = pool[0]
-        if kind == "movie":
-            res = self.tmdb_search_movie(item.get("title") or item.get("original_title") or "", None)
-        else:
-            res = self.tmdb_search_tv(item.get("name") or item.get("original_name") or "", None)
+        # Se usa el id encontrado, no una nueva búsqueda por título: buscar por nombre
+        # devolvía la versión más popular y confundía adaptaciones distintas.
+        return self.tmdb_by_id(kind, pool[0].get("id"))
+
+    def tmdb_by_id(self, kind: str, tmdb_id) -> Result | None:
+        """Ficha completa a partir del id de TMDB."""
+        if not self.tmdb_key or not tmdb_id:
+            return None
+        rama = "movie" if kind == "movie" else "tv"
+        detail = self._get(f"{TMDB}/{rama}/{tmdb_id}",
+                           params=self._tmdb_lang_params(config.LANG))
+        if not detail:
+            detail = self._get(f"{TMDB}/{rama}/{tmdb_id}",
+                               params=self._tmdb_lang_params(config.FALLBACK_LANG))
+        if not detail:
+            return None
+        fecha = detail.get("first_air_date") if rama == "tv" else detail.get("release_date")
+        res = Result(
+            provider="tmdb", kind="movie" if rama == "movie" else "series",
+            title=detail.get("name") or detail.get("title")
+                  or detail.get("original_name") or detail.get("original_title") or "",
+            original_title=detail.get("original_name") or detail.get("original_title"),
+            year=int((fecha or "0000")[:4] or 0) or None,
+            overview=detail.get("overview") or None,
+            rating=detail.get("vote_average"),
+            poster=IMG + detail["poster_path"] if detail.get("poster_path") else None,
+            fanart=IMG + detail["backdrop_path"] if detail.get("backdrop_path") else None,
+            ids={"tmdb": str(tmdb_id)}, score=1.0, lang_used=config.LANG,
+        )
+        res.genres = [g.get("name") for g in detail.get("genres", []) if g.get("name")]
+        res.series_status = detail.get("status")
+        res.countries = list(detail.get("origin_country") or []) or None
+        res.tagline = detail.get("tagline") or None
+        cr = (detail.get("content_ratings") or {}).get("results", [])
+        for entry in cr:
+            if entry.get("iso_3166_1") in ("ES", "US") and entry.get("rating"):
+                res.certification = entry["rating"]
+                if entry["iso_3166_1"] == "ES":
+                    break
+        ext = detail.get("external_ids") or {}
+        for k, destino in (("imdb_id", "imdb"), ("tvdb_id", "tvdb")):
+            if ext.get(k):
+                res.ids[destino] = str(ext[k])
+        if rama == "tv" and detail.get("episode_run_time"):
+            res.runtime = detail["episode_run_time"][0]
+        if rama == "movie" and detail.get("runtime"):
+            res.runtime = detail["runtime"]
+        if rama == "tv":
+            res.seasons = [{"season": x.get("season_number"), "episodes": x.get("episode_count")}
+                           for x in detail.get("seasons", [])
+                           if x.get("season_number") is not None]
+        imgs = self.tmdb_images(rama, int(tmdb_id))
+        res.poster = imgs.get("poster") or res.poster
+        res.fanart = imgs.get("fanart") or res.fanart
+        res.logo = imgs.get("logo")
+        res.extrafanart = imgs.get("extras") or []
         return res
 
     # ------------------------------------------------------------------- tvdb
