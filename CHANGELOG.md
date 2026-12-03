@@ -1,5 +1,12 @@
 # Cambios
 
+## 3.0.3 — 2026-11-29
+
+### Correcciones
+- Las series que se scrapean y **no** traen sinopsis (TMDB todavía no la tiene) se reintentan
+  cada 3 días en lugar de darse por completadas, así que el dato aparece solo cuando el
+  proveedor lo publica. Se guarda la fecha del último intento en el propio registro.
+
 ## 3.0.2 — 2026-11-29
 
 ### Correcciones

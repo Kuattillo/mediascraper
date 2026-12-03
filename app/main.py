@@ -42,10 +42,11 @@ def _series_sin_datos(limite: int = 40, root_ids: list[int] | None = None) -> se
         filas = conn.execute(
             "SELECT media_key, COUNT(*) n FROM files WHERE media_key IS NOT NULL"
             " AND kind='video' AND status IN ('matched','planned')"
-            " AND (payload IS NULL OR payload NOT LIKE '%episode_overview%')"
+            " AND (payload IS NULL OR (payload NOT LIKE '%\"episode_overview\": \"%'"
+            "      AND COALESCE(json_extract(payload,'$.episode_scraped_at'),0) < ?))"
             + (f" AND root_id IN ({','.join('?' * len(root_ids))})" if root_ids else "")
             + " GROUP BY media_key ORDER BY MIN(updated) LIMIT ?",
-            (*(root_ids or []), limite)).fetchall()
+            (time.time() - 3 * 86400, *(root_ids or []), limite)).fetchall()
     return {f["media_key"] for f in filas if f["media_key"]}
 
 

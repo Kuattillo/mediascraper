@@ -650,6 +650,7 @@ def rescrape_series(root_ids: list[int] | None = None, reidentify: str = "missin
                                     if k != "ids" and k not in propias})
                     payload["ids"] = base.get("ids") or payload.get("ids") or {}
                     payload["episode_hint"] = int(fila["episode"]) if fila["episode"] is not None else None
+                    payload["episode_scraped_at"] = int(time.time())
                     payload["episode_title"] = dato.get("title") or payload.get("episode_title")
                     payload["episode_overview"] = dato.get("overview") or payload.get("episode_overview")
                     payload["episode_airdate"] = dato.get("airdate") or payload.get("episode_airdate")
