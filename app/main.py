@@ -36,14 +36,16 @@ def _split_scope(body: dict) -> tuple[list[int] | None, list[int] | None]:
     return root_ids, file_ids
 
 
-def _series_sin_datos(limite: int = 25) -> set[str]:
+def _series_sin_datos(limite: int = 40, root_ids: list[int] | None = None) -> set[str]:
     """Series emparejadas a las que aún les faltan datos de episodios (relleno continuo)."""
     with config.connect(busy=3000) as conn:
         filas = conn.execute(
             "SELECT media_key, COUNT(*) n FROM files WHERE media_key IS NOT NULL"
             " AND kind='video' AND status IN ('matched','planned')"
             " AND (payload IS NULL OR payload NOT LIKE '%episode_overview%')"
-            " GROUP BY media_key ORDER BY MIN(updated) LIMIT ?", (limite,)).fetchall()
+            + (f" AND root_id IN ({','.join('?' * len(root_ids))})" if root_ids else "")
+            + " GROUP BY media_key ORDER BY MIN(updated) LIMIT ?",
+            (*(root_ids or []), limite)).fetchall()
     return {f["media_key"] for f in filas if f["media_key"]}
 
 
@@ -77,7 +79,7 @@ def _runner(job) -> None:
             plan.plan_all(root_ids=root_ids, file_ids=file_ids, job=job)
         elif step == "episodes":
             job.say("descargando datos de los episodios")
-            claves = _series_tocadas(job.started or 0) | _series_sin_datos()
+            claves = _series_tocadas(job.started or 0) | _series_sin_datos(root_ids=root_ids)
             if claves:
                 d = match.rescrape_series(media_keys=claves, reidentify="auto", job=job)
                 job.say(f"{d['actualizados']} episodios con datos ·"

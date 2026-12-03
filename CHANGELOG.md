@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.0.2 — 2026-11-29
+
+### Correcciones
+- El relleno de episodios respeta el alcance: «Procesar ubicación» solo completa las series de
+  esa biblioteca, no las de todo el catálogo. Se completan 40 series por pasada programada.
+
 ## 3.0.1 — 2026-11-29
 
 ### Correcciones
