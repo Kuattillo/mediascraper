@@ -434,10 +434,6 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
            stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M4.5 4.5l1.9 1.9M17.6 17.6l1.9 1.9M2.8 12h2.6M18.6 12h2.6M4.5 19.5l1.9-1.9M17.6 6.4l1.9-1.9"/></svg>
       <span class="lbl">Ajustes</span></button>
   </nav>
-  <div class="side-foot">
-    <div class="lbl">Atmósfera</div>
-    <div class="atm-row" id="atmRow"></div>
-  </div>
 </aside>
 
 <header>
@@ -600,7 +596,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <div class="look-block">
             <label for="sFont">Tipografía</label>
             <select id="sFont">
-              <option value="jakarta">Plus Jakarta Sans · Pulse Core</option>
+              <option value="jakarta">Plus Jakarta Sans</option>
               <option value="grotesk">Space Grotesk · titulares</option>
               <option value="inter">Inter · neutra</option>
               <option value="plex">IBM Plex Sans · técnica</option>
@@ -613,6 +609,11 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
             <label class="opt"><span><b>Fondo ambiente</b>
               <small>Degradados de color detrás de la interfaz. Desactívalo en equipos lentos.</small></span>
               <input type="checkbox" id="sAmbient"></label>
+            <label for="sGlass" style="margin-top:6px">Transparencia de las fichas
+              <span id="glassVal" class="dim" style="float:right;font-size:11px"></span></label>
+            <input type="range" id="sGlass" min="20" max="100" step="2" value="62"
+                   style="width:100%;accent-color:var(--primary)">
+            <p class="look-note">Menos opacidad deja ver la luz del fondo a través de las tarjetas.</p>
           </div>
           <div class="look-block">
             <label>Vista previa</label>
@@ -875,6 +876,15 @@ function setFuente(f){
   localStorage.setItem("ms-font", f);
   const sel = $("#sFont"); if(sel) sel.value = f;
 }
+function setGlass(v){
+  const n = Math.min(100, Math.max(20, parseInt(v, 10) || 62));
+  document.documentElement.style.setProperty("--glass", n + "%");
+  localStorage.setItem("ms-glass", String(n));
+  const rango = $("#sGlass"), etiqueta = $("#glassVal");
+  if(rango) rango.value = n;
+  if(etiqueta) etiqueta.textContent = n + "%";
+}
+
 function setEfecto(nombre, activo){
   document.body.classList.toggle("no-" + nombre, !activo);
   localStorage.setItem("ms-" + nombre, activo ? "1" : "0");
@@ -891,6 +901,8 @@ function pintarAtm(){
 }
 pintarAtm();
 setFuente(localStorage.getItem("ms-font") || "jakarta");
+setGlass(localStorage.getItem("ms-glass") || 62);
+if($("#sGlass")) $("#sGlass").oninput = e => setGlass(e.target.value);
 setEfecto("cursor", localStorage.getItem("ms-cursor") !== "0");
 setEfecto("ambient", localStorage.getItem("ms-ambient") !== "0");
 if($("#sFont")) $("#sFont").onchange = () => setFuente($("#sFont").value);

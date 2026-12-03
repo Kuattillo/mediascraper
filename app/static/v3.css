@@ -452,3 +452,14 @@ body.no-cursor::before{background:
   color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,transparent)}
 @media (max-width:1200px){.look-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:820px){.look-grid{grid-template-columns:1fr}}
+
+/* =====================  Transparencia de las fichas  ===================== */
+:root{--glass:62%}
+main .card2, main .stat, .job, .lib, .ep, .jobpanel, .modal .box, #sheetBody .card2,
+.sheetbody .card2, .look-preview{
+  background:color-mix(in srgb, var(--card-bg) var(--glass), transparent) !important;
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+}
+main .card2:hover{border-color:color-mix(in srgb, var(--primary) 28%, var(--border))}
+#sGlass{height:22px;cursor:pointer}

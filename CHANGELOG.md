@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.1.1 — 2026-11-29
+
+### Tematización
+- Las fichas, tarjetas y listas del programa pasan a ser **translúcidas** (cristal esmerilado), de
+  modo que el halo que sigue al puntero se ve detrás del contenido y no solo en las zonas vacías.
+- **Control de transparencia** en el estudio de aspecto (20 %–100 %), guardado por navegador.
+- Retirado el selector de atmósfera de la barra lateral: queda solo en Ajustes.
+- La tipografía Plus Jakarta Sans ya no lleva la referencia a Pulse Core en su etiqueta.
+
 ## 3.1.0 — 2026-11-29
 
 ### Tematización completa
