@@ -327,7 +327,8 @@ html,body{background:var(--bg-base)}
 body::before{
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:
-    radial-gradient(1100px 720px at 22% 12%, var(--ambient-glow-a), transparent 62%),
+    radial-gradient(1100px 720px at var(--ambient-cursor-x, 22%) var(--ambient-cursor-y, 12%),
+                    var(--ambient-glow-a), transparent 62%),
     radial-gradient(900px 620px at 88% 8%,  var(--ambient-glow-b), transparent 60%),
     radial-gradient(820px 620px at 12% 92%, var(--ambient-glow-c), transparent 62%),
     var(--bg-base);
@@ -402,3 +403,52 @@ main .card2{background:var(--card-bg);border:1px solid var(--border);
   .atm-row{justify-content:center}
   .atm-dot{width:16px;height:16px}
 }
+
+
+/* =====================  Estudio de aspecto  ===================== */
+.side-id{display:flex;flex-direction:column;gap:1px;min-width:0}
+.side-meta{text-transform:none;letter-spacing:.02em;font-weight:500;font-size:11px}
+
+:root[data-font="jakarta"]{--font-sans:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+                           --font-display:'Space Grotesk','Plus Jakarta Sans',sans-serif}
+:root[data-font="grotesk"]{--font-sans:'Space Grotesk',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+                           --font-display:'Space Grotesk',sans-serif}
+:root[data-font="inter"]{--font-sans:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+                         --font-display:'Inter',sans-serif}
+:root[data-font="plex"]{--font-sans:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+                        --font-display:'IBM Plex Sans',sans-serif}
+:root[data-font="mono"]{--font-sans:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+                        --font-display:'JetBrains Mono',ui-monospace,monospace}
+:root[data-font="system"]{--font-sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+                          --font-display:system-ui,-apple-system,"Segoe UI",sans-serif}
+
+body,button,input,select,textarea{font-family:var(--font-sans)}
+h1,h2,h3,h4,.side-title{font-family:var(--font-display)}
+
+body.no-ambient::before{opacity:.25;transition:opacity .3s}
+body.no-cursor::before{background:
+    radial-gradient(1100px 720px at 22% 12%, var(--ambient-glow-a), transparent 62%),
+    radial-gradient(900px 620px at 88% 8%, var(--ambient-glow-b), transparent 60%),
+    radial-gradient(820px 620px at 12% 92%, var(--ambient-glow-c), transparent 62%),
+    var(--bg-base)}
+
+.look-grid{display:grid;grid-template-columns:1.1fr .95fr 1fr;gap:20px}
+.look-block{display:flex;flex-direction:column;gap:8px;min-width:0}
+.look-block > label:first-child{font-size:10px;text-transform:uppercase;letter-spacing:.09em;
+  color:var(--text-dim);font-weight:700}
+.look-note{margin:0;font-size:12px;color:var(--text-muted)}
+.look-preview{border:1px solid var(--border);border-radius:14px;padding:16px 16px 14px;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--primary) 20%,transparent),
+             color-mix(in srgb,var(--accent,var(--primary)) 8%,transparent) 60%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.look-prev-title{display:block;font-size:23px;font-weight:800;letter-spacing:-.03em;
+  background:linear-gradient(96deg,#fff 0%,#eafffb 30%,#4bf3dc 68%,#00e5c8 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.15}
+.look-prev-sub{display:block;font-size:11.5px;color:var(--text-muted);margin:4px 0 12px}
+.look-prev-pills{display:flex;gap:6px;flex-wrap:wrap}
+.look-prev-pills .lp{font-size:10.5px;padding:3px 9px;border-radius:999px;
+  border:1px solid var(--border-specular);color:var(--text-muted)}
+.look-prev-pills .pill-on{border-color:color-mix(in srgb,var(--primary) 60%,transparent);
+  color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,transparent)}
+@media (max-width:1200px){.look-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:820px){.look-grid{grid-template-columns:1fr}}

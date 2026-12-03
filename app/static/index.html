@@ -392,13 +392,17 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib input{flex:1}
 </style>
 <link rel="stylesheet" href="/static/v3.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
 <aside class="sidenav">
   <a class="side-brand" href="#" onclick="document.querySelector('.side-nav button[data-tab=&quot;library&quot;]').click();return false">
     <img class="side-logo" src="/static/logo-mark.svg" alt="">
-    <span><span class="side-title">MediaScraper</span>
-      <span class="side-meta" id="sideVer">Mediascraper</span></span>
+    <span class="side-id">
+      <span class="side-title">MediaScraper</span>
+      <span class="side-meta" id="sideVer"></span></span>
   </a>
   <nav class="side-nav">
     <button data-tab="library" class="on">
@@ -582,12 +586,46 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
   <section id="tab-settings" hidden>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-      <div class="card2" style="grid-column:1/-1">
-        <h3>Aspecto</h3>
-        <p class="dim" style="font-size:11.5px;margin:0 0 12px">
-          Atmósferas portadas de Pulse Core. Se aplican al instante y se recuerdan en este navegador;
-          también están en los puntos de colores al pie de la barra lateral.</p>
-        <div id="atmGrid" class="atm-row" style="gap:10px"></div>
+      <div class="card2 look" style="grid-column:1/-1">
+        <h3>Estudio de aspecto</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 14px">
+          Tematización completa, portada de Pulse Core. Todo se aplica al instante y se recuerda
+          en este navegador.</p>
+        <div class="look-grid">
+          <div class="look-block look-atm">
+            <label>Atmósfera</label>
+            <div id="atmGrid" class="atm-row"><!-- generado --></div>
+            <p class="look-note" id="atmName">—</p>
+          </div>
+          <div class="look-block">
+            <label for="sFont">Tipografía</label>
+            <select id="sFont">
+              <option value="jakarta">Plus Jakarta Sans · Pulse Core</option>
+              <option value="grotesk">Space Grotesk · titulares</option>
+              <option value="inter">Inter · neutra</option>
+              <option value="plex">IBM Plex Sans · técnica</option>
+              <option value="mono">JetBrains Mono · monoespaciada</option>
+              <option value="system">La del sistema</option>
+            </select>
+            <label class="opt" style="margin-top:10px"><span><b>Luz que sigue al puntero</b>
+              <small>El halo de fondo se desplaza con el ratón, como en Pulse Core.</small></span>
+              <input type="checkbox" id="sCursor"></label>
+            <label class="opt"><span><b>Fondo ambiente</b>
+              <small>Degradados de color detrás de la interfaz. Desactívalo en equipos lentos.</small></span>
+              <input type="checkbox" id="sAmbient"></label>
+          </div>
+          <div class="look-block">
+            <label>Vista previa</label>
+            <div class="look-preview" id="lookPreview">
+              <b class="look-prev-title">MediaScraper</b>
+              <span class="look-prev-sub">Cinco mil títulos, cero renombrados</span>
+              <div class="look-prev-pills">
+                <span class="lp pill-on">Película</span><span class="lp">Serie</span><span class="lp">4K</span>
+              </div>
+            </div>
+            <button onclick="resetLook()" style="margin-top:10px">Volver a Aurora</button>
+          </div>
+        </div>
       </div>
       <div class="card2" style="grid-column:1/-1">
         <h3>Funciones del programa</h3>
@@ -826,13 +864,25 @@ function setAtm(a){
   document.documentElement.dataset.atmosphere = a;
   localStorage.setItem("ms-atm", a);
   $$(".atm-dot").forEach(d=>d.classList.toggle("on", d.dataset.atm===a));
+  const nombre = $("#atmName");
+  if(nombre){ const f = ATMOSFERAS.find(x=>x[0]===a); nombre.textContent = f ? "Activa: " + f[1] : ""; }
 }
-function pintarVersion(){
-  const v = (STATUS && STATUS.version) || "";
-  const el = $("#sideVer"); if(el) el.textContent = v ? "v" + v : "Mediascraper";
+const FUENTES = {jakarta:"Plus Jakarta Sans", grotesk:"Space Grotesk", inter:"Inter",
+                 plex:"IBM Plex Sans", mono:"JetBrains Mono", system:"la del sistema"};
+function setFuente(f){
+  if(!FUENTES[f]) f = "jakarta";
+  document.documentElement.dataset.font = f;
+  localStorage.setItem("ms-font", f);
+  const sel = $("#sFont"); if(sel) sel.value = f;
 }
+function setEfecto(nombre, activo){
+  document.body.classList.toggle("no-" + nombre, !activo);
+  localStorage.setItem("ms-" + nombre, activo ? "1" : "0");
+}
+function resetLook(){ setAtm("aurora"); setFuente("jakarta"); setEfecto("cursor", true); setEfecto("ambient", true); }
 
 function pintarAtm(){
+
   const html = ATMOSFERAS.map(([k,n,g])=>
     `<button class="atm-dot" data-atm="${k}" title="${n}" style="background:${g}"></button>`).join("");
   [$("#atmRow"), $("#atmGrid")].forEach(c=>{ if(c){ c.innerHTML = html;
@@ -840,11 +890,31 @@ function pintarAtm(){
   setAtm(localStorage.getItem("ms-atm") || "aurora");
 }
 pintarAtm();
+setFuente(localStorage.getItem("ms-font") || "jakarta");
+setEfecto("cursor", localStorage.getItem("ms-cursor") !== "0");
+setEfecto("ambient", localStorage.getItem("ms-ambient") !== "0");
+if($("#sFont")) $("#sFont").onchange = () => setFuente($("#sFont").value);
+if($("#sCursor")) $("#sCursor").checked = localStorage.getItem("ms-cursor") !== "0";
+if($("#sAmbient")) $("#sAmbient").checked = localStorage.getItem("ms-ambient") !== "0";
+if($("#sCursor")) $("#sCursor").onchange = e => setEfecto("cursor", e.target.checked);
+if($("#sAmbient")) $("#sAmbient").onchange = e => setEfecto("ambient", e.target.checked);
+
+/* luz que sigue al puntero */
+let __rafLuz = null;
+addEventListener("mousemove", (e) => {
+  if(__rafLuz || document.body.classList.contains("no-cursor")) return;
+  __rafLuz = requestAnimationFrame(() => {
+    __rafLuz = null;
+    const r = document.documentElement.style;
+    r.setProperty("--ambient-cursor-x", e.clientX + "px");
+    r.setProperty("--ambient-cursor-y", e.clientY + "px");
+  });
+}, {passive: true});
+
 
 /* ---------------- estado ---------------- */
 async function refreshStatus(){
   STATUS = await api("/api/status");
-  if(typeof pintarVersion === "function") pintarVersion();
   const c = STATUS.counts || {}, sum = Object.values(c).reduce((a,b)=>a+b,0);
   $("#stats").innerHTML = [
     ["Total", sum], ["Nuevos", c.new||0],
@@ -867,6 +937,8 @@ async function refreshStatus(){
 let VER = {version: "", ultima: null, actualizado: true, consultado: false};
 async function pintarVersion(){
   const chip = $("#verPill");
+  const lateral = $("#sideVer");
+  if(lateral) lateral.textContent = STATUS.version ? "versión " + STATUS.version : "";
   if(!chip) return;
   chip.textContent = "v" + (STATUS.version || "?");
   chip.className = "pill";

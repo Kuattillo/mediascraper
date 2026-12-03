@@ -1,5 +1,20 @@
 # Cambios
 
+## 3.1.0 — 2026-11-29
+
+### Tematización completa
+- **Estudio de aspecto**: la tematización sale de «Funciones del programa» a una ficha propia con
+  cuatro bloques: atmósferas, tipografía, efectos y vista previa en vivo.
+- **Selector de tipografía**: Plus Jakarta Sans (Pulse Core), Space Grotesk, Inter, IBM Plex Sans,
+  JetBrains Mono o la del sistema. Se cargan de Google Fonts con reserva local.
+- **Luz que sigue al puntero**: el halo de fondo se desplaza con el ratón, como en Pulse Core.
+  Se puede desactivar, igual que el fondo ambiente, para equipos modestos.
+
+### Correcciones
+- El nombre del programa ya no aparece duplicado: solo el título con degradado y, justo debajo,
+  «versión X.Y.Z». Se arregló también la píldora de versión de la cabecera, que había quedado
+  sin actualizar por un conflicto de nombres en el JavaScript.
+
 ## 3.0.3 — 2026-11-29
 
 ### Correcciones

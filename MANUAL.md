@@ -253,6 +253,20 @@ instalado en tu equipo).
 
 ---
 
+## 10 bis. Aspecto
+
+**Ajustes → Estudio de aspecto**. Cuatro bloques:
+
+| Bloque | Qué controla |
+|---|---|
+| Atmósferas | Diez paletas completas (aurora, cine ámbar, seda, obsidiana, negro puro, grafito, medianoche, esmeralda, violeta, día claro) |
+| Tipografía | Plus Jakarta Sans, Space Grotesk, Inter, IBM Plex Sans, JetBrains Mono o la del sistema |
+| Efectos | Luz que sigue al puntero y fondo ambiente degradado |
+| Vista previa | Muestra el título con degradado y las píldoras con la paleta activa |
+
+Todo se guarda en el navegador. Los mismos atajos están en los puntos de color al pie de la barra
+lateral.
+
 ## 11. Operaciones y deshacer
 
 Pestaña **Actividad**: cada movimiento con fecha, origen, destino y botón **Deshacer**.
