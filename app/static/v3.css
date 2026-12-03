@@ -327,6 +327,8 @@ html,body{background:var(--bg-base)}
 body::before{
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:
+    radial-gradient(560px 460px at var(--ambient-cursor-x, 22%) var(--ambient-cursor-y, 12%),
+                    color-mix(in srgb, var(--primary) 22%, transparent), transparent 72%),
     radial-gradient(1100px 720px at var(--ambient-cursor-x, 22%) var(--ambient-cursor-y, 12%),
                     var(--ambient-glow-a), transparent 62%),
     radial-gradient(900px 620px at 88% 8%,  var(--ambient-glow-b), transparent 60%),

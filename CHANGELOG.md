@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.1.2 — 2026-11-29
+
+### Tematización
+- Foco de luz más definido bajo el puntero (halo corto y brillante sobre el degradado amplio), para
+  que se note también sobre las tarjetas y las carátulas.
+
 ## 3.1.1 — 2026-11-29
 
 ### Tematización
