@@ -1,0 +1,217 @@
+"""Conexión con Radarr y Sonarr: alta de instancias, catálogo y encargos."""
+from __future__ import annotations
+
+import json
+import time
+
+import httpx
+
+from . import config
+
+ETIQUETA = "es"
+TIMEOUT = 20.0
+
+
+def _nuevo_id() -> str:
+    import uuid
+    return f"arr{uuid.uuid4().hex[:8]}"
+
+
+def load(mask: bool = True) -> list[dict]:
+    """Instancias guardadas. `mask` oculta la API Key de cara a la interfaz."""
+    try:
+        datos = json.loads(config.get_setting("arr_instances", "[]") or "[]")
+    except ValueError:
+        datos = []
+    out = []
+    for item in datos if isinstance(datos, list) else []:
+        if not item.get("url"):
+            continue
+        limpio = dict(item)
+        if mask:
+            limpio["api_key"] = ""
+            limpio["api_key_set"] = bool(item.get("api_key"))
+        out.append(limpio)
+    return out
+
+
+def save(items: list[dict]) -> list[dict]:
+    """Guarda la lista. Si una instancia llega sin clave, conserva la anterior."""
+    previas = {x.get("id"): x for x in load(mask=False)}
+    limpias = []
+    for item in items or []:
+        url = (item.get("url") or "").strip().rstrip("/")
+        if not url:
+            continue
+        inst = {
+            "id": item.get("id") or _nuevo_id(),
+            "kind": "sonarr" if item.get("kind") == "sonarr" else "radarr",
+            "nombre": (item.get("nombre") or item.get("kind") or "instancia").strip(),
+            "url": url,
+            "api_key": (item.get("api_key") or "").strip()
+                       or previas.get(item.get("id"), {}).get("api_key", ""),
+            "profile_id": item.get("profile_id"),
+            "folder": (item.get("folder") or "").strip(),
+        }
+        limpias.append(inst)
+    config.set_setting("arr_instances", json.dumps(limpias, ensure_ascii=False))
+    return load()
+
+
+def get(inst_id: str) -> dict | None:
+    for inst in load(mask=False):
+        if inst["id"] == inst_id:
+            return inst
+    return None
+
+
+def _cli() -> httpx.Client:
+    return httpx.Client(timeout=TIMEOUT, follow_redirects=True)
+
+
+def _cab(inst: dict) -> dict:
+    return {"X-Api-Key": inst.get("api_key") or "", "Accept": "application/json"}
+
+
+def _get(inst: dict, ruta: str, params: dict | None = None):
+    url = f"{inst['url']}/api/v3/{ruta.lstrip('/')}"
+    with _cli() as cli:
+        r = cli.get(url, headers=_cab(inst), params=params or {})
+        if r.status_code >= 400:
+            return None
+        try:
+            return r.json()
+        except ValueError:
+            return None
+
+
+def _post(inst: dict, ruta: str, payload: dict):
+    url = f"{inst['url']}/api/v3/{ruta.lstrip('/')}"
+    with _cli() as cli:
+        r = cli.post(url, headers=_cab(inst), json=payload)
+        try:
+            cuerpo = r.json()
+        except ValueError:
+            cuerpo = {}
+        return r.status_code, cuerpo
+
+
+def test(inst: dict) -> dict:
+    """Comprueba que la URL y la clave responden."""
+    datos = _get(inst, "system/status")
+    if not datos:
+        return {"ok": False, "detalle": "sin respuesta: revisa la URL y la API Key"}
+    return {"ok": True, "app": datos.get("appName"), "version": datos.get("version"),
+            "instancia": datos.get("instanceName")}
+
+
+def options(inst: dict) -> dict:
+    """Perfiles de calidad, carpetas raíz y etiquetas disponibles."""
+    perfiles = _get(inst, "qualityprofile") or []
+    carpetas = _get(inst, "rootfolder") or []
+    return {
+        "ok": True,
+        "profiles": [{"id": p.get("id"), "name": p.get("name")} for p in perfiles],
+        "folders": [c.get("path") for c in carpetas if c.get("path")],
+    }
+
+
+def _etiqueta_es(inst: dict) -> list[int]:
+    """Devuelve el id de la etiqueta «es», creándola si hace falta."""
+    actuales = _get(inst, "tag") or []
+    for t in actuales:
+        if (t.get("label") or "").lower() == ETIQUETA:
+            return [t.get("id")]
+    estado, cuerpo = _post(inst, "tag", {"label": ETIQUETA})
+    if estado < 400 and cuerpo.get("id"):
+        return [cuerpo["id"]]
+    return []
+
+
+def lookup(inst: dict, term: str) -> list[dict]:
+    """Candidatos en Radarr/Sonarr para lo que se ha buscado."""
+    rama = "series" if inst["kind"] == "sonarr" else "movie"
+    datos = _get(inst, f"{rama}/lookup", {"term": term}) or []
+    ya = existentes(inst)
+    out = []
+    for item in datos[:12]:
+        if rama == "movie":
+            tmdb = item.get("tmdbId")
+            salida = {"kind": "movie", "title": item.get("title"), "year": item.get("year"),
+                      "tmdb": str(tmdb) if tmdb else None,
+                      "imdb": item.get("imdbId"), "overview": item.get("overview"),
+                      "poster": _poster(item), "already": str(tmdb) in ya if tmdb else False,
+                      "raw": item}
+        else:
+            tvdb = item.get("tvdbId")
+            temporadas = [s.get("seasonNumber") for s in (item.get("seasons") or [])
+                          if s.get("seasonNumber") is not None]
+            salida = {"kind": "series", "title": item.get("title"), "year": item.get("year"),
+                      "tvdb": str(tvdb) if tvdb else None,
+                      "tmdb": str(item.get("tmdbId")) if item.get("tmdbId") else None,
+                      "overview": item.get("overview"), "poster": _poster(item),
+                      "seasons": sorted(temporadas),
+                      "already": str(tvdb) in ya if tvdb else False,
+                      "raw": item}
+        out.append(salida)
+    return out
+
+
+def _poster(item: dict) -> str | None:
+    for img in item.get("images") or []:
+        if img.get("coverType") == "poster":
+            remoto = img.get("remoteUrl")
+            if remoto:
+                return remoto
+            if img.get("url"):
+                return img["url"]
+    return None
+
+
+def existentes(inst: dict) -> set[str]:
+    """Ids ya presentes en la instancia (descargados o en cola)."""
+    rama = "series" if inst["kind"] == "sonarr" else "movie"
+    campo = "tvdbId" if rama == "series" else "tmdbId"
+    datos = _get(inst, rama) or []
+    return {str(x.get(campo)) for x in datos if x.get(campo) is not None}
+
+
+def request(inst: dict, cand: dict, seasons: list[int] | None = None) -> dict:
+    """Da de alta el título y lanza la búsqueda. Devuelve el resultado y qué hizo."""
+    if not inst.get("profile_id") or not inst.get("folder"):
+        return {"ok": False, "detalle": "faltan perfil o carpeta en esa instancia"}
+    etiqueta = _etiqueta_es(inst)
+    if inst["kind"] == "sonarr":
+        cuerpo = {
+            "title": cand.get("title"), "tvdbId": int(cand.get("tvdb") or 0),
+            "qualityProfileId": int(inst["profile_id"]),
+            "rootFolderPath": inst["folder"],
+            "monitored": True, "seasonFolder": True,
+            "tags": etiqueta,
+            "addOptions": {"monitor": "none", "searchForMissingEpisodes": True},
+            "seasons": [{"seasonNumber": s, "monitored": True}
+                        for s in (seasons or cand.get("seasons") or [])],
+        }
+        estado, respuesta = _post(inst, "series", cuerpo)
+    else:
+        cuerpo = {
+            "title": cand.get("title"), "tmdbId": int(cand.get("tmdb") or 0),
+            "qualityProfileId": int(inst["profile_id"]),
+            "rootFolderPath": inst["folder"],
+            "monitored": True, "minimumAvailability": "released",
+            "tags": etiqueta,
+            "addOptions": {"searchForMovie": True},
+        }
+        estado, respuesta = _post(inst, "movie", cuerpo)
+    if estado >= 400:
+        detalle = ""
+        if isinstance(respuesta, list) and respuesta:
+            detalle = "; ".join(str(x.get("errorMessage") or x) for x in respuesta[:3])
+        elif isinstance(respuesta, dict):
+            detalle = str(respuesta.get("message") or respuesta)[:200]
+        else:
+            detalle = f"HTTP {estado}"
+        return {"ok": False, "detalle": detalle, "http": estado}
+    return {"ok": True, "id": respuesta.get("id"), "titulo": respuesta.get("title"),
+            "etiqueta": ETIQUETA, "perfil": inst["profile_id"], "carpeta": inst["folder"],
+            "monitorizado": seasons or "todo"}

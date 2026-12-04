@@ -736,6 +736,19 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         </div>
       </div>
 
+      <div class="card2" style="grid-column:1/-1">
+        <h3>Descargas · Radarr y Sonarr</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Encarga títulos que no tengas en la biblioteca. Cada instancia usa su propio perfil
+          (elige uno 1080p) y su carpeta raíz; los encargos se marcan con la etiqueta
+          <code>es</code>. Se pueden tener varias instancias del mismo tipo.</p>
+        <div id="arrList"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnAddArr">Añadir instancia</button>
+          <button id="btnSaveArr" class="primary">Guardar instancias</button>
+        </div>
+      </div>
+
       <div class="card2">
         <h3>Carpetas de red</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 10px">
@@ -916,6 +929,7 @@ function pintarAtm(){
   setAtm(localStorage.getItem("ms-atm") || "aurora");
 }
 pintarAtm();
+loadArr();
 setFuente(localStorage.getItem("ms-font") || "jakarta");
 setGlass(localStorage.getItem("ms-glass") || 62);
 if($("#sGlass")) $("#sGlass").oninput = e => setGlass(e.target.value);
@@ -1042,7 +1056,17 @@ async function loadLibrary(){
   $("#libInfo").textContent = `${d.total.toLocaleString("es-ES")} títulos`;
   renderAlpha(d.letters || {});
   if (LIB.letter) setTimeout(() => scrollToLetter(LIB.letter), 60);
-  if (!d.items.length){ $("#libGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">Nada que mostrar.</div>`; return; }
+  if (!d.items.length){
+    const busca = ($("#libQuery").value || "").trim();
+    $("#libGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div>Nada que mostrar${busca?` para «${esc(busca)}»`:''}.</div>
+      ${busca?`<div class="row" style="justify-content:center;margin-top:12px">
+        <button class="primary" onclick="pedirArr('movie','${esc(busca).replace(/'/g,"\\'")}',0)">Pedir película a Radarr</button>
+        <button onclick="pedirArr('series','${esc(busca).replace(/'/g,"\\'")}',0)">Pedir serie a Sonarr</button>
+      </div>`:''}
+    </div>`;
+    return;
+  }
   $("#libGrid").innerHTML = d.items.map(i=>{
     const b = i.kind==='movie'?'PELÍCULA':i.kind==='series'?'SERIE':'MÚSICA';
     const sub = (i.kind==='series')
@@ -1195,6 +1219,8 @@ $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
   loadLibrary();},300);};})();
 $("#libClear").onclick = ()=>{ $("#libQuery").value=""; LIB.q=""; LIB.offset=0; LIB.letter=""; loadLibrary(); };
 $("#btnRescrape").onclick = openRescrape;
+$("#btnAddArr").onclick = ()=>{ ARR.push({kind:"radarr", nombre:"", url:"", api_key:"", profiles:[], folders:[]}); renderArr(); };
+$("#btnSaveArr").onclick = guardarArr;
 $("#btnLibRefresh").onclick=()=>{LIB.offset=0;loadLibrary();};
 
 
@@ -1284,7 +1310,8 @@ async function openPerson(id, nombre){
     <span class="ck">${c.kind === "movie" ? "PELI" : "SERIE"}</span>
     <b>${esc(c.title)}</b>${c.year ? `<span class="cy">${esc(c.year)}</span>` : ""}
     ${c.character ? `<span class="cc dim">${esc(c.character)}</span>` : ""}
-    ${c.en_biblioteca ? `<span class="tag">en biblioteca</span>` : ""}</div>`;
+    ${c.en_biblioteca ? `<span class="tag">en biblioteca</span>`
+      : `<button class="mini" onclick="event.stopPropagation();pedirArr('${c.kind === "movie" ? "movie" : "series"}','${esc(c.title).replace(/'/g,"\\'")}',${c.year || 0})">Pedir</button>`}</div>`;
   const series = (d.credits || []).filter(c => c.kind === "series");
   const pelis = (d.credits || []).filter(c => c.kind === "movie");
   $("#personBody").innerHTML = `
@@ -1679,6 +1706,177 @@ async function loadGaps(){
       <td><div class="bar" style="width:90px"><i style="width:${g.porcentaje}%"></i></div></td>
       </tr>`).join("")}</tbody></table>` : `<div class="empty">Sin huecos detectados.</div>`;
 }
+/* ---------------- Radarr / Sonarr ---------------- */
+let ARR = [];
+const ARR_KIND = {radarr: "Radarr", sonarr: "Sonarr"};
+
+async function loadArr(){
+  try { const d = await api("/api/arr"); ARR = d.items || []; }
+  catch(e) { ARR = []; }
+  renderArr();
+  for(const a of ARR) if(a.id) arrOpciones(a.id);
+}
+
+function renderArr(){
+  const caja = $("#arrList");
+  if(!caja) return;
+  if(!ARR.length){
+    caja.innerHTML = `<div class="dim" style="font-size:12px">Sin instancias configuradas.</div>`;
+    return;
+  }
+  caja.innerHTML = ARR.map((a,i)=>`<div class="lib arrrow" data-i="${i}">
+    <select class="arrKind" style="width:92px">${["radarr","sonarr"].map(k=>
+      `<option value="${k}" ${a.kind===k?"selected":""}>${ARR_KIND[k]}</option>`).join("")}</select>
+    <input class="arrName" value="${esc(a.nombre||"")}" placeholder="nombre" style="width:118px">
+    <input class="arrUrl" value="${esc(a.url||"")}" placeholder="http://192.168.1.10:7878" style="flex:1;min-width:150px">
+    <input class="arrKey" type="password" value="" style="width:170px"
+           placeholder="${a.api_key_set?"clave guardada":"API Key"}">
+    <select class="arrProfile" style="width:132px"><option value="">perfil…</option></select>
+    <select class="arrFolder" style="width:150px"><option value="">carpeta…</option></select>
+    <button onclick="probarArr(${i})">Probar</button>
+    <button onclick="quitarArr(${i})">×</button></div>`).join("");
+  ARR.forEach((a,i)=>rellenarSelects(caja.querySelector(`[data-i="${i}"]`), a));
+}
+
+function rellenarSelects(fila, a){
+  if(!fila) return;
+  const ps = fila.querySelector(".arrProfile"), fs = fila.querySelector(".arrFolder");
+  if(ps && a.profiles && a.profiles.length){
+    ps.innerHTML = `<option value="">perfil…</option>` + a.profiles.map(p=>
+      `<option value="${p.id}" ${String(a.profile_id)===String(p.id)?"selected":""}>${esc(p.name)}</option>`).join("");
+  }
+  if(fs && a.folders && a.folders.length){
+    fs.innerHTML = `<option value="">carpeta…</option>` + a.folders.map(f=>
+      `<option value="${esc(f)}" ${a.folder===f?"selected":""}>${esc(f)}</option>`).join("");
+  }
+}
+
+async function arrOpciones(id){
+  const d = await api(`/api/arr/${id}/options`);
+  if(!d.ok) return;
+  const i = ARR.findIndex(a => a.id === id);
+  if(i < 0) return;
+  ARR[i].profiles = d.profiles; ARR[i].folders = d.folders;
+  rellenarSelects(document.querySelector(`#arrList [data-i="${i}"]`), ARR[i]);
+}
+
+function filaArr(i){
+  const d = $$("#arrList .arrrow")[i];
+  if(!d) return null;
+  return {
+    id: (ARR[i] || {}).id,
+    kind: d.querySelector(".arrKind").value,
+    nombre: d.querySelector(".arrName").value.trim(),
+    url: d.querySelector(".arrUrl").value.trim(),
+    api_key: d.querySelector(".arrKey").value.trim(),
+    profile_id: d.querySelector(".arrProfile").value || null,
+    folder: d.querySelector(".arrFolder").value || "",
+  };
+}
+
+async function guardarArr(){
+  const items = $$("#arrList .arrrow").map((d,i)=>filaArr(i)).filter(x=>x && x.url);
+  const d = await post("/api/arr", {items});
+  if(!d.ok){ toast(d.detalle || "no se pudo guardar", "err"); return; }
+  ARR = d.items || [];
+  const fallan = (d.pruebas || []).filter(p=>!p.ok);
+  toast(fallan.length
+        ? "Guardado. Fallan: " + fallan.map(f=>`${f.nombre}: ${f.detalle||"sin respuesta"}`).join(" · ")
+        : "Guardado y probado.",
+        fallan.length ? "err" : "");
+  renderArr();
+  for(const a of ARR) if(a.id) arrOpciones(a.id);
+}
+
+async function probarArr(i){
+  const f = filaArr(i);
+  if(!f || !f.url){ toast("Falta la URL", "err"); return; }
+  const d = await post("/api/arr/test", {id: f.id, url: f.url, api_key: f.api_key});
+  if(d.ok){
+    toast(`${d.app} ${d.version} · responde correctamente`);
+    if(!f.id){ toast("Pulsa «Guardar instancias» para conservarla", "warn"); }
+  } else {
+    toast(d.detalle || "no responde", "err");
+  }
+}
+
+function quitarArr(i){
+  ARR.splice(i, 1);
+  renderArr();
+}
+
+async function pedirArr(kind, term, year){
+  const tipo = kind === "movie" ? "radarr" : "sonarr";
+  const insts = ARR.filter(a => a.kind === tipo && a.id);
+  if(!insts.length){
+    toast(`No hay ninguna instancia de ${ARR_KIND[tipo]} en Ajustes → Descargas.`, "err");
+    return;
+  }
+  window.__pedido = {kind, term: (term || "").trim(), year: year || 0};
+  $("#mdTitle").textContent = kind === "movie" ? "Pedir a Radarr" : "Pedir a Sonarr";
+  $("#mdText").innerHTML = `
+    <label class="dim" style="font-size:11.5px">Instancia</label>
+    <select id="arrPick" style="width:100%;margin:0 0 10px">
+      ${insts.map(a=>`<option value="${a.id}">${esc(a.nombre)} · ${esc(a.url)}</option>`).join("")}
+    </select>
+    <label class="dim" style="font-size:11.5px">Buscar</label>
+    <div class="row" style="margin:0 0 10px">
+      <input id="arrTerm" value="${esc(term || "")}" style="flex:1" placeholder="título">
+      <button onclick="buscarArr()">Buscar</button>
+    </div>
+    <div id="arrHits" class="dim" style="font-size:12px">Pulsa «Buscar» para ver candidatos.</div>`;
+  $("#mdActions").innerHTML = "";
+  const cerrar = document.createElement("button");
+  cerrar.textContent = "Cerrar";
+  cerrar.onclick = ()=> $("#modal").classList.remove("show");
+  $("#mdActions").appendChild(cerrar);
+  $("#modal").classList.add("show");
+  if(window.__pedido.term) buscarArr();
+}
+
+async function buscarArr(){
+  const id = $("#arrPick").value;
+  const term = $("#arrTerm").value.trim();
+  if(!term) return;
+  $("#arrHits").innerHTML = "buscando…";
+  const d = await post("/api/arr/lookup", {id, term});
+  if(!d.ok){ $("#arrHits").textContent = d.detalle || "no se pudo buscar"; return; }
+  if(!d.items.length){ $("#arrHits").textContent = "Sin coincidencias en esa instancia."; return; }
+  window.__hits = d.items;
+  $("#arrHits").innerHTML = d.items.map((c,i)=>`<div class="hit">
+    ${c.poster?`<img src="${esc(c.poster)}" alt="" onerror="this.style.display='none'">`:""}
+    <div class="hit-i">
+      <b>${esc(c.title)}</b> <span class="dim">${c.year || ""}</span>
+      ${c.already?`<span class="tag">ya está</span>`:""}
+      ${c.kind === "series" ? `<div class="seasons">${(c.seasons||[]).map(x=>
+        `<label><input type="checkbox" class="ss" value="${x}" checked> T${x}</label>`).join("")}
+        </div>` : ""}
+    </div>
+    ${c.already? "" : `<button class="primary" onclick="encargarArr(${i})">Pedir</button>`}
+  </div>`).join("");
+}
+
+async function encargarArr(i){
+  const c = window.__hits[i];
+  const fila = $$("#arrHits .hit")[i];
+  const seasons = c.kind === "series"
+    ? [...fila.querySelectorAll(".ss:checked")].map(x=>+x.value) : null;
+  if(c.kind === "series" && (!seasons || !seasons.length)){
+    toast("Marca al menos una temporada", "err"); return;
+  }
+  const boton = fila.querySelector("button");
+  if(boton) boton.disabled = true;
+  const cand = {title: c.title, year: c.year, tmdb: c.tmdb, tvdb: c.tvdb, kind: c.kind};
+  const d = await post("/api/arr/request", {id: $("#arrPick").value, candidate: cand, seasons});
+  if(!d.ok){
+    if(boton) boton.disabled = false;
+    toast(d.detalle || "no se pudo encargar", "err");
+    return;
+  }
+  toast(`${c.title} encargado · etiqueta «es» · búsqueda lanzada`);
+  $("#modal").classList.remove("show");
+}
+
 async function openRescrape(){
   const id = +$("#libSel").value;
   const nombre = id ? $("#libSel").selectedOptions[0].textContent : "";

@@ -342,7 +342,54 @@ Si una dirección redirige a otra (por ejemplo de `http` a `https`, o a otro pue
 prueba lo dice con la dirección exacta a la que apunta, en vez de devolver un 401 sin
 explicación.
 
-## 15. Revisión asistida
+## 15. Descargas con Radarr y Sonarr
+
+Sirve para **encargar** una película o una serie que no tengas en la biblioteca: el programa la da
+de alta en tu Radarr/Sonarr con la etiqueta `es` y lanza la búsqueda.
+
+### Dónde está la API Key
+
+| Programa | Ruta |
+|---|---|
+| **Radarr** | *Settings → General → Security → API Key* (al final de la página) |
+| **Sonarr** | *Settings → General → Security → API Key* |
+
+También aparece en el fichero `config.xml` de cada contenedor, dentro de la etiqueta `<ApiKey>`.
+
+### Dar de alta una instancia
+
+**Ajustes → Descargas · Radarr y Sonarr → Añadir instancia**. Por cada una:
+
+| Campo | Ejemplo |
+|---|---|
+| Tipo | Radarr o Sonarr |
+| Nombre | `Adultos`, `Infantil`… (el que quieras, solo para identificarla) |
+| URL | `http://192.168.1.10:7878` (sin barra final) |
+| API Key | la de 32 caracteres |
+
+Pulsa **Probar** para comprobar que responde y **Guardar instancias**. Al guardar, el programa lee
+los perfiles de calidad y las carpetas raíz de esa instancia: elige un **perfil 1080p** y una
+**carpeta**. Se pueden tener varias instancias del mismo tipo (por ejemplo dos Radarr, uno para
+adultos y otro para infantil).
+
+### El español
+
+Radarr y Sonarr **no tienen un campo de idioma**: el castellano se garantiza con *Custom Formats*
+dentro del perfil de calidad. El programa añade siempre la **etiqueta `es`** al título, pero si
+quieres asegurar el idioma, usa un perfil que filtre Castellano.
+
+### Cómo se encarga
+
+1. Busca en la biblioteca algo que no tengas: aparece **«Pedir película a Radarr»** y
+   **«Pedir serie a Sonarr»**.
+2. O entra en la ficha de un actor y pulsa **Pedir** en cualquier título de su filmografía que no
+   esté en tu biblioteca.
+3. Elige la instancia, revisa los candidatos y, en series, marca las temporadas (todas por defecto).
+4. **Pedir** → se da de alta y se lanza la búsqueda automática.
+
+Cada encargo queda registrado en **Historial** con el título, la instancia y el resultado.
+
+## 16. Revisión asistida
 
 Pestaña **Revisar**. Agrupa todo lo que está en revisión o sin coincidencia **por título**, no
 por fichero: *Tom and Jerry · 116 ficheros · sin temporada*. Cada fila ofrece cuatro acciones:
@@ -354,7 +401,7 @@ por fichero: *Tom and Jerry · 116 ficheros · sin temporada*. Cada fila ofrece 
 | **Renumerar** | Numera los ficheros del grupo del 1 en adelante |
 | **Excluir** | Saca el título completo del catálogo |
 
-## 16. Huecos e integridad
+## 17. Huecos e integridad
 
 **Series incompletas**: episodios que el proveedor tiene y tú no, con `presentes/esperados` y
 porcentaje. Sirve para decidir si buscar lo que falta o dar la serie por cerrada.
@@ -363,13 +410,13 @@ porcentaje. Sirve para decidir si buscar lo que falta o dar la serie por cerrada
 vídeo, duración inferior a un minuto o ilegibles. El informe queda guardado con su fecha y se
 puede repetir cuando quieras.
 
-## 17. Subtítulos
+## 18. Subtítulos
 
 Con una clave de **OpenSubtitles** en Ajustes —y usuario y contraseña si vas a descargar, porque
 la API los exige— cada ficha muestra un botón **Subtítulos** que busca en español y guarda
 `<nombre>.es.srt` junto al vídeo. Si falta la clave, el aviso lo dice en vez de fallar en silencio.
 
-## 18. Mantenimiento
+## 19. Mantenimiento
 
 - **Patrones de exclusión**: una expresión regular por línea; lo que case no se escanea. Útil
   para `(?i)/sample/`, `\.iso$`, `(?i)trailers/`.
@@ -380,7 +427,7 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
-## 19. API rápida
+## 20. API rápida
 
 ```bash
 # estado y contadores

@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.4.0 — 2026-11-29
+
+### Novedades
+- **Conexión con Radarr y Sonarr**: varias instancias por programa, con nombre, URL y API Key.
+  Al guardar se leen sus perfiles de calidad y carpetas raíz para elegir uno de cada.
+- **Encargar títulos que no están en la biblioteca**: botones en la búsqueda sin resultados y en la
+  filmografía de cada actor. Da de alta el título con la etiqueta `es` y lanza la búsqueda 1080p.
+  En series se eligen las temporadas (todas por defecto).
+- Cada petición queda registrada en el Historial.
+- Manual: apartado nuevo con dónde se obtiene la API Key de cada programa.
+
 ## 3.3.1 — 2026-11-29
 
 ### Correcciones

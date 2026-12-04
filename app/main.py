@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import config, jobs, match, netbrowse, parse, plan, scan, servers, subtitles, template, tools
+from . import arr, config, jobs, match, netbrowse, parse, plan, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -1202,6 +1202,82 @@ def _state_of(fila) -> str:
         if datos.get("episode_overview") or datos.get("episode_airdate"):
             return "scrapeado"
     return estado
+
+
+# ------------------------------------------------------- Radarr / Sonarr
+@app.get("/api/arr")
+def arr_list():
+    return {"items": arr.load()}
+
+
+@app.post("/api/arr")
+async def arr_save(request: Request):
+    body = await request.json()
+    items = body.get("items") or []
+    pruebas = []
+    for item in items:
+        if (item.get("url") or "").strip() and (item.get("api_key") or "").strip():
+            inst = {"url": item["url"].strip().rstrip("/"), "api_key": item["api_key"].strip()}
+            pruebas.append({"nombre": item.get("nombre"), **arr.test(inst)})
+    return {"ok": True, "items": arr.save(items), "pruebas": pruebas}
+
+
+@app.post("/api/arr/test")
+async def arr_test(request: Request):
+    body = await request.json()
+    inst = arr.get(body.get("id")) if body.get("id") else None
+    if not inst:
+        inst = {"url": (body.get("url") or "").rstrip("/"), "api_key": body.get("api_key") or ""}
+    if not inst.get("url") or not inst.get("api_key"):
+        return {"ok": False, "detalle": "faltan URL o clave"}
+    return arr.test(inst)
+
+
+@app.get("/api/arr/{inst_id}/options")
+def arr_options(inst_id: str):
+    inst = arr.get(inst_id)
+    if not inst:
+        return {"ok": False, "detalle": "instancia desconocida"}
+    return arr.options(inst)
+
+
+@app.post("/api/arr/lookup")
+async def arr_lookup(request: Request):
+    body = await request.json()
+    inst = arr.get(body.get("id"))
+    if not inst:
+        return {"ok": False, "detalle": "instancia desconocida"}
+    term = (body.get("term") or "").strip()
+    if not term:
+        return {"ok": True, "items": []}
+    return {"ok": True, "items": arr.lookup(inst, term)}
+
+
+@app.post("/api/arr/request")
+async def arr_request(request: Request):
+    body = await request.json()
+    inst = arr.get(body.get("id"))
+    if not inst:
+        return {"ok": False, "detalle": "instancia desconocida"}
+    cand = body.get("candidate") or {}
+    if not cand.get("title"):
+        return {"ok": False, "detalle": "falta el título"}
+    temporadas = body.get("seasons")
+    if temporadas is not None:
+        try:
+            temporadas = [int(x) for x in temporadas]
+        except (TypeError, ValueError):
+            temporadas = None
+    resultado = arr.request(inst, cand, temporadas)
+    with config.connect(busy=3000) as conn:
+        conn.execute(
+            "INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
+            (time.time(), "peticion",
+             f"{cand.get('title')} ({cand.get('year') or 's/a'})",
+             f"{inst.get('nombre')} · {inst['kind']}",
+             "ok" if resultado.get("ok") else "error",
+             json.dumps({**resultado, "seasons": temporadas}, ensure_ascii=False)))
+    return resultado
 
 
 @app.get("/api/person/{pid}")
