@@ -1,4 +1,6 @@
 /* ===== Sistema de atmósferas (portado de Pulse Core) ===== */
+/* el bloque aurora es la base universal: el resto de atmósferas solo matiza */
+:root,
 :root[data-atmosphere="aurora"]{
   --bg: #050810;
   --bg-base: #050810;

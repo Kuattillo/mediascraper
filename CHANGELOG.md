@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.3.1 — 2026-11-29
+
+### Correcciones
+- **Los colores de estado desaparecían en todas las atmósferas salvo Aurora.** Al portar el sistema
+  de temas de Pulse Core, el bloque base de tokens (verde/ámbar/azul/rosa/gris de los puntos de
+  estado) quedó asociado solo a `aurora`; en seda, obsidiana, negro, grafito, medianoche, esmeralda
+  y violeta esas variables quedaban sin definir y los puntos salían transparentes. La base vuelve a
+  ser universal y el resto de atmósferas solo matiza.
+- Causa original de fondo: desde la 1.9.2 el estado «faltan episodios» referenciaba la variable
+  `--warn`, que nunca estuvo definida.
+
 ## 3.3.0 — 2026-11-29
 
 ### Novedades
