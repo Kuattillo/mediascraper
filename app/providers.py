@@ -296,6 +296,48 @@ class Providers:
         res.extrafanart = imgs.get("extras") or []
         return res
 
+    def person(self, tmdb_id: str) -> dict | None:
+        """Ficha de una persona: biografía y filmografía combinada."""
+        if not self.tmdb_key or not tmdb_id:
+            return None
+        data = self._get(f"{TMDB}/person/{tmdb_id}",
+                         params={**self._tmdb_lang_params(config.LANG),
+                                 "append_to_response": "combined_credits"})
+        if not data:
+            return None
+        vistos: set = set()
+        credits = []
+        for item in (data.get("combined_credits") or {}).get("cast", []):
+            tipo = item.get("media_type")
+            if tipo == "tv":
+                titulo = item.get("name"); anyo = item.get("first_air_date")
+            elif tipo == "movie":
+                titulo = item.get("title"); anyo = item.get("release_date")
+            else:
+                continue
+            clave = f"{tipo}|{item.get('id')}"
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            credits.append({
+                "id": item.get("id"),
+                "kind": "series" if tipo == "tv" else "movie",
+                "title": titulo or item.get("original_name") or item.get("original_title") or "",
+                "year": (anyo or "")[:4] or None,
+                "character": item.get("character") or "",
+            })
+        credits.sort(key=lambda c: (c["year"] is None, c["year"] or ""), reverse=True)
+        return {
+            "id": tmdb_id,
+            "name": data.get("name"),
+            "photo": (IMG + data["profile_path"] if data.get("profile_path") else None),
+            "biography": data.get("biography"),
+            "birthday": data.get("birthday"),
+            "deathday": data.get("deathday"),
+            "birthplace": data.get("place_of_birth"),
+            "credits": credits,
+        }
+
     def tmdb_episodes(self, series: Result, season: int) -> list[dict]:
         if not self.tmdb_key:
             return []
@@ -819,6 +861,7 @@ class Providers:
     @staticmethod
     def _person(item: dict) -> dict:
         return {
+            "id": item.get("id"),
             "name": item.get("name") or item.get("original_name") or "",
             "character": item.get("character") or "",
             "photo": (f"https://image.tmdb.org/t/p/w185{item['profile_path']}"
@@ -835,7 +878,7 @@ class Providers:
         cast = []
         for p_ in (agg.get("cast") or [])[:24]:
             roles = p_.get("roles") or []
-            cast.append({"name": p_.get("name") or "",
+            cast.append({"id": p_.get("id"), "name": p_.get("name") or "",
                          "character": ", ".join(r.get("character") or "" for r in roles[:2]),
                          "episodes": p_.get("total_episode_count"),
                          "photo": (f"https://image.tmdb.org/t/p/w185{p_['profile_path']}"

@@ -311,7 +311,7 @@
   --campo-fondo: var(--bg-input); --campo-texto: var(--text);
   --campo-borde: var(--border-specular);
   --peligro: var(--danger); --peligro-suave: color-mix(in srgb, var(--danger) 18%, transparent);
-  --aviso: var(--warning);  --aviso-suave: color-mix(in srgb, var(--warning) 18%, transparent);
+  --aviso: var(--warning);  --warn: var(--warning);  --aviso-suave: color-mix(in srgb, var(--warning) 18%, transparent);
   --info: var(--download-color); --info-suave: color-mix(in srgb, var(--download-color) 16%, transparent);
   --ok: var(--upload-color); --ok-suave: color-mix(in srgb, var(--upload-color) 16%, transparent);
   --violeta: #a78bfa; --violeta-suave: color-mix(in srgb, #a78bfa 16%, transparent);
@@ -483,3 +483,21 @@ body::after{
 }
 body.no-ambient::before, body.no-ambient::after{opacity:.18}
 @media (prefers-reduced-motion: reduce){ body::after{animation:none} }
+
+/* =====================  Ficha de persona  ===================== */
+.box-close{position:absolute;top:12px;right:12px;z-index:3;width:34px;height:34px;padding:0;
+  display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--texto-2);
+  background:color-mix(in srgb,var(--superficie) 80%,transparent);border:1px solid var(--borde);cursor:pointer}
+.box-close:hover{color:var(--texto)}
+.credits{display:flex;flex-direction:column;gap:4px;max-height:44vh;overflow:auto}
+.credit{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:9px;
+  border:1px solid transparent;font-size:12.5px}
+.credit.on{background:color-mix(in srgb,var(--ok) 12%,transparent);
+  border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.credit .ck{font-size:9.5px;font-weight:700;letter-spacing:.05em;color:var(--texto-3);
+  border:1px solid var(--borde);border-radius:5px;padding:1px 6px;flex:none}
+.credit b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.credit .cy{color:var(--texto-3);flex:none;font-size:11.5px}
+.credit .cc{color:var(--texto-3);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.credit .tag{margin-left:auto;flex:none;font-size:10px;color:var(--ok);font-weight:600}
+.side-meta.aviso{color:var(--warning)}

@@ -208,7 +208,8 @@ tr:hover td{background:var(--fondo-alt)}
        padding:16px;box-shadow:var(--sombra);margin-bottom:16px}
 .card2 h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-3);margin-bottom:12px}
 .cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.person{text-align:center}
+.person{text-align:center;cursor:pointer;border-radius:12px;padding:6px 2px;transition:background .15s}
+.person:hover{background:color-mix(in srgb,var(--acento) 12%,transparent)}
 .person img,.person .ph{width:74px;height:74px;border-radius:50%;object-fit:cover;background:var(--gris-suave);
       border:1px solid var(--borde);display:flex;align-items:center;justify-content:center;
       color:var(--texto-3);font-size:22px;margin:0 auto 6px}
@@ -260,8 +261,11 @@ tr:hover td{background:var(--fondo-alt)}
 .spin{width:13px;height:13px;border:2px solid var(--borde);border-top-color:var(--acento);
       border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.closeX{position:fixed;top:14px;right:20px;z-index:80;font-size:22px;line-height:1;padding:6px 12px;
-        border-radius:999px;background:var(--superficie);border:1px solid var(--borde)}
+.closeX{position:fixed;top:14px;right:20px;z-index:80;width:40px;height:40px;padding:0;
+        display:flex;align-items:center;justify-content:center;color:var(--texto-2);
+        border-radius:50%;background:var(--superficie);border:1px solid var(--borde);
+        cursor:pointer;transition:color .15s,transform .15s}
+.closeX:hover{color:var(--texto);transform:translateX(-2px)}
 .lightbox{position:fixed;inset:0;z-index:95;background:color-mix(in srgb,#000 78%,transparent);
    display:none;align-items:center;justify-content:center;padding:26px;backdrop-filter:blur(3px)}
 .lightbox.show{display:flex}
@@ -437,7 +441,6 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 </aside>
 
 <header>
-  <span id="verPill" class="pill" title="Versión instalada">—</span>
   <span id="keyPill" class="pill">TMDB</span>
   <div class="spacer"></div>
   <button id="btnScan">Escanear</button>
@@ -790,7 +793,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 </div>
 
 <div class="sheet" id="sheet">
-  <button class="closeX" onclick="closeSheet()">×</button>
+  <button class="closeX" onclick="closeSheet()" title="Volver a la biblioteca">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
   <div id="sheetBody"></div>
 </div>
 
@@ -808,6 +814,16 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
 <div class="eppanel" id="epPanel">
   <div class="box"><div id="epBody"></div></div>
+</div>
+
+<div class="eppanel" id="personPanel">
+  <div class="box">
+    <button class="box-close" onclick="$('#personPanel').classList.remove('on')" title="Cerrar">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div id="personBody"></div>
+  </div>
 </div>
 
 <div class="progress" id="progress"><div class="spin"></div><span id="progressText">trabajando…</span></div>
@@ -948,22 +964,19 @@ async function refreshStatus(){
 }
 let VER = {version: "", ultima: null, actualizado: true, consultado: false};
 async function pintarVersion(){
-  const chip = $("#verPill");
   const lateral = $("#sideVer");
-  if(lateral) lateral.textContent = STATUS.version ? "versión " + STATUS.version : "";
-  if(!chip) return;
-  chip.textContent = "v" + (STATUS.version || "?");
-  chip.className = "pill";
+  if(lateral){
+    lateral.textContent = STATUS.version ? "versión " + STATUS.version : "";
+    lateral.classList.remove("aviso");
+  }
   if(VER.consultado) return;
   VER.consultado = true;
   try {
     VER = {...VER, ...(await api("/api/version")), consultado: true};
-    if(VER.ultima && !VER.actualizado){
-      chip.textContent = `v${VER.version} → ${VER.ultima}`;
-      chip.className = "pill warn";
-      chip.title = `Hay una versión más reciente (${VER.ultima}). Actualiza el contenedor desde Dockhand.`;
-    } else if(VER.ultima){
-      chip.title = `Última versión (${VER.version})`;
+    if(VER.ultima && !VER.actualizado && lateral){
+      lateral.textContent = `versión ${VER.version} · hay la ${VER.ultima}`;
+      lateral.classList.add("aviso");
+      lateral.title = "Hay una versión más reciente. Actualiza el contenedor desde Dockhand.";
     }
   } catch(e){ /* sin red: se queda la versión local */ }
 }
@@ -1260,6 +1273,41 @@ async function openEpisode(id){
 }
 function closeEpisode(){ $("#epPanel").classList.remove("on"); }
 
+async function openPerson(id, nombre){
+  $("#personPanel").classList.add("on");
+  $("#personBody").innerHTML = `<div class="epbody dim">cargando ${esc(nombre)}…</div>`;
+  const d = await api(`/api/person/${id}`);
+  if(!d.ok){ $("#personBody").innerHTML = `<div class="epbody dim">${esc(d.detail || "no disponible")}</div>`; return; }
+  const bio = (d.biography || "").replace(/\s+$/,"").slice(0, 1100);
+  const fechas = [d.birthday, d.deathday].filter(Boolean).join(" – ");
+  const fila = c => `<div class="credit${c.en_biblioteca ? " on" : ""}" title="${c.en_biblioteca ? "Está en tu biblioteca" : ""}">
+    <span class="ck">${c.kind === "movie" ? "PELI" : "SERIE"}</span>
+    <b>${esc(c.title)}</b>${c.year ? `<span class="cy">${esc(c.year)}</span>` : ""}
+    ${c.character ? `<span class="cc dim">${esc(c.character)}</span>` : ""}
+    ${c.en_biblioteca ? `<span class="tag">en biblioteca</span>` : ""}</div>`;
+  const series = (d.credits || []).filter(c => c.kind === "series");
+  const pelis = (d.credits || []).filter(c => c.kind === "movie");
+  $("#personBody").innerHTML = `
+    <div class="epbody">
+      <div style="display:flex;gap:18px;align-items:flex-start">
+        ${d.photo ? `<img src="${esc(d.photo)}" alt="" style="width:116px;height:116px;border-radius:14px;object-fit:cover;flex:none">` : ""}
+        <div style="min-width:0">
+          <h3 style="font-size:22px;margin:0 0 4px">${esc(d.name)}</h3>
+          ${d.birthplace ? `<div class="dim">${esc(d.birthplace)}</div>` : ""}
+          ${fechas ? `<div class="dim">${esc(fechas)}</div>` : ""}
+          ${bio ? `<p style="margin-top:12px;color:var(--texto-2);font-size:13px">${esc(bio)}</p>` : ""}
+        </div>
+      </div>
+      <h4 style="margin:18px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--texto-3)">
+        Series (${series.length})</h4>
+      <div class="credits">${series.map(fila).join("") || '<span class="dim">sin series</span>'}</div>
+      <h4 style="margin:16px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--texto-3)">
+        Películas (${pelis.length})</h4>
+      <div class="credits">${pelis.map(fila).join("") || '<span class="dim">sin películas</span>'}</div>
+    </div>`;
+}
+
+
 async function checkTitle(id){
   const d = await post(`/api/files/${id}/check`, {});
   if(!d.ok){ return toast(d.detail, "err"); }
@@ -1354,7 +1402,7 @@ function renderSheet(d){
         <div class="card2"><h3>Argumento</h3>
           <p style="margin:0;font-size:13.5px;line-height:1.65">${esc(det.overview || p.overview || 'Sin sinopsis disponible.')}</p></div>
         ${(det.cast||[]).length?`<div class="card2"><h3>Reparto</h3><div class="cast">
-          ${det.cast.map(c=>`<div class="person">
+          ${det.cast.map(c=>`<div class="person" ${c.id?`onclick="openPerson(${c.id}, '${esc(c.name).replace(/\'/g, "\\'")}')" title="Ver ficha y filmografía"`:''}>
             ${c.photo?`<img loading="lazy" src="${esc(c.photo)}" onerror="this.style.display='none'">`:`<div class="ph">${esc((c.name||'?')[0])}</div>`}
             <b>${esc(c.name)}</b><span>${esc(c.character||'')}</span></div>`).join("")}</div></div>`:''}
         <div class="card2"><h3>Equipo y producción</h3>

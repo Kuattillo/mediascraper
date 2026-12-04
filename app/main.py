@@ -1204,6 +1204,29 @@ def _state_of(fila) -> str:
     return estado
 
 
+@app.get("/api/person/{pid}")
+def person_sheet(pid: int):
+    """Ficha de una persona: biografía, filmografía y presencia en la biblioteca."""
+    from .providers import Providers
+    prov = Providers()
+    datos = prov.person(str(pid))
+    if not datos:
+        return {"ok": False, "detail": "no se encontró a esa persona"}
+    # ids de TMDB presentes en la biblioteca, para marcar cada título
+    con_bib = set()
+    with config.connect(busy=3000) as conn:
+        for r in conn.execute("SELECT payload FROM files WHERE payload IS NOT NULL"):
+            try:
+                ids = json.loads(r["payload"] or "{}").get("ids") or {}
+                if ids.get("tmdb"):
+                    con_bib.add(str(ids["tmdb"]))
+            except ValueError:
+                continue
+    for c in datos["credits"]:
+        c["en_biblioteca"] = str(c["id"]) in con_bib
+    return {"ok": True, **datos}
+
+
 @app.get("/api/title/{file_id}")
 def title_sheet(file_id: int, force: int = 0):
     """Ficha completa: datos, reparto, equipo y estado de cada episodio."""

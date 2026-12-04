@@ -1,5 +1,19 @@
 # Cambios
 
+## 3.3.0 — 2026-11-29
+
+### Novedades
+- **Fichas de personas**: al pulsar un actor o actriz del reparto se abre su ficha con biografía,
+  nacimiento y **filmografía completa**, separada en series y películas, marcando las que ya están
+  en tu biblioteca.
+
+### Correcciones
+- **Leyenda de estado restaurada**: la variable de color del estado «faltan episodios» se perdió
+  en el portado de las atmósferas; el punto salía transparente. Ahora verde/ámbar/azul/rosa/gris.
+- La **versión ya no se repite** en la cabecera (junto a Escanear/Identificar/Planificar): queda
+  solo en la barra lateral, y ahí avisa también cuando hay actualización disponible.
+- El botón de cierre de la ficha usa ahora una **flecha de volver** correctamente centrada.
+
 ## 3.2.3 — 2026-11-29
 
 ### Correcciones
