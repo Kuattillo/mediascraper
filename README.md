@@ -253,6 +253,13 @@ El repositorio se mantiene desde una clave SSH de despliegue con permiso de escr
 (*Settings → Deploy keys → Allow write access*). No depende de tokens personales ni de la
 doble verificación de la cuenta.
 
+## Contacto
+
+¿Dudas, fallos o sugerencias? Escríbeme por cualquiera de estas vías:
+
+[![Telegram](https://img.shields.io/badge/Telegram-%40Kuatto-26A5E4?logo=telegram&logoColor=white)](https://t.me/Kuatto)
+[![Email](https://img.shields.io/badge/Email-kuatto%40gmail.com-EA4335?logo=gmail&logoColor=white)](mailto:kuatto@gmail.com)
+
 ## Créditos
 
 Este proyecto ha sido **desarrollado mediante Hermes Agent y DeepSeek** siguiendo la metodología
