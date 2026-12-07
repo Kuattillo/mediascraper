@@ -342,7 +342,9 @@ body.hasjobs main,body.hasjobs header{margin-right:312px}
 .dot-legend{display:inline-flex;align-items:center;gap:5px;color:var(--texto-2)}
 .dot-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .mcard .estado{display:inline-block;width:8px;height:8px;border-radius:50%;
-   margin-right:5px;vertical-align:middle}
+   margin-right:3px;vertical-align:middle}
+.mcard .estado2{display:inline-block;width:8px;height:8px;border-radius:50%;
+   margin-right:5px;vertical-align:middle;opacity:.95}
 /* globo de información */
 .tip{position:fixed;z-index:200;max-width:260px;background:var(--superficie);
    border:1px solid var(--borde);border-left:3px solid var(--acento);border-radius:8px;
@@ -517,13 +519,15 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <button id="btnRenameLib" class="danger" data-ren
                 title="Renombra los ficheros ya planificados de la ubicación elegida, según la plantilla de Ajustes.">Ejecutar plan</button>
       </div>
-      <div class="filters" id="legend" style="border-bottom:none;font-size:11.5px">
-        <span class="dim">Series:</span>
-        <span class="dot-legend"><i style="background:var(--ok)"></i>completa</span>
-        <span class="dot-legend"><i style="background:var(--warn)"></i>faltan episodios</span>
-        <span class="dot-legend"><i style="background:var(--info)"></i>en emisión</span>
-        <span class="dot-legend"><i style="background:var(--peligro)"></i>faltan y está finalizada</span>
-        <span class="dot-legend"><i style="background:var(--texto-3)"></i>sin datos</span>
+      <div class="filters" id="legend" style="border-bottom:none;font-size:11.5px;gap:14px">
+        <span class="dim">Episodios:</span>
+        <span class="dot-legend"><i style="background:var(--ok)"></i>Completa</span>
+        <span class="dot-legend"><i style="background:var(--warn)"></i>Faltan episodios</span>
+        <span class="dot-legend"><i style="background:var(--texto-3)"></i>Sin datos</span>
+        <span class="dim" style="margin-left:14px">Serie:</span>
+        <span class="dot-legend"><i style="background:var(--info)"></i>En emisión</span>
+        <span class="dot-legend"><i style="background:var(--peligro)"></i>Finalizada</span>
+        <span class="dim" style="margin-left:auto">Dos puntos: episodios y estado</span>
       </div>
       <div id="libGrid" class="grid"></div>
       <div class="filters" style="border-top:1px solid var(--borde);border-bottom:none">
@@ -1005,8 +1009,9 @@ async function refreshStatus(){
     ["Identificados", (c.matched||0)+(c.planned||0)+(c.ok||0)+(c.applied||0)],
     ["Planificados", c.planned||0], ["Renombrados", c.applied||0],
     ["Revisión", (c.review||0)+(c.conflict||0)],
-    ["Sin match", (c.unmatched||0)+(c.error||0)], ["Duplicados", c.duplicate||0],
-  ].map(([k,v])=>`<div class="stat"><b>${v.toLocaleString("es-ES")}</b><span>${k}</span></div>`).join("");
+    ["Sin match", (c.unmatched||0)+(c.error||0)],
+    ["Duplicados", (STATUS.duplicados||{}).titulos || 0],
+  ].map(([k,v])=>`<div class="stat" ${k==="Duplicados"?`title="Títulos con copia en otra ubicación · ${(STATUS.duplicados||{}).ficheros||0} ficheros en total"`:''}><b>${v.toLocaleString("es-ES")}</b><span>${k}</span></div>`).join("");
   const k = $("#keyPill");
   const falta = !STATUS.keys.tmdb;
   k.style.display = falta ? "" : "none";
@@ -1133,13 +1138,19 @@ async function loadLibrary(){
     const sub = (i.kind==='series')
       ? `${i.files} ep${i.esperados?` de ${i.esperados}`:''}${(i.seasons||[]).length?` · T${i.seasons.join(',')}`:''}`
       : (i.kind==='music' ? `${i.files} pista${i.files>1?'s':''}` : i.library);
-    let color = null, tituloEstado = "";
+    let color = null, colorEmision = null, tituloEstado = "";
     if (i.kind === 'series') {
+      // punto 1: estado de los episodios
       color = i.completa === null ? 'var(--texto-3)'
-            : (i.completa ? 'var(--ok)' : (i.finalizada ? 'var(--peligro)' : 'var(--warn)'));
-      tituloEstado = i.completa === null ? 'Sin datos del proveedor'
-        : ((i.completa ? 'Completa' : `Faltan ${i.faltan} episodios`)
-           + (i.finalizada === null ? '' : (i.finalizada ? ' · finalizada' : ' · en emisión')));
+            : (i.completa ? 'var(--ok)' : 'var(--warn)');
+      // punto 2: estado de emisión de la serie
+      colorEmision = i.finalizada === null ? null
+            : (i.finalizada ? 'var(--peligro)' : 'var(--info)');
+      const episodios = i.completa === null ? 'sin datos de episodios'
+            : (i.completa ? 'completa' : `faltan ${i.faltan} episodios`);
+      const emision = i.finalizada === null ? '' :
+            (i.finalizada ? ' · serie finalizada' : ' · en emisión');
+      tituloEstado = episodios + emision;
     }
     return `<div class="mcard" data-letter="${i.letter}" onclick="openSheet(${i.id})">
       <div class="sh">
@@ -1148,7 +1159,7 @@ async function loadLibrary(){
         ${i.has_poster?'':'<span class="noartflag">SIN CARTEL</span>'}
         <input type="checkbox" class="pick" data-id="${i.id}" onclick="event.stopPropagation();togglePick(${i.id},this.checked)" ${SEL.has(i.id)?'checked':''}>
       </div>
-      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}</div></div>
+      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${colorEmision?`<i class="estado2" style="background:${colorEmision}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}</div></div>
     </div>`;
   }).join("");
 }

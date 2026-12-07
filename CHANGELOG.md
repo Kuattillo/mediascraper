@@ -1,5 +1,19 @@
 # Cambios
 
+## 3.7.0 — 2026-11-29
+
+### Biblioteca
+- **Leyenda en dos grupos**: «Episodios: Completa · Faltan episodios · Sin datos» y
+  «Serie: En emisión · Finalizada», con las iniciales en mayúscula.
+- **Dos indicadores por serie**: un punto para el estado de los episodios y otro para el de emisión,
+  porque ambos son independientes (una serie puede estar completa y finalizada, o en emisión y
+  aún con capítulos por llegar).
+
+### Correcciones
+- **Contador de duplicados**: marcaba ficheros, no títulos, y sumaba las pistas de música aunque
+  estuviera desactivada (11.537 en su mayoría eran canciones). Ahora cuenta **títulos** y excluye
+  la música desactivada; el detalle de ficheros queda en el globo del indicador.
+
 ## 3.6.4 — 2026-11-29
 
 ### Biblioteca

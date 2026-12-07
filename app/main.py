@@ -23,6 +23,21 @@ APP_DIR = Path(__file__).parent
 _stop = threading.Event()
 
 
+def _duplicados_resumen() -> dict:
+    """Duplicados como número de títulos (no de ficheros) y su detalle."""
+    where = "status='duplicate' AND media_key IS NOT NULL"
+    params: list = []
+    if config.get_setting("music_enabled", "1") != "1":
+        ids = [l["id"] for l in config.libraries() if l["kind"] != "music"]
+        where += f" AND root_id IN ({','.join('?' * len(ids))})" if ids else " AND root_id = -1"
+        params += ids
+    with config.connect(busy=2000) as conn:
+        fila = conn.execute(
+            f"SELECT COUNT(DISTINCT media_key) t, COUNT(*) f FROM files WHERE {where}",
+            params).fetchone()
+    return {"titulos": fila["t"] or 0, "ficheros": fila["f"] or 0}
+
+
 def _librerias_con_titulos() -> list[dict]:
     """Bibliotecas con el número de títulos que tiene cada una (para el selector)."""
     libs = config.libraries()
@@ -346,6 +361,7 @@ def status():
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
         "auto": config.get_setting("auto", "1") == "1",
         "libraries": _librerias_con_titulos(),
+        "duplicados": _duplicados_resumen(),
         "version": config.version(),
     }
 
