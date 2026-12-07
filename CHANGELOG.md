@@ -1,5 +1,25 @@
 # Cambios
 
+## 3.5.0 — 2026-11-29
+
+### Biblioteca
+- **Cabecera reorganizada**: primero el tipo (`Todo · Películas · Series`), después la audiencia
+  (`Adulto · Infantil`) y luego el desplegable de ubicaciones, que **solo lista las que encajan**
+  con ambas y muestra cuántos títulos tiene cada una.
+- **Refrescar biblioteca**: escanea, identifica y scrapea lo nuevo en *todas* las bibliotecas,
+  sin atender a los filtros.
+- **Actualizar esta ubicación**: lo mismo, pero solo en la elegida. Se desactiva mientras el
+  desplegable esté en «Todas».
+- Se mantienen «Artwork faltante», «Re-scrapear episodios» y «Revisar integridad». «Ejecutar plan»
+  aparece solo si el renombrado está activo.
+- Todos los botones con globo de información al segundo.
+
+### Correcciones
+- **Renombrado desactivado**: además de la pestaña Plan, se ocultan el botón del plan, la barra de
+  selección y las plantillas de Ajustes. Vuelven al marcar la casilla.
+- Las casillas **«Bibliotecas de música»** y **«Renombrado»** describían lo contrario de lo que
+  hacen (hablaban de «desactivar» cuando marcarlas activa). Textos corregidos.
+
 ## 3.4.0 — 2026-11-29
 
 ### Novedades

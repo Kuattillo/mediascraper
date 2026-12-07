@@ -518,3 +518,18 @@ button.mini:hover{background:color-mix(in srgb,var(--primary) 22%,transparent)}
 .hit-i .tag{font-size:10px;color:var(--ok);font-weight:600;margin-left:6px}
 .hit .seasons{display:flex;flex-wrap:wrap;gap:8px;margin-top:5px;font-size:11px;color:var(--texto-2)}
 .hit .seasons label{display:flex;align-items:center;gap:3px}
+
+/* =====================  Cabecera de biblioteca  ===================== */
+.lh-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.lh-row.actions{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.seg{display:inline-flex;background:rgba(255,255,255,.05);border:1px solid var(--border);
+  border-radius:999px;padding:3px;gap:2px}
+.seg button{border:none;background:none;color:var(--text-muted);font:inherit;font-size:12.5px;
+  padding:5px 13px;border-radius:999px;cursor:pointer;transition:.15s}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:linear-gradient(180deg,var(--primary-hover),var(--primary));
+  color:var(--primary-fg);font-weight:700}
+.lh-row #libSel{min-width:270px}
+.lh-row.actions button{font-size:12.5px}
+.lh-row.actions button:disabled{cursor:not-allowed}
+label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--text-muted)}

@@ -456,33 +456,39 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
   
   <section id="tab-library">
     <div class="panel">
-      <div class="searchbar">
-        <input id="libQuery" placeholder="Buscar película o serie por título…">
-        <button id="libClear" title="Limpiar búsqueda">×</button>
-      </div>
-      <div class="filters">
-        <div class="kindbar">
+      <div class="lh-row">
+        <div class="seg" id="segTipo">
           <button class="kbtn on" data-kind="">Todo</button>
           <button class="kbtn" data-kind="movie">Películas</button>
           <button class="kbtn" data-kind="series">Series</button>
-          <button class="kbtn" data-kind="music">Música</button>
+          <button class="kbtn music-only" data-kind="music">Música</button>
+        </div>
+        <div class="seg" id="segAud">
+          <button class="abtn" data-aud="adult">Adulto</button>
+          <button class="abtn" data-aud="kids">Infantil</button>
         </div>
         <select id="libSel"><option value="0">Todas las ubicaciones</option></select>
-        <button id="btnScrapeLib">Procesar ubicación</button>
-
-        <button id="btnArtAll" title="Descargar carteles y fondos que falten">Artwork faltante (<span id="artPending">…</span>)</button>
-        <button id="btnRescrape" title="Actualiza sinopsis, fecha de emisión, título e imagen de cada episodio sin volver a identificar la serie">Re-scrapear episodios</button>
-        <div class="kindbar">
-          <button class="abtn on" data-aud="">Todo</button>
-          <button class="abtn" data-aud="kids">Infantil</button>
-          <button class="abtn" data-aud="adult">Adultos</button>
+        <label class="chk" style="margin-left:auto">
+          <input type="checkbox" id="libMissing"> Sin carátula (<span id="missingCount">0</span>)</label>
+        <div class="searchbar" style="min-width:210px">
+          <input id="libQuery" placeholder="Buscar título…">
+          <button id="libClear" title="Limpiar búsqueda">×</button>
         </div>
-        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--texto-2)">
-          <input type="checkbox" id="libMissing" style="accent-color:var(--acento)"> Sin carátula
-          (<span id="missingCount">0</span>)</label>
-        <button id="btnLibRefresh">Refrescar</button>
-        <button id="btnRenameLib" class="danger" style="margin-left:auto"
-                title="Renombra los ficheros ya planificados de la ubicación elegida">Ejecutar plan de esta ubicación</button>
+      </div>
+
+      <div class="lh-row actions">
+        <button id="btnLibAll" class="primary"
+                title="Busca contenido nuevo en todas las bibliotecas (películas y series), lo identifica y scrapea lo que falte. Ignora los filtros de arriba.">Refrescar biblioteca</button>
+        <button id="btnScrapeLib"
+                title="Lo mismo, pero solo en la ubicación elegida arriba: escanea, empareja, scrapea episodios y planifica.">Actualizar esta ubicación</button>
+        <button id="btnArtAll"
+                title="Descarga los carteles y fondos que falten en lo que estás viendo ahora.">Artwork faltante (<span id="artPending">…</span>)</button>
+        <button id="btnRescrape"
+                title="Actualiza sinopsis, título, fecha de emisión e imagen de cada episodio de las series visibles, sin volver a identificarlas.">Re-scrapear episodios</button>
+        <button onclick="runHealth()"
+                title="Comprueba con ffprobe que los ficheros no estén dañados ni vacíos. Puede tardar bastante.">Revisar integridad</button>
+        <button id="btnRenameLib" class="danger" data-ren
+                title="Renombra los ficheros ya planificados de la ubicación elegida, según la plantilla de Ajustes.">Ejecutar plan</button>
       </div>
       <div class="filters" id="legend" style="border-bottom:none;font-size:11.5px">
         <span class="dim">Series:</span>
@@ -637,13 +643,13 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           Activa o desactiva partes completas del programa. Los cambios se aplican al guardar.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
           <label class="opt"><span><b>Globos de información</b>
-            <small>Muestra una explicación al dejar el puntero dos segundos sobre un botón.</small></span>
+            <small>Muestra una explicación al dejar el puntero un segundo sobre un botón.</small></span>
             <input type="checkbox" id="sTips"></label>
           <label class="opt"><span><b>Bibliotecas de música</b>
-            <small>Desactiva los filtros, el tipo de biblioteca y el análisis de música.</small></span>
+            <small>Actívala para mostrar y usar las bibliotecas de música. Desactivada, se ocultan sus filtros y su análisis.</small></span>
             <input type="checkbox" id="sMusic"></label>
           <label class="opt"><span><b>Renombrado</b>
-            <small>Oculta la pestaña Plan y todos los botones de renombrado.</small></span>
+            <small>Actívalo para mostrar la pestaña Plan, las plantillas y los botones de renombrado. Desactivado, se ocultan todos.</small></span>
             <input type="checkbox" id="sRename"></label>
           <label class="opt" style="grid-column:1/-1;align-items:flex-start"><span>
             <b>Reproductor externo</b>
@@ -691,7 +697,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         </div>
         <button id="btnSave" class="primary" style="margin-top:12px">Guardar</button>
       </div>
-      <div class="card2">
+      <div class="card2" data-ren>
         <h3>Plantillas de renombrado</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 10px">
           Solo se aplican cuando tú pulsas «Renombrar». La carpeta del título
@@ -869,7 +875,7 @@ document.addEventListener("mouseover", ev => {
     TIP.style.left = Math.max(8, Math.min(window.innerWidth - 280, r.left)) + "px";
     TIP.style.top = (r.bottom + 8) + "px";
     TIP.classList.add("on");
-  }, 2000);
+  }, 1000);
 });
 document.addEventListener("mouseout", () => { clearTimeout(TIP_TIMER); TIP.classList.remove("on"); });
 document.addEventListener("DOMContentLoaded", ()=>{ if(!TIP.parentNode) document.body.appendChild(TIP); });
@@ -1004,6 +1010,8 @@ function applyFeatures(){
   const btnApply = $("#btnApply"); if(btnApply) btnApply.style.display = ren ? "" : "none";
   const tabPlan = document.querySelector('button[data-tab="plan"]');
   if(tabPlan) tabPlan.style.display = ren ? "" : "none";
+  document.querySelectorAll("[data-ren]").forEach(el => el.style.display = ren ? "" : "none");
+  const panelPlan = $("#tab-plan"); if(panelPlan && !ren) panelPlan.hidden = true;
   TIPS_ON = STATUS.tooltips !== false;
   aplicarGlobos();
  } catch(e) { console.warn("applyFeatures", e); }
@@ -1014,15 +1022,26 @@ function fillStatsLibraries(){
   sel.innerHTML = '<option value="0">Todas las ubicaciones</option>' +
     (STATUS.libraries||[]).map(l=>`<option value="${l.id}">${esc(l.label||l.path)}</option>`).join("");
 }
+function libreriasVisibles(){
+  return (STATUS.libraries || []).filter(l =>
+    (!LIB.kind || l.kind === LIB.kind) &&
+    (!LIB.audience || l.audience === LIB.audience));
+}
+
 function fillLibSelect(){
   const sel = $("#libSel"); if (!sel) return;
-  const cur = LIB.lib;
-  sel.innerHTML = '<option value="0">Todas las ubicaciones</option>' +
-    (STATUS.libraries||[]).map(l=>`<option value="${l.id}" ${l.id===cur?"selected":""}>${esc(l.label||l.path)} · ${l.audience==='kids'?'infantil':'adultos'}</option>`).join("");
+  const lista = libreriasVisibles();
+  const cur = lista.some(l => l.id === LIB.lib) ? LIB.lib : 0;
+  LIB.lib = cur;
+  const total = lista.reduce((n,l)=>n + (l.titulos||0), 0);
+  sel.innerHTML = `<option value="0">Todas · ${lista.length} ubicaciones · ${total.toLocaleString("es-ES")} títulos</option>` +
+    lista.map(l=>`<option value="${l.id}" ${l.id===cur?"selected":""}>${esc(l.label||l.path)} · ${(l.titulos||0).toLocaleString("es-ES")} títulos</option>`).join("");
+  const b = $("#btnScrapeLib");
+  if(b){ b.disabled = !cur; b.style.opacity = cur ? 1 : .45; }
 }
 
 /* ---------------- biblioteca ---------------- */
-let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:""};
+let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"adult", letter:""};
 
 function guardarFiltros(){
   try {
@@ -1037,7 +1056,7 @@ function restaurarFiltros(){
     const g = JSON.parse(localStorage.getItem("ms-filtros") || "{}");
     LIB.kind = g.kind || "";
     LIB.lib = Number(g.lib) || 0;
-    LIB.audience = g.audience || "";
+    LIB.audience = g.audience || "adult";
     LIB.missing = !!g.missing;
     LIB.q = g.q || "";
   } catch(e){}
@@ -1208,10 +1227,15 @@ async function applySelection(){
   if(!d.ok) toast(d.detail); clearSel(); pollJobs(); refreshStatus();
 }
 $$(".kbtn").forEach(b=>b.onclick=()=>{ $$(".kbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  LIB.kind=b.dataset.kind; LIB.offset=0; guardarFiltros(); loadLibrary(); });
+  LIB.kind=b.dataset.kind; LIB.offset=0; fillLibSelect(); guardarFiltros(); loadLibrary(); });
 $$(".abtn").forEach(b=>b.onclick=()=>{ $$(".abtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  LIB.audience=b.dataset.aud; LIB.offset=0; guardarFiltros(); loadLibrary(); });
-$("#libSel").onchange=()=>{ LIB.lib=+$("#libSel").value; LIB.offset=0; guardarFiltros(); loadLibrary(); };
+  LIB.audience=b.dataset.aud; LIB.offset=0; fillLibSelect(); guardarFiltros(); loadLibrary(); });
+$("#libSel").onchange=()=>{
+  LIB.lib=+$("#libSel").value; LIB.offset=0;
+  const b = $("#btnScrapeLib");
+  if(b){ b.disabled = !LIB.lib; b.style.opacity = LIB.lib ? 1 : .45; }
+  guardarFiltros(); loadLibrary();
+};
 $("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; guardarFiltros(); loadLibrary(); };
 $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
   LIB.q=$("#libQuery").value; LIB.offset=0;
@@ -1221,7 +1245,13 @@ $("#libClear").onclick = ()=>{ $("#libQuery").value=""; LIB.q=""; LIB.offset=0; 
 $("#btnRescrape").onclick = openRescrape;
 $("#btnAddArr").onclick = ()=>{ ARR.push({kind:"radarr", nombre:"", url:"", api_key:"", profiles:[], folders:[]}); renderArr(); };
 $("#btnSaveArr").onclick = guardarArr;
-$("#btnLibRefresh").onclick=()=>{LIB.offset=0;loadLibrary();};
+$("#btnLibAll").onclick = async ()=>{
+  if(!await confirmAsk("Se buscará contenido nuevo en <b>todas</b> las bibliotecas (películas y series), se identificará y se scrapeará lo que falte.<br><br>Puede tardar. ¿Continuar?",
+      {title:"Refrescar biblioteca", ok:"Empezar"})) return;
+  const d = await post("/api/run", {steps:["scan","match","episodes","plan"], label:"refrescar biblioteca"});
+  toast(d.ok ? "Refrescando todas las bibliotecas…" : (d.detail || "no se pudo lanzar"), d.ok?"":"err");
+  pollJobs(); refreshStatus();
+};
 
 
 /* ---------------- ficha ---------------- */
@@ -2577,6 +2607,7 @@ $("#fStatus").onchange = loadQueue;
 $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQueue,350);};})();
 
 restaurarFiltros();
+fillLibSelect();
 pintarAtm();
 refreshStatus(); loadLibrary(); loadArtPending(); pollJobs();
 setInterval(pollJobs, 2000);

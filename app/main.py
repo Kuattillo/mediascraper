@@ -23,6 +23,22 @@ APP_DIR = Path(__file__).parent
 _stop = threading.Event()
 
 
+def _librerias_con_titulos() -> list[dict]:
+    """Bibliotecas con el número de títulos que tiene cada una (para el selector)."""
+    libs = config.libraries()
+    cuenta: dict[int, int] = {}
+    with config.connect(busy=3000) as conn:
+        for fila in conn.execute(
+                "SELECT root_id, COUNT(DISTINCT media_key) n FROM files"
+                " WHERE payload IS NOT NULL AND media_key IS NOT NULL"
+                " AND status NOT IN ('new','ignored','missing','unmatched','error')"
+                " GROUP BY root_id"):
+            cuenta[fila["root_id"]] = fila["n"]
+    for lib in libs:
+        lib["titulos"] = cuenta.get(lib["id"], 0)
+    return libs
+
+
 def _split_scope(body: dict) -> tuple[list[int] | None, list[int] | None]:
     root_ids = file_ids = None
     if body.get("library"):
@@ -309,7 +325,7 @@ def status():
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
         "auto": config.get_setting("auto", "1") == "1",
-        "libraries": config.libraries(),
+        "libraries": _librerias_con_titulos(),
         "version": config.version(),
     }
 
