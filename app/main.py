@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, config, jobs, match, netbrowse, parse, plan, scan, servers, subtitles, template, tools
+from . import arr, config, jobs, match, netbrowse, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -108,7 +108,8 @@ def _runner(job) -> None:
             apply_mod.apply_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
         elif step == "artwork":
             job.say("descargando artwork que falta")
-            apply_mod.fetch_missing_art(root_ids=root_ids, file_ids=file_ids, job=job)
+            apply_mod.fetch_missing_art(root_ids=root_ids, file_ids=file_ids, job=job,
+                                        full=bool(job.scope.get("full")))
         elif step == "metadata":
             job.say("escribiendo metadatos en las carpetas")
             ids = list(file_ids or [])
@@ -154,26 +155,37 @@ jobs.register("rescrape", _runner_rescrape)
 
 
 def _runner_check(job) -> None:
-    """Revisa la carpeta de un título: altas, cambios y bajas, con progreso visible."""
-    file_id = job.scope.get("file_id")
-    with config.connect(busy=3000) as conn:
-        row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
-    if not row:
-        job.say("el título ya no existe")
+    """Revisa la carpeta de los títulos elegidos: altas, cambios y bajas."""
+    ids = list(job.scope.get("file_ids") or [])
+    if job.scope.get("file_id"):
+        ids.append(job.scope["file_id"])
+    if not ids:
+        job.say("sin títulos que revisar")
         return
-    folder = _media_dir(row)
-    job.say(f"revisando {folder}")
-    stats = scan.rescan_folder(folder, row["root_id"], job=job)
-    job.say(f"{stats['nuevos']} nuevos · {stats['cambiados']} cambiados · {stats['ausentes']} ausentes")
     with config.connect(busy=3000) as conn:
-        ids = [r["id"] for r in conn.execute("SELECT id FROM files WHERE path LIKE ?",
-                                             (folder + "/%",))]
-    if stats["nuevos"] or stats["cambiados"]:
+        filas = conn.execute(
+            f"SELECT * FROM files WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    carpetas: dict[str, int] = {}
+    for fila in filas:
+        carpetas[_media_dir(fila)] = fila["root_id"]
+    total = {"nuevos": 0, "cambiados": 0, "ausentes": 0, "vistos": 0}
+    for carpeta, root in carpetas.items():
+        job.say(f"revisando {os.path.basename(carpeta)}")
+        stats = scan.rescan_folder(carpeta, root, job=job)
+        for k in total:
+            total[k] += stats.get(k, 0)
+    job.say(f"{total['nuevos']} nuevos · {total['cambiados']} cambiados · {total['ausentes']} ausentes")
+    with config.connect(busy=3000) as conn:
+        tocar = []
+        for carpeta in carpetas:
+            tocar += [r["id"] for r in conn.execute(
+                "SELECT id FROM files WHERE path LIKE ?", (carpeta + "/%",))]
+    if total["nuevos"] or total["cambiados"]:
         job.say("emparejando los nuevos")
-        match.match_pending(limit=len(ids) + 10, file_ids=ids, job=job)
+        match.match_pending(limit=len(tocar) + 10, file_ids=tocar, job=job)
         job.say("recalculando el plan")
-        plan.plan_all(file_ids=ids, job=job)
-    job.scope["resultado"] = stats
+        plan.plan_all(file_ids=tocar, job=job)
+    job.scope["resultado"] = total
 
 
 jobs.register("check", _runner_check)
@@ -323,6 +335,7 @@ def status():
         "tooltips": config.get_setting("tooltips", "1") == "1",
         "music_enabled": config.get_setting("music_enabled", "1") == "1",
         "renaming_enabled": config.get_setting("renaming_enabled", "1") == "1",
+        "delete_enabled": config.get_setting("delete_enabled", "0") == "1",
         "player_scheme": config.get_setting("player_scheme", "vlc"),
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
@@ -458,8 +471,10 @@ async def artwork_fetch(request: Request):
         file_ids = [int(i) for i in (body.get("titles") or [])]
         if not file_ids:
             return {"ok": False, "detail": "sin títulos seleccionados"}
-    job = jobs.start("pipeline", "artwork faltante", ["artwork"],
-                     {"root_ids": root_ids, "file_ids": file_ids},
+    etiqueta = "artwork completo" if body.get("full") else "artwork faltante"
+    job = jobs.start("pipeline", etiqueta, ["artwork"],
+                     {"root_ids": root_ids, "file_ids": file_ids,
+                      "full": bool(body.get("full"))},
                      limit=100000, queue=bool(body.get("queue")))
     return {"ok": True, "job": job.as_dict()}
 
@@ -538,7 +553,7 @@ async def settings(request: Request):
     if "player_scheme" in body:
         esquema = (body.get("player_scheme") or "vlc").strip().replace("://", "")
         config.set_setting("player_scheme", esquema or "vlc")
-    for opcion in ("tooltips", "music_enabled", "renaming_enabled"):
+    for opcion in ("tooltips", "music_enabled", "renaming_enabled", "delete_enabled"):
         if opcion in body:
             config.set_setting(opcion, "1" if body[opcion] else "0")
     for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
@@ -1228,6 +1243,55 @@ def _state_of(fila) -> str:
 
 
 # ------------------------------------------------------- Radarr / Sonarr
+# ------------------------------------------------------- selección de la rejilla
+@app.post("/api/files/check")
+async def check_many(request: Request):
+    """Revisa las carpetas de los títulos elegidos buscando ficheros nuevos o cambiados."""
+    body = await request.json()
+    ids = [int(x) for x in body.get("ids") or []]
+    if not ids:
+        return {"ok": False, "detalle": "sin títulos"}
+    job = jobs.start("check", f"comprobar {len(ids)} título(s)", ["check"],
+                     {"file_ids": ids}, 0, bool(body.get("queue")))
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.get("/api/files/purge/preview")
+def purge_preview(ids: str = ""):
+    if config.get_setting("delete_enabled", "0") != "1":
+        return {"ok": False, "detalle": "el borrado está desactivado en Ajustes"}
+    lista = [int(x) for x in ids.split(",") if x.strip().isdigit()]
+    if not lista:
+        return {"ok": False, "detalle": "sin títulos"}
+    return {"ok": True, "items": purge.previsualizar(lista)}
+
+
+@app.post("/api/files/purge")
+async def purge_files(request: Request):
+    body = await request.json()
+    ids = [int(x) for x in body.get("ids") or []]
+    if not ids:
+        return {"ok": False, "detalle": "sin títulos"}
+    return purge.ejecutar(ids, body.get("mode") or "trash")
+
+
+@app.post("/api/files/reidentify")
+async def reidentify_files(request: Request):
+    """Borra los datos de identificación de los títulos elegidos y los empareja de nuevo."""
+    body = await request.json()
+    ids = [int(x) for x in body.get("ids") or []]
+    if not ids:
+        return {"ok": False, "detalle": "sin títulos"}
+    marcas = ",".join("?" * len(ids))
+    with config.connect(busy=5000) as conn:
+        conn.execute(f"UPDATE files SET status='new', payload=NULL, media_key=NULL,"
+                     f" confidence=0, target=NULL WHERE id IN ({marcas})", ids)
+        conn.commit()
+    job = jobs.start("pipeline", f"reidentificar {len(ids)} título(s)",
+                     ["match", "episodes", "plan"], {"file_ids": ids}, limit=0, queue=False)
+    return {"ok": True, "job": job.as_dict()}
+
+
 @app.get("/api/arr")
 def arr_list():
     return {"items": arr.load()}

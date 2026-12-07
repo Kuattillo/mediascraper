@@ -268,7 +268,18 @@ tr:hover td{background:var(--fondo-alt)}
 .cand img{width:36px;height:54px;object-fit:cover;border-radius:4px;background:var(--gris-suave)}
 .selsum{display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:70;
         background:var(--superficie);border:1px solid var(--acento);border-radius:var(--radio);
-        padding:9px 14px;gap:10px;align-items:center;box-shadow:var(--sombra-2)}
+        padding:9px 14px;gap:8px;align-items:center;box-shadow:var(--sombra-2);
+        flex-wrap:wrap;justify-content:center;max-width:min(1100px,calc(100vw - 40px))}
+
+#selBar button{background:rgba(255,255,255,.07);border:1px solid var(--borde);
+  border-radius:9px;padding:6px 12px;font-size:12px}
+#selBar button:hover{background:rgba(255,255,255,.13)}
+#selBar button.danger{color:var(--peligro);
+  border-color:color-mix(in srgb,var(--peligro) 45%,transparent)}
+#selBar button.primary{background:linear-gradient(180deg,var(--acento-claro),var(--acento));
+  color:var(--sobre-acento);border-color:transparent;font-weight:700}
+.selsum #selInfo{font-weight:650;margin-right:4px;white-space:nowrap}
+.selsum button{white-space:nowrap}
 .selsum.show{display:flex}
 .progress{position:fixed;bottom:0;left:0;right:0;background:var(--superficie-2);border-top:1px solid var(--borde);
           padding:9px 20px;font-size:12.5px;display:none;z-index:65}
@@ -663,6 +674,9 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <label class="opt"><span><b>Bibliotecas de música</b>
             <small>Actívala para mostrar y usar las bibliotecas de música. Desactivada, se ocultan sus filtros y su análisis.</small></span>
             <input type="checkbox" id="sMusic"></label>
+          <label class="opt"><span><b>Permitir borrar contenido</b>
+            <small>Habilita el botón «Borrar» de la selección: elimina el contenido y todo lo asociado en su carpeta, con opción de papelera o borrado definitivo. Desactivado por seguridad.</small></span>
+            <input type="checkbox" id="sDelete"></label>
           <label class="opt"><span><b>Renombrado</b>
             <small>Actívalo para mostrar la pestaña Plan, las plantillas y los botones de renombrado. Desactivado, se ocultan todos.</small></span>
             <input type="checkbox" id="sRename"></label>
@@ -822,7 +836,13 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
 <div class="selsum" id="selBar">
   <span id="selInfo">0 seleccionados</span>
-  <button class="primary" onclick="applySelection()" data-ren>Renombrar selección</button>
+  <button onclick="selRefresh()" title="Vuelve a mirar las carpetas de lo seleccionado por si hay ficheros nuevos o cambiados, y los empareja.">Refrescar</button>
+  <button onclick="selReidentify()" title="Descarta la identificación actual y vuelve a buscar la serie o película.">Reidentificar</button>
+  <button onclick="selScrape()" title="Escribe NFO, carátulas y tema en la carpeta actual, sin renombrar ni mover.">Scrapear</button>
+  <button onclick="selArtwork()" title="Descarga todo el artwork del título: cartel, fondo, logo, banner y extrafanart.">Artwork completo</button>
+  <button class="danger" id="btnSelDelete" data-del onclick="selDelete()"
+          title="Borra el título: el fichero de contenido y todo lo asociado en su carpeta.">Borrar</button>
+  <button class="primary" onclick="applySelection()" data-ren>Renombrar</button>
   <button onclick="clearSel()">Quitar</button>
 </div>
 
@@ -1026,6 +1046,8 @@ function applyFeatures(){
   const tabPlan = document.querySelector('button[data-tab="plan"]');
   if(tabPlan) tabPlan.style.display = ren ? "" : "none";
   document.querySelectorAll("[data-ren]").forEach(el => el.style.display = ren ? "" : "none");
+  const borrar = STATUS.delete_enabled === true;
+  document.querySelectorAll("[data-del]").forEach(el => el.style.display = borrar ? "" : "none");
   const panelPlan = $("#tab-plan"); if(panelPlan && !ren) panelPlan.hidden = true;
   TIPS_ON = STATUS.tooltips !== false;
   aplicarGlobos();
@@ -1229,6 +1251,71 @@ async function runPlan(){
   const d = await post("/api/apply", {scope:"all"});
   toast(d.ok ? "Plan en ejecución" : d.detail, d.ok ? "" : "err");
   pollJobs(); refreshStatus();
+}
+
+function _idsSel(){ return [...SEL]; }
+
+async function selRefresh(){
+  if(!SEL.size) return;
+  const d = await post("/api/files/check", {ids: _idsSel()});
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar", "err"); return; }
+  toast("Revisando las carpetas seleccionadas… el progreso sale en el lateral");
+  pollJobs();
+  clearSel();
+}
+
+async function selReidentify(){
+  if(!SEL.size) return;
+  if(!await confirmAsk(`Se olvidará la identificación de <b>${SEL.size}</b> título(s) y se buscarán de nuevo.<br><br>Las sinopsis y carátulas actuales se sustituirán. ¿Continuar?`,
+      {title:"Reidentificar", ok:"Reidentificar"})) return;
+  const d = await post("/api/files/reidentify", {ids: _idsSel()});
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar", "err"); return; }
+  toast("Reidentificando…");
+  pollJobs(); clearSel();
+}
+
+async function selScrape(){
+  if(!SEL.size) return;
+  if(!await confirmAsk(`Se escribirán NFO, carátulas y tema de <b>${SEL.size}</b> título(s) en su carpeta actual. No se renombra ni se mueve nada. ¿Continuar?`,
+      {title:"Scrapear selección", ok:"Scrapear"})) return;
+  const d = await post("/api/episodes/scrape", {titles: _idsSel()});
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar", "err"); return; }
+  toast("Scrapeo en marcha…");
+  pollJobs(); clearSel();
+}
+
+async function selArtwork(){
+  if(!SEL.size) return;
+  const d = await post("/api/artwork/fetch", {scope:"titles", titles: _idsSel(), full:true});
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar", "err"); return; }
+  toast("Descargando todo el artwork (con extrafanart)…");
+  pollJobs(); clearSel();
+}
+
+async function selDelete(){
+  if(!SEL.size) return;
+  const ids = _idsSel();
+  const prev = await api(`/api/files/purge/preview?ids=${ids.join(",")}`);
+  if(!prev.ok){ toast(prev.detalle || "no disponible", "err"); return; }
+  if(!prev.items.length){ toast("No hay carpetas que borrar en la selección.", "err"); return; }
+  const total = prev.items.reduce((n,i)=>n+i.ficheros,0);
+  const gb = prev.items.reduce((n,i)=>n+i.gb,0).toFixed(2);
+  const lista = prev.items.slice(0,6).map(i=>`<li>${esc(i.titulo)} — ${i.ficheros} ficheros · ${i.gb} GB</li>`).join("")
+    + (prev.items.length>6?`<li>…y ${prev.items.length-6} más</li>`:"");
+  const modo = await modalAsk("Borrar contenido",
+    `<b>${prev.items.length} título(s)</b>: ${total} ficheros · ${gb} GB<ul style="margin:8px 0;padding-left:18px">${lista}</ul>
+     Se borrará el contenido y todo lo asociado en su carpeta (NFO, subtítulos, imágenes).
+     ¿Cómo quieres hacerlo?`,
+    [{text:"Enviar a la papelera", cls:"primary", value:"trash"},
+     {text:"Borrar definitivamente", cls:"danger", value:"delete"},
+     {text:"Cancelar", value:null}]);
+  if(!modo) return;
+  const d = await post("/api/files/purge", {ids, mode: modo});
+  if(!d.ok){ toast(d.detalle || "no se pudo borrar", "err"); return; }
+  toast(`${d.borrados.length} título(s) ${modo === "trash" ? "a la papelera" : "borrados"} · ${d.ficheros} ficheros · ${d.gb} GB`,
+        d.errores.length ? "err" : "");
+  if(d.errores.length) console.warn("borrado:", d.errores);
+  clearSel(); loadLibrary(); refreshStatus();
 }
 
 function togglePick(id,on){ on?SEL.add(id):SEL.delete(id);
@@ -2201,6 +2288,7 @@ async function loadSettings(){
     sp.onchange = ()=>{ if(spb) spb.style.display = sp.value === "custom" ? "flex" : "none"; };
   }
   $("#sRename").checked = s.renaming_enabled !== false;
+  $("#sDelete").checked = s.delete_enabled === true;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
   $("#tplTokens").innerHTML = ["{title}","{year}","{season:02}","{episode:02}","{episode_title}",
@@ -2259,6 +2347,7 @@ $("#btnSave").onclick = async ()=>{
   body.tooltips = $("#sTips").checked;
   body.music_enabled = $("#sMusic").checked;
   body.renaming_enabled = $("#sRename").checked;
+  body.delete_enabled = $("#sDelete") ? $("#sDelete").checked : false;
   const _sp = $("#sPlayer");
   body.player_scheme = _sp
     ? (_sp.value === "custom"

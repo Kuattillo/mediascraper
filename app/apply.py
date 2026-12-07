@@ -519,7 +519,8 @@ ARTWORK_FILES = {
 
 
 def fetch_missing_art(root_ids: list[int] | None = None, file_ids: list[int] | None = None,
-                      types: list[str] | None = None, limit: int = 500, job=None) -> dict:
+                      types: list[str] | None = None, limit: int = 500, job=None,
+                      full: bool = False) -> dict:
     """Descarga las imágenes que falten, sin tocar las que ya existen."""
     types = [t for t in (types or ["poster", "fanart", "logo"]) if t in ARTWORK_FILES]
     stats = {"folders": 0, "downloaded": 0, "skipped": 0, "pending": 0}
@@ -561,6 +562,13 @@ def fetch_missing_art(root_ids: list[int] | None = None, file_ids: list[int] | N
             if download(payload["cover"], _P(os.path.join(folder, "cover.jpg"))):
                 stats["downloaded"] += 1
                 _journal_art(folder, 1)
+            continue
+        if full:
+            stats["folders"] += 1
+            n = write_artwork(folder, payload, force=True)
+            stats["downloaded"] += n
+            if n:
+                _journal_art(folder, n)
             continue
         lacking = [t for t in types if not _has_local(folder, t)
                    and any(payload.get(k) for k in ("poster", "fanart", "logo", "banner"))]

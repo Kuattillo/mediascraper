@@ -1,5 +1,25 @@
 # Cambios
 
+## 3.6.0 — 2026-11-29
+
+### Selección en la biblioteca
+Al marcar títulos aparece una barra con acciones, sin depender del renombrado:
+
+| Acción | Qué hace |
+|---|---|
+| **Refrescar** | Revisa las carpetas de lo seleccionado por si hay ficheros nuevos o cambiados, y los empareja |
+| **Reidentificar** | Descarta la identificación y busca de nuevo |
+| **Scrapear** | Escribe NFO, carátulas y tema en la carpeta actual |
+| **Artwork completo** | Cartel, fondo, logo, banner y **extrafanart**, sobrescribiendo lo que haya |
+| **Borrar** | Solo si la casilla nueva de Ajustes está activa |
+
+### Borrado (nuevo, desactivado por defecto)
+- Casilla **«Permitir borrar contenido»** en Ajustes. Mientras esté apagada, el botón ni aparece.
+- Antes de borrar muestra qué se llevaría: títulos, número de ficheros y tamaño.
+- Dos modos: **enviar a la papelera** (a `<biblioteca>/.trash/<fecha>/`, fuera del catálogo) o
+  **borrado definitivo**. Siempre se elimina el contenido y todo lo asociado de su carpeta
+  (NFO, subtítulos, imágenes). Nunca se borra la raíz de una biblioteca.
+
 ## 3.5.1 — 2026-11-29
 
 ### Correcciones
