@@ -109,6 +109,10 @@ def plan_all(only_matched: bool = True, root_ids: list[int] | None = None,
             f"SELECT * FROM files WHERE {where}"
             " ORDER BY root_id, (status='applied') DESC, path", params
         ).fetchall()
+        try:
+            ignoradas = {f["key"] for f in conn.execute("SELECT key FROM dup_ignored")}
+        except Exception:  # noqa: BLE001
+            ignoradas = set()
         taken: set[str] = set()
         seen_media: set[tuple] = set()
         # Rutas ya ocupadas por ficheros existentes (para no pisar nada)
@@ -130,7 +134,7 @@ def plan_all(only_matched: bool = True, root_ids: list[int] | None = None,
             mk = row["media_key"]
             dup_key = (row["root_id"], kind, mk, row["season"] if kind != "movie" else None,
                        row["episode"] if kind != "movie" else None)
-            if mk and dup_key in seen_media:
+            if mk and dup_key in seen_media and mk not in ignoradas:
                 conn.execute(
                     "UPDATE files SET status='duplicate', target=NULL,"
                     " note='ya existe una copia en esta biblioteca', updated=? WHERE id=?",

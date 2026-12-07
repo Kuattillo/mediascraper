@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.8.0 — 2026-11-29
+
+### Duplicados
+- Nueva vista **«Títulos duplicados (todos)»** en Pendientes: lista series y películas con copia en
+  la misma ubicación, con tipo, número de ficheros, tamaño y carpetas implicadas.
+- Acciones por título: **Reidentificar**, **Borrar** (si está habilitado en Ajustes) e **Ignorar**.
+- **Ignorar es permanente**: el título deja de marcarse en los barridos siguientes porque la
+  planificación consulta la lista de aceptados. Se puede revertir desde «aceptados como distintos».
+
 ## 3.7.0 — 2026-11-29
 
 ### Biblioteca

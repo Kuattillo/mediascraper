@@ -541,6 +541,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
     <div class="panel">
       <div class="filters">
         <select id="fStatus">
+          <option value="__dups">Títulos duplicados (todos)</option>
           <option value="__dup">Duplicados con calidad</option>
           <option value="review,unmatched,conflict">Necesitan revisión</option>
           <option value="new">Nuevos</option>
@@ -1308,12 +1309,11 @@ async function selArtwork(){
   pollJobs(); clearSel();
 }
 
-async function selDelete(){
-  if(!SEL.size) return;
-  const ids = _idsSel();
+async function borrarIds(ids, alTerminar){
+  if(!ids || !ids.length) return;
   const prev = await api(`/api/files/purge/preview?ids=${ids.join(",")}`);
   if(!prev.ok){ toast(prev.detalle || "no disponible", "err"); return; }
-  if(!prev.items.length){ toast("No hay carpetas que borrar en la selección.", "err"); return; }
+  if(!prev.items.length){ toast("No hay carpetas que borrar.", "err"); return; }
   const total = prev.items.reduce((n,i)=>n+i.ficheros,0);
   const gb = prev.items.reduce((n,i)=>n+i.gb,0).toFixed(2);
   const lista = prev.items.slice(0,6).map(i=>`<li>${esc(i.titulo)} — ${i.ficheros} ficheros · ${i.gb} GB</li>`).join("")
@@ -1331,7 +1331,65 @@ async function selDelete(){
   toast(`${d.borrados.length} título(s) ${modo === "trash" ? "a la papelera" : "borrados"} · ${d.ficheros} ficheros · ${d.gb} GB`,
         d.errores.length ? "err" : "");
   if(d.errores.length) console.warn("borrado:", d.errores);
-  clearSel(); loadLibrary(); refreshStatus();
+  if(alTerminar) alTerminar();
+}
+
+async function selDelete(){
+  await borrarIds(_idsSel(), ()=>{ clearSel(); loadLibrary(); refreshStatus(); });
+}
+
+/* ---------- títulos duplicados ---------- */
+async function loadDupTitles(){
+  $("#queueBody").innerHTML = `<div class="empty">reuniendo duplicados…</div>`;
+  const d = await api("/api/duplicates/titles");
+  if(!d.items.length){ $("#queueBody").innerHTML = `<div class="empty">No hay títulos duplicados.</div>`; return; }
+  const borrarOn = STATUS.delete_enabled === true;
+  const fila = g => `<tr>
+    <td><b>${esc(g.titulo)}</b>${g.year?` <span class="dim">${g.year}</span>`:""}</td>
+    <td>${g.tipo === "series" ? "SERIE" : "PELÍCULA"}</td>
+    <td>${g.ficheros}</td>
+    <td>${g.gb} GB</td>
+    <td class="dim" style="font-size:10.5px">${g.ubicaciones.map(x=>esc(x.replace(/^.*?\/(SERIESTV2?|SERIES|DIBUJOS|PELICULAS|PELIS)\//, ""))).join("<br>")}</td>
+    <td style="white-space:nowrap">
+      <button onclick='reidDup(${JSON.stringify(g.ids)})' title="Descarta la identificación y vuelve a emparejar">Reidentificar</button>
+      ${borrarOn?`<button class="danger" onclick='borrarDup(${JSON.stringify(g.ids)})' title="Borra el título y lo asociado">Borrar</button>`:""}
+      <button onclick='ignorarDup("${g.key}", ${JSON.stringify(g.titulo)})' title="Aceptar como distintos: no volverá a marcarse">Ignorar</button>
+    </td></tr>`;
+  const ign = d.items.filter(g=>g.ignorado);
+  $("#queueBody").innerHTML = `
+    <div class="filters" style="border:none">
+      <b>${d.total}</b> títulos con copia en otra ubicación
+      <span class="dim">· se listan series y películas; el duplicado se marca por título</span>
+    </div>
+    <table><thead><tr><th>Título</th><th>Tipo</th><th>Ficheros</th><th>Tamaño</th>
+      <th>Ubicaciones</th><th></th></tr></thead><tbody>
+      ${d.items.filter(g=>!g.ignorado).map(fila).join("") || '<tr><td colspan="6" class="dim">Ninguno.</td></tr>'}
+    </tbody></table>
+    ${ign.length?`<details style="margin-top:12px"><summary class="dim" style="cursor:pointer">
+        ${ign.length} aceptados como distintos</summary>
+      <div style="margin-top:8px">${ign.map(g=>`<div class="lib" style="display:flex;gap:10px;align-items:center">
+        <span style="flex:1">${esc(g.titulo)}</span>
+        <button onclick='restaurarDup("${g.key}")'>Volver a considerarlo duplicado</button></div>`).join("")}</div>
+    </details>`:""}`;
+}
+
+async function reidDup(ids){
+  if(!await confirmAsk(`Se olvidará la identificación de <b>${ids.length}</b> fichero(s) y se buscarán de nuevo. ¿Continuar?`,
+      {title:"Reidentificar", ok:"Reidentificar"})) return;
+  const d = await post("/api/files/reidentify", {ids});
+  toast(d.ok ? "Reidentificando…" : (d.detail||"no se pudo"), d.ok?"":"err");
+  pollJobs();
+}
+function borrarDup(ids){ borrarIds(ids, ()=>{ loadDupTitles(); refreshStatus(); }); }
+async function ignorarDup(key, titulo){
+  const d = await post("/api/duplicates/titles/ignore", {key, titulo});
+  toast(d.ok ? "Aceptado como distinto" : (d.detail||"no se pudo"), d.ok?"":"err");
+  loadDupTitles(); refreshStatus();
+}
+async function restaurarDup(key){
+  await post("/api/duplicates/titles/restore", {key});
+  toast("Volverá a marcarse en el próximo barrido");
+  loadDupTitles();
 }
 
 function togglePick(id,on){ on?SEL.add(id):SEL.delete(id);
@@ -1755,6 +1813,7 @@ async function gotoQueue(offset, size){
 }
 async function loadQueue(){
   const st = $("#fStatus").value, q = $("#fQuery").value;
+  if(st === "__dups"){ loadDupTitles(); return; }
   if(st === "__dup"){ return loadDuplicates(q); }
   const d = await api(`/api/files?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`
                       + `&limit=${QUEUE.size}&offset=${QUEUE.offset}`);

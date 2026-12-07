@@ -1663,6 +1663,66 @@ def duplicates(offset: int = 0, limit: int = 50):
             "ignorados": len(ignorados)}
 
 
+@app.get("/api/duplicates/titles")
+def duplicate_titles(limit: int = 200):
+    """Títulos con copia en otra ubicación, con sus ficheros y acciones posibles."""
+    where = "f.status='duplicate' AND f.media_key IS NOT NULL"
+    params: list = []
+    if config.get_setting("music_enabled", "1") != "1":
+        where += " AND l.kind != 'music'"
+    with config.connect(busy=3000) as conn:
+        grupos = conn.execute(
+            f"SELECT f.media_key k, MIN(f.id) id, MIN(f.title) titulo, MIN(f.year) year,"
+            f" MIN(l.kind) tipo, COUNT(*) n, SUM(f.size) bytes"
+            f" FROM files f JOIN libraries l ON l.id=f.root_id"
+            f" WHERE {where} GROUP BY f.media_key ORDER BY bytes DESC LIMIT ?",
+            params + [limit]).fetchall()
+        ignorados = {r["key"] for r in conn.execute("SELECT key FROM dup_ignored")}
+        salida = []
+        for g in grupos:
+            ficheros = conn.execute(
+                "SELECT f.id, f.path, f.size, l.path raiz FROM files f"
+                " JOIN libraries l ON l.id=f.root_id"
+                " WHERE f.media_key=? AND f.status='duplicate' ORDER BY f.path",
+                (g["k"],)).fetchall()
+            salida.append({
+                "key": g["k"], "id": g["id"], "titulo": g["titulo"] or g["k"],
+                "year": g["year"], "tipo": g["tipo"],
+                "ficheros": g["n"], "gb": round((g["bytes"] or 0) / 1024 ** 3, 2),
+                "ubicaciones": sorted({os.path.dirname(f["path"]) for f in ficheros})[:6],
+                "bibliotecas": sorted({f["raiz"] for f in ficheros}),
+                "ids": [f["id"] for f in ficheros],
+                "ignorado": g["k"] in ignorados,
+            })
+    return {"items": salida, "total": len(salida),
+            "ignorados": len([x for x in salida if x["ignorado"]])}
+
+
+@app.post("/api/duplicates/titles/ignore")
+async def duplicate_title_ignore(request: Request):
+    """Acepta el duplicado: deja de marcarse en los barridos siguientes."""
+    body = await request.json()
+    clave = (body.get("key") or "").strip()
+    if not clave:
+        return {"ok": False, "detail": "sin clave"}
+    with config.connect(busy=3000) as conn:
+        conn.execute("INSERT OR REPLACE INTO dup_ignored(key, titulo, ts) VALUES (?,?,?)",
+                     (clave, body.get("titulo") or "", time.time()))
+        n = conn.execute("UPDATE files SET status='matched', note='duplicado aceptado'"
+                         " WHERE media_key=? AND status='duplicate'", (clave,)).rowcount
+        conn.commit()
+    return {"ok": True, "ficheros": n}
+
+
+@app.post("/api/duplicates/titles/restore")
+async def duplicate_title_restore(request: Request):
+    body = await request.json()
+    with config.connect(busy=3000) as conn:
+        conn.execute("DELETE FROM dup_ignored WHERE key=?", (body.get("key") or "",))
+        conn.commit()
+    return {"ok": True}
+
+
 @app.post("/api/duplicates/ignore")
 async def duplicates_ignore(request: Request):
     body = await request.json()
