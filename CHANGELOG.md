@@ -1,5 +1,12 @@
 # Cambios
 
+## 3.8.1 — 2026-11-29
+
+### Correcciones
+- La lista de «aceptados como distintos» salía vacía: al ignorar un título deja de tener estado
+  duplicado, así que ya no aparecía en la consulta. Ahora se lee de la tabla de ignorados y se
+  puede revertir cada uno.
+
 ## 3.8.0 — 2026-11-29
 
 ### Duplicados

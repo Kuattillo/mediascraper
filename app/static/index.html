@@ -1342,7 +1342,8 @@ async function selDelete(){
 async function loadDupTitles(){
   $("#queueBody").innerHTML = `<div class="empty">reuniendo duplicados…</div>`;
   const d = await api("/api/duplicates/titles");
-  if(!d.items.length){ $("#queueBody").innerHTML = `<div class="empty">No hay títulos duplicados.</div>`; return; }
+  const ign = (await api("/api/duplicates/ignored")).items || [];
+  if(!d.items.length && !ign.length){ $("#queueBody").innerHTML = `<div class="empty">No hay títulos duplicados.</div>`; return; }
   const borrarOn = STATUS.delete_enabled === true;
   const fila = g => `<tr>
     <td><b>${esc(g.titulo)}</b>${g.year?` <span class="dim">${g.year}</span>`:""}</td>
@@ -1355,7 +1356,6 @@ async function loadDupTitles(){
       ${borrarOn?`<button class="danger" onclick='borrarDup(${JSON.stringify(g.ids)})' title="Borra el título y lo asociado">Borrar</button>`:""}
       <button onclick='ignorarDup("${g.key}", ${JSON.stringify(g.titulo)})' title="Aceptar como distintos: no volverá a marcarse">Ignorar</button>
     </td></tr>`;
-  const ign = d.items.filter(g=>g.ignorado);
   $("#queueBody").innerHTML = `
     <div class="filters" style="border:none">
       <b>${d.total}</b> títulos con copia en otra ubicación
