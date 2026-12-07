@@ -213,9 +213,16 @@ def library_ids_for_audience(audience: str) -> list[int]:
 
 
 def library_ids(kind: str = "", audience: str = "") -> list[int]:
-    """Ids de las bibliotecas que cumplen tipo y/o audiencia."""
-    return [l["id"] for l in libraries(audience)
-            if not kind or l["kind"] == kind]
+    """Ids de las bibliotecas que cumplen tipo y/o audiencia.
+
+    Si no se pide un tipo concreto y la música está desactivada, se excluye.
+    """
+    libs = libraries(audience)
+    if kind:
+        libs = [l for l in libs if l["kind"] == kind]
+    elif get_setting("music_enabled", "1") != "1":
+        libs = [l for l in libs if l["kind"] != "music"]
+    return [l["id"] for l in libs]
 
 
 def journal(op: dict) -> None:

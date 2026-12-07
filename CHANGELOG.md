@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.6.2 — 2026-11-29
+
+### Correcciones
+- El recuento de artwork sin filtro de tipo incluía la música aunque esté desactivada en Ajustes
+  (126 de los 127 eran carátulas de álbumes ocultos). Ahora respeta esa casilla.
+
 ## 3.6.1 — 2026-11-29
 
 ### Correcciones
