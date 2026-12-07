@@ -1,5 +1,12 @@
 # Cambios
 
+## 3.6.4 — 2026-11-29
+
+### Biblioteca
+- El selector de audiencia pasa a **Todo · Adultos · Infantil**, con «Todo» por defecto para ver
+  el catálogo completo de una vez.
+- Con la música desactivada en Ajustes, sus ubicaciones ya no aparecen en el desplegable.
+
 ## 3.6.3 — 2026-11-29
 
 ### Correcciones

@@ -490,7 +490,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <button class="kbtn music-only" data-kind="music">Música</button>
         </div>
         <div class="seg" id="segAud">
-          <button class="abtn" data-aud="adult">Adulto</button>
+          <button class="abtn" data-aud="">Todo</button>
+          <button class="abtn" data-aud="adult">Adultos</button>
           <button class="abtn" data-aud="kids">Infantil</button>
         </div>
         <select id="libSel"><option value="0">Todas las ubicaciones</option></select>
@@ -1060,9 +1061,11 @@ function fillStatsLibraries(){
     (STATUS.libraries||[]).map(l=>`<option value="${l.id}">${esc(l.label||l.path)}</option>`).join("");
 }
 function libreriasVisibles(){
+  const conMusica = STATUS.music_enabled !== false;
   return (STATUS.libraries || []).filter(l =>
     (!LIB.kind || l.kind === LIB.kind) &&
-    (!LIB.audience || l.audience === LIB.audience));
+    (!LIB.audience || l.audience === LIB.audience) &&
+    (conMusica || l.kind !== "music"));
 }
 
 function fillLibSelect(){
@@ -1078,7 +1081,7 @@ function fillLibSelect(){
 }
 
 /* ---------------- biblioteca ---------------- */
-let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"adult", letter:""};
+let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:""};
 
 function guardarFiltros(){
   try {
@@ -1093,7 +1096,7 @@ function restaurarFiltros(){
     const g = JSON.parse(localStorage.getItem("ms-filtros") || "{}");
     LIB.kind = g.kind || "";
     LIB.lib = Number(g.lib) || 0;
-    LIB.audience = g.audience || "adult";
+    LIB.audience = g.audience || "";
     LIB.missing = !!g.missing;
     LIB.q = g.q || "";
   } catch(e){}
@@ -2693,7 +2696,7 @@ $("#btnArtAll").onclick = async ()=>{
   const body = id ? {scope:"library", library:id}
                   : {scope:"filters", kind: LIB.kind, audience: LIB.audience};
   const tipo = LIB.kind === "movie" ? "películas" : LIB.kind === "series" ? "series" : "todo";
-  const aud = LIB.audience === "kids" ? "infantil" : "adulto";
+  const aud = LIB.audience === "kids" ? "infantil" : LIB.audience === "adult" ? "adulto" : "todo";
   const what = id ? "esa ubicación" : `lo que estás viendo (${tipo}, ${aud})`;
   if(!await confirmAsk(`Se descargarán carteles, fondos y logos que falten en ${what}.\nNo se sobrescribe ninguna imagen existente. ¿Continuar?`)) return;
   const d = await post("/api/artwork/fetch", body);
