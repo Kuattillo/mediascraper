@@ -1,5 +1,15 @@
 # Cambios
 
+## 3.5.1 — 2026-11-29
+
+### Correcciones
+- Los estilos de la cabecera nueva (segmentos, activo iluminado, buscador) viajaban en `v3.css`,
+  que el navegador servía desde caché: la cabecera salía con los botones sueltos y sin color.
+  Ahora van en el propio HTML y las hojas de estilo se sirven con `no-cache`, así que el cambio
+  entra siempre.
+- Buscador acotado a 300 px y selector de ubicación a 280–360 px: antes se estiraban por toda
+  la fila.
+
 ## 3.5.0 — 2026-11-29
 
 ### Biblioteca

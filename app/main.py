@@ -257,6 +257,13 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Mediascraper", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
+@app.middleware("http")
+async def _sin_cache_estaticos(request, call_next):
+    respuesta = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        respuesta.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return respuesta
+
 _AUTH = os.getenv("MC_AUTH", "").strip()  # "usuario:contraseña" opcional
 
 
