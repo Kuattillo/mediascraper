@@ -1111,6 +1111,8 @@ async function loadLibrary(){
   $("#missingCount").textContent = d.missing.toLocaleString("es-ES");
   $("#libInfo").textContent = `${d.total.toLocaleString("es-ES")} títulos`;
   renderAlpha(d.letters || {});
+  clearTimeout(window.__artTimer);
+  window.__artTimer = setTimeout(()=>loadArtPending(), 600);
   if (LIB.letter) setTimeout(() => scrollToLetter(LIB.letter), 60);
   if (!d.items.length){
     const busca = ($("#libQuery").value || "").trim();
@@ -1708,9 +1710,14 @@ async function fetchArtTitle(id){
   toast("Descarga de artwork encolada para este título.");
   setTimeout(()=>openSheet(id), 4000);
 }
-async function loadArtPending(){
-  try { const d = await api("/api/artwork/pending");
-    $("#artPending").textContent = d.incomplete.toLocaleString("es-ES"); } catch(e){}
+async function loadArtPending(force){
+  try {
+    const q = `/api/artwork/pending?lib=${LIB.lib||0}&kind=${encodeURIComponent(LIB.kind||"")}`
+            + `&audience=${encodeURIComponent(LIB.audience||"")}` + (force?"&fresca=1":"");
+    const d = await api(q);
+    const el = $("#artPending");
+    if(el) el.textContent = (d.incomplete ?? 0).toLocaleString("es-ES");
+  } catch(e){}
 }
 async function fetchSubs(id){
   const d = await post("/api/subtitles", {titles:[id]});
@@ -2553,11 +2560,20 @@ async function restoreIgnored(key){
 
 /* ---------------- tareas ---------------- */
 let JOBS = [];
+let __jobsAntes = new Set();
 async function pollJobs(){
   try {
     const d = await api("/api/jobs");
     JOBS = d.items || [];
   } catch(e){ return; }
+  const activos = new Set(JOBS.filter(j => j.status === "running").map(j=>j.id));
+  const terminado = [...__jobsAntes].some(id => !activos.has(id));
+  __jobsAntes = activos;
+  if(terminado){
+    loadArtPending(true);
+    if(typeof loadLibrary === "function" && !$("#tab-library").hidden) loadLibrary();
+    refreshStatus();
+  }
   const active = JOBS.filter(j => j.status === "running" || j.status === "queued");
   document.body.classList.toggle("hasjobs", active.length > 0);
   renderJobs();
@@ -2674,11 +2690,15 @@ $("#btnScrapeLib").onclick = ()=>{
 };
 $("#btnArtAll").onclick = async ()=>{
   const id = +$("#libSel").value;
-  const scope = id ? "library" : "all";
-  const what = id ? "esa ubicación" : "todas las ubicaciones";
+  const body = id ? {scope:"library", library:id}
+                  : {scope:"filters", kind: LIB.kind, audience: LIB.audience};
+  const tipo = LIB.kind === "movie" ? "películas" : LIB.kind === "series" ? "series" : "todo";
+  const aud = LIB.audience === "kids" ? "infantil" : "adulto";
+  const what = id ? "esa ubicación" : `lo que estás viendo (${tipo}, ${aud})`;
   if(!await confirmAsk(`Se descargarán carteles, fondos y logos que falten en ${what}.\nNo se sobrescribe ninguna imagen existente. ¿Continuar?`)) return;
-  post("/api/artwork/fetch", {scope, library:id}).then(d=>{
-    toast(d.ok ? "Descarga encolada." : d.detail); refreshStatus(); });
+  const d = await post("/api/artwork/fetch", body);
+  toast(d.ok ? "Descarga en marcha." : (d.detail || "no se pudo lanzar"), d.ok ? "" : "err");
+  pollJobs();
 };
 $("#btnRenameLib").onclick = async ()=>{
   const id = +$("#libSel").value; if(!id){ toast("Elige una ubicación."); return; }

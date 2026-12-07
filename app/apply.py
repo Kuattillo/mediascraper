@@ -478,14 +478,31 @@ def _art_folder(row) -> str:
     return d
 
 
-def missing_art_counts() -> dict:
-    """Cuántas carpetas de títulos tienen artwork incompleto (para la UI)."""
+_ART_CACHE: dict[tuple, tuple[float, dict]] = {}
+_ART_TTL = 120.0
+
+
+def missing_art_counts(root_id: int = 0, kind: str = "", audience: str = "",
+                       fuerza: bool = False) -> dict:
+    """Cuántas carpetas de títulos tienen artwork incompleto, con alcance y caché."""
+    clave = (root_id, kind, audience)
+    ahora = time.time()
+    if not fuerza and clave in _ART_CACHE:
+        sello, datos = _ART_CACHE[clave]
+        if ahora - sello < _ART_TTL:
+            return datos
+    where = ("status IN ('matched','planned','ok','applied') AND payload IS NOT NULL")
+    params: list = []
+    if root_id:
+        where += " AND root_id = ?"
+        params.append(root_id)
+    elif kind or audience:
+        ids = config.library_ids(kind, audience)
+        where += f" AND root_id IN ({','.join('?' * len(ids))})" if ids else " AND root_id = -1"
+        params += ids
     conn = config.connect()
     try:
-        rows = conn.execute(
-            "SELECT * FROM files WHERE status IN ('matched','planned','ok','applied')"
-            " AND payload IS NOT NULL"
-        ).fetchall()
+        rows = conn.execute(f"SELECT * FROM files WHERE {where}", params).fetchall()
     finally:
         conn.close()
     seen, todo, albums = set(), 0, 0
@@ -501,7 +518,9 @@ def missing_art_counts() -> dict:
                 todo += 1
         elif not all(_has_local(folder, t) for t in ("poster", "fanart")):
             todo += 1
-    return {"folders": len(seen), "incomplete": todo, "albums": albums}
+    resultado = {"incomplete": todo, "albums": albums, "folders": len(seen)}
+    _ART_CACHE[clave] = (ahora, resultado)
+    return resultado
 
 
 def _has_local(folder: str, atype: str) -> bool:

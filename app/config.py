@@ -212,6 +212,12 @@ def library_ids_for_audience(audience: str) -> list[int]:
     return [l["id"] for l in libraries(audience)]
 
 
+def library_ids(kind: str = "", audience: str = "") -> list[int]:
+    """Ids de las bibliotecas que cumplen tipo y/o audiencia."""
+    return [l["id"] for l in libraries(audience)
+            if not kind or l["kind"] == kind]
+
+
 def journal(op: dict) -> None:
     op = {"ts": time.time(), **op}
     with open(JOURNAL, "a", encoding="utf-8") as fh:

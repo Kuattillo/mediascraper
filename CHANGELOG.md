@@ -1,5 +1,17 @@
 # Cambios
 
+## 3.6.1 — 2026-11-29
+
+### Correcciones
+- **El contador de «Artwork faltante» estaba congelado**: se calculaba una vez al abrir el
+  programa, sobre todo el catálogo y sin relación con lo que estabas viendo. Ahora sigue a los
+  filtros (tipo, audiencia y ubicación), se recalcula al cambiar de vista y al terminar cualquier
+  tarea.
+- El botón descarga solo lo que corresponde a la vista actual (antes ignoraba los filtros y
+  actuaba sobre todo el catálogo).
+- El recuento se cachea 120 segundos para no recorrer el disco en cada cambio de filtro; se fuerza
+  el recálculo al acabar una tarea.
+
 ## 3.6.0 — 2026-11-29
 
 ### Selección en la biblioteca

@@ -453,8 +453,9 @@ def play(file_id: int, dl: int = 0, request: Request = None):
 
 
 @app.get("/api/artwork/pending")
-def artwork_pending():
-    return apply_mod.missing_art_counts()
+def artwork_pending(lib: int = 0, kind: str = "", audience: str = "", fresca: int = 0):
+    return apply_mod.missing_art_counts(root_id=lib, kind=kind, audience=audience,
+                                        fuerza=bool(fresca))
 
 
 @app.post("/api/artwork/fetch")
@@ -467,6 +468,9 @@ async def artwork_fetch(request: Request):
         root_ids = [int(body["library"])]
     elif scope == "audience":
         root_ids = config.library_ids_for_audience(body.get("audience") or "kids")
+    elif scope == "filters":
+        ids = config.library_ids(body.get("kind") or "", body.get("audience") or "")
+        root_ids = ids or [-1]
     elif scope == "titles":
         file_ids = [int(i) for i in (body.get("titles") or [])]
         if not file_ids:
