@@ -496,7 +496,8 @@ def missing_art_counts(root_id: int = 0, kind: str = "", audience: str = "",
     if root_id:
         where += " AND root_id = ?"
         params.append(root_id)
-    elif kind or audience:
+    else:
+        # siempre se acota: excluye la música si está desactivada
         ids = config.library_ids(kind, audience)
         where += f" AND root_id IN ({','.join('?' * len(ids))})" if ids else " AND root_id = -1"
         params += ids

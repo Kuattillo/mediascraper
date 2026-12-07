@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.6.3 — 2026-11-29
+
+### Correcciones
+- El recuento sin filtro de tipo seguía incluyendo la música desactivada: la consulta solo acotaba
+  cuando había tipo o audiencia. Ahora se acota siempre.
+
 ## 3.6.2 — 2026-11-29
 
 ### Correcciones
