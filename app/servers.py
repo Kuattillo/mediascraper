@@ -10,6 +10,26 @@ from . import config
 TIEMPO = 8.0
 
 
+TIPOS = ("plex", "jellyfin", "infuse")
+
+
+def normalizar_url(url: str) -> str:
+    """Acepta http/https, puerto y subcarpeta de proxy inverso."""
+    url = (url or "").strip().rstrip("/")
+    if not url:
+        return ""
+    if "://" not in url:
+        url = "http://" + url
+    for cola in ("/web/index.html", "/web", "/index.html"):
+        if url.lower().endswith(cola):
+            url = url[: -len(cola)]
+    return url.rstrip("/")
+
+
+def _necesita_token(tipo: str) -> bool:
+    return tipo in ("plex", "jellyfin")
+
+
 def load() -> list[dict]:
     """Lista de servidores; migra la configuración antigua de una sola instancia."""
     raw = config.get_setting("servers", "")
@@ -17,7 +37,8 @@ def load() -> list[dict]:
         try:
             datos = json.loads(raw)
             if isinstance(datos, list):
-                return [s for s in datos if s.get("url") and s.get("token")]
+                return [s for s in datos
+                        if s.get("url") and (s.get("token") or s.get("type") == "infuse")]
         except ValueError:
             pass
     # migración desde las claves sueltas
@@ -40,11 +61,12 @@ def save(servers: list[dict]) -> None:
     for s in servers:
         if not (s.get("url") and s.get("token")):
             continue
+        tipo = s.get("type") if s.get("type") in TIPOS else "jellyfin"
         limpio.append({
-            "type": "plex" if s.get("type") == "plex" else "jellyfin",
-            "name": (s.get("name") or s.get("type") or "").strip()[:40],
-            "url": s["url"].strip().rstrip("/"),
-            "token": s["token"].strip(),
+            "type": tipo,
+            "name": (s.get("name") or tipo).strip()[:40],
+            "url": normalizar_url(s["url"]),
+            "token": (s.get("token") or "").strip(),
         })
     config.set_setting("servers", json.dumps(limpio, ensure_ascii=False))
 
@@ -69,11 +91,24 @@ def _cabeceras(tipo: str, token: str) -> list[dict]:
 
 def test(server: dict) -> tuple[bool, str]:
     """Comprueba un servidor concreto y devuelve (ok, detalle) con la URL real usada."""
-    tipo = "plex" if server.get("type") == "plex" else "jellyfin"
-    url = (server.get("url") or "").strip().rstrip("/")
+    tipo = server.get("type") if server.get("type") in TIPOS else "jellyfin"
+    url = normalizar_url(server.get("url") or "")
     token = (server.get("token") or "").strip()
-    if not url or not token:
+    if not url or (_necesita_token(tipo) and not token):
         return False, "faltan la URL o el token"
+    if tipo == "infuse":
+        # Infuse no tiene API: basta con que la dirección responda (o pida credenciales)
+        try:
+            with httpx.Client(timeout=TIEMPO, follow_redirects=True,
+                              headers={"User-Agent": "Mediascraper/1.0"}) as cli:
+                r = cli.get(url)
+        except httpx.HTTPError as exc:
+            return False, f"no se pudo conectar a {url} ({type(exc).__name__})"
+        if r.status_code < 500:
+            return True, (f"Infuse/WebDAV responde en {url} (HTTP {r.status_code}). "
+                          "Recuerda: Infuse no expone API de refresco; actualiza su "
+                          "biblioteca al abrir o al deslizar para refrescar.")
+        return False, f"la dirección devolvió {r.status_code}"
     if tipo == "plex":
         ruta = f"{url}/library/sections"
     else:
@@ -99,7 +134,11 @@ def test(server: dict) -> tuple[bool, str]:
 
 def _refrescar(server: dict) -> bool:
     tipo = server["type"]
-    url, token = server["url"], server["token"]
+    if tipo == "infuse":
+        # se refrescan Plex/Jellyfin, que es de donde Infuse lee; luego él sincroniza
+        otros = [s for s in load() if s.get("type") in ("plex", "jellyfin")]
+        return all(_refrescar(s) for s in otros) if otros else False
+    url, token = normalizar_url(server["url"]), server["token"]
     try:
         with httpx.Client(timeout=TIEMPO, follow_redirects=True) as cli:
             if tipo == "jellyfin":

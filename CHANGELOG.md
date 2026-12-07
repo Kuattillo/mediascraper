@@ -1,5 +1,24 @@
 # Cambios
 
+## 3.9.0 — 2026-11-29
+
+### Infuse y proxy inverso
+- **Infuse** entra en Servidores multimedia (token opcional). Al refrescar, el programa refresca
+  Plex y Jellyfin, que es de donde Infuse lee; su API no permite otra cosa y la interfaz lo dice.
+- Las URL admiten **https** y **subcarpeta de proxy inverso**; se limpian solas las colas
+  `/web/index.html`.
+
+### Correcciones
+- «Scrapear» ya no cambia el modo global a real: no puede provocar renombrados no pedidos.
+- Eliminada la vista antigua de duplicados por calidad; la nueva incluye un botón **Ficheros**
+  con resolución y tamaño de cada copia.
+- **Papelera** en Revisar: lista lo borrado y permite restaurarlo o vaciarlo.
+- «Revisar integridad» sale de la cabecera de Biblioteca (ya estaba en Revisar).
+- El indicador «Renombrados» pasa a llamarse **Movidos**.
+- Código muerto eliminado (`library_stats`, `_to_mp`) y `/api/enrich` conectado al botón
+  **Estado y episodios** de la ficha de serie.
+- Manual: apartados de Infuse/proxy, duplicados, papelera y fichas de personas.
+
 ## 3.8.1 — 2026-11-29
 
 ### Correcciones

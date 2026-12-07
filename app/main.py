@@ -210,10 +210,18 @@ def _runner_enrich(job) -> None:
     """Rellena estado y número de episodios de las series ya identificadas."""
     prov = Providers()
     with config.connect(busy=5000) as conn:
-        filas = conn.execute(
-            "SELECT media_key, MIN(id) AS id, payload FROM files"
-            " WHERE payload IS NOT NULL AND payload LIKE ?"
-            " GROUP BY media_key", ('%"kind": "series"%',)).fetchall()
+        file_id = job.scope.get("file_id")
+        if file_id:
+            filas = conn.execute(
+                "SELECT media_key, MIN(id) AS id, payload FROM files"
+                " WHERE payload IS NOT NULL AND media_key ="
+                " (SELECT media_key FROM files WHERE id=?)"
+                " GROUP BY media_key", (file_id,)).fetchall()
+        else:
+            filas = conn.execute(
+                "SELECT media_key, MIN(id) AS id, payload FROM files"
+                " WHERE payload IS NOT NULL AND payload LIKE ?"
+                " GROUP BY media_key", ('%"kind": "series"%',)).fetchall()
     job.set_total(len(filas))
     actualizados = 0
     for r in filas:
@@ -1595,7 +1603,6 @@ async def scrape_episodes(request: Request):
     ids = [int(i) for i in (body.get("titles") or [])]
     if not ids:
         return {"ok": False, "detail": "sin episodios seleccionados"}
-    config.set_setting("mode", "apply")
     job = jobs.start("pipeline", f"scrapeo de {len(ids)} episodios", ["metadata"],
                      {"file_ids": ids}, limit=10000, queue=bool(body.get("queue")))
     return {"ok": True, "job": job.as_dict()}
@@ -1661,6 +1668,20 @@ def duplicates(offset: int = 0, limit: int = 50):
     return {"grupos": pagina, "total": total, "offset": offset, "limit": limit,
             "ahorro_total_mb": sum(g["ahorro_mb"] for g in salida),
             "ignorados": len(ignorados)}
+
+
+@app.get("/api/duplicates/titles/files")
+def duplicate_title_files(key: str = ""):
+    if not key:
+        return {"items": []}
+    with config.connect(busy=3000) as conn:
+        filas = conn.execute(
+            "SELECT name, path, size FROM files WHERE media_key=? AND status='duplicate'"
+            " ORDER BY path", (key,)).fetchall()
+    return {"items": [{"name": f["name"], "path": f["path"],
+                       "mb": round((f["size"] or 0) / 1048576),
+                       "resolucion": _quality(f["name"], f["size"])["resolucion"]}
+                      for f in filas]}
 
 
 @app.get("/api/duplicates/titles")
@@ -1753,6 +1774,23 @@ def duplicates_ignored():
 
 
 # ---------------------------------------------------------------- informe
+@app.get("/api/trash")
+def trash_list():
+    return {"items": purge.listar_papelera()}
+
+
+@app.post("/api/trash/restore")
+async def trash_restore(request: Request):
+    body = await request.json()
+    return purge.restaurar((body.get("ruta") or "").strip())
+
+
+@app.post("/api/trash/purge")
+async def trash_purge(request: Request):
+    body = await request.json()
+    return purge.vaciar((body.get("ruta") or "").strip())
+
+
 @app.get("/api/export")
 def export(format: str = "csv"):
     """Inventario de la biblioteca en CSV o HTML."""
@@ -2067,8 +2105,16 @@ async def subtitles_fetch(request: Request):
 
 
 @app.post("/api/enrich")
-def enrich_series():
-    job = jobs.start("enrich", "estado de las series", ["enrich"], {}, limit=None, queue=False)
+async def enrich_series(request: Request):
+    """Rellena estado de emisión y número de episodios. Con `file_id`, solo esa serie."""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    file_id = body.get("file_id")
+    scope = {"file_id": int(file_id)} if file_id else {}
+    etiqueta = "estado de la serie" if file_id else "estado de las series"
+    job = jobs.start("enrich", etiqueta, ["enrich"], scope, limit=None, queue=False)
     return {"ok": True, "job": job.as_dict()}
 
 

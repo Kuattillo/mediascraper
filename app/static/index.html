@@ -514,8 +514,6 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
                 title="Descarga los carteles y fondos que falten en lo que estás viendo ahora.">Artwork faltante (<span id="artPending">…</span>)</button>
         <button id="btnRescrape"
                 title="Actualiza sinopsis, título, fecha de emisión e imagen de cada episodio de las series visibles, sin volver a identificarlas.">Re-scrapear episodios</button>
-        <button onclick="runHealth()"
-                title="Comprueba con ffprobe que los ficheros no estén dañados ni vacíos. Puede tardar bastante.">Revisar integridad</button>
         <button id="btnRenameLib" class="danger" data-ren
                 title="Renombra los ficheros ya planificados de la ubicación elegida, según la plantilla de Ajustes.">Ejecutar plan</button>
       </div>
@@ -542,13 +540,12 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div class="filters">
         <select id="fStatus">
           <option value="__dups">Títulos duplicados (todos)</option>
-          <option value="__dup">Duplicados con calidad</option>
           <option value="review,unmatched,conflict">Necesitan revisión</option>
           <option value="new">Nuevos</option>
           <option value="matched">Emparejados</option>
           <option value="planned">Planificados</option>
           <option value="applied">Aplicados</option>
-          <option value="duplicate">Duplicados</option>
+          <option value="duplicate">Duplicados (ficheros)</option>
           <option value="ignored">Ignorados</option>
           <option value="">Todos</option>
         </select>
@@ -580,6 +577,13 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div class="filters"><b style="font-size:13px">Integridad</b>
         <span class="dim" id="healthInfo">sin revisar</span></div>
       <div id="healthBody"></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="filters"><b style="font-size:13px">Papelera</b>
+        <span class="dim">títulos borrados a la papelera de la biblioteca; se pueden recuperar</span>
+        <span class="spacer"></span>
+        <button onclick="loadTrash()">Refrescar</button></div>
+      <div id="trashBody" class="dim">—</div>
     </div>
   </section>
 
@@ -769,7 +773,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div class="card2">
         <h3>Servidores multimedia</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 10px">
-          Varias instancias de Plex y Jellyfin. Se refrescan al terminar de scrapear.</p>
+          Varias instancias de Plex, Jellyfin e Infuse (también tras un proxy inverso, con
+          <code>https</code> y subcarpeta). Se refrescan al terminar de scrapear.</p>
         <div id="srvList"></div>
         <div class="row" style="margin-top:8px">
           <button id="btnAddSrv">Añadir servidor</button>
@@ -1008,7 +1013,7 @@ async function refreshStatus(){
   $("#stats").innerHTML = [
     ["Total", sum], ["Nuevos", c.new||0],
     ["Identificados", (c.matched||0)+(c.planned||0)+(c.ok||0)+(c.applied||0)],
-    ["Planificados", c.planned||0], ["Renombrados", c.applied||0],
+    ["Planificados", c.planned||0], ["Movidos", c.applied||0],
     ["Revisión", (c.review||0)+(c.conflict||0)],
     ["Sin match", (c.unmatched||0)+(c.error||0)],
     ["Duplicados", (STATUS.duplicados||{}).titulos || 0],
@@ -1352,6 +1357,7 @@ async function loadDupTitles(){
     <td>${g.gb} GB</td>
     <td class="dim" style="font-size:10.5px">${g.ubicaciones.map(x=>esc(x.replace(/^.*?\/(SERIESTV2?|SERIES|DIBUJOS|PELICULAS|PELIS)\//, ""))).join("<br>")}</td>
     <td style="white-space:nowrap">
+      <button onclick='verFicherosDup("${g.key}")' title="Ver los ficheros del grupo">Ficheros</button>
       <button onclick='reidDup(${JSON.stringify(g.ids)})' title="Descarta la identificación y vuelve a emparejar">Reidentificar</button>
       ${borrarOn?`<button class="danger" onclick='borrarDup(${JSON.stringify(g.ids)})' title="Borra el título y lo asociado">Borrar</button>`:""}
       <button onclick='ignorarDup("${g.key}", ${JSON.stringify(g.titulo)})' title="Aceptar como distintos: no volverá a marcarse">Ignorar</button>
@@ -1380,6 +1386,27 @@ async function reidDup(ids){
   toast(d.ok ? "Reidentificando…" : (d.detail||"no se pudo"), d.ok?"":"err");
   pollJobs();
 }
+async function verFicherosDup(key){
+  const d = await api("/api/duplicates/titles");
+  const g = (d.items || []).find(x => x.key === key);
+  if(!g){ toast("Ese grupo ya no existe", "err"); return; }
+  const filas = await api(`/api/duplicates/titles/files?key=${encodeURIComponent(key)}`);
+  const lista = (filas.items || []).map(f =>
+    `<div style="display:flex;gap:8px;font-size:11.5px;padding:3px 0">
+       <span class="dim" style="width:52px">${esc(f.resolucion || "?")}</span>
+       <span style="flex:1;word-break:break-all">${esc(f.name)}</span>
+       <span class="dim">${f.mb} MB</span></div>`).join("");
+  $("#mdTitle").textContent = g.titulo + (g.year ? ` (${g.year})` : "");
+  $("#mdText").innerHTML = `<div class="dim" style="font-size:11.5px;margin-bottom:6px">
+      ${g.ficheros} ficheros · ${g.gb} GB · ${g.ubicaciones.length} carpeta(s)</div>
+    <div style="max-height:50vh;overflow:auto">${lista || '<span class="dim">sin ficheros</span>'}</div>`;
+  $("#mdActions").innerHTML = "";
+  const cerrar = document.createElement("button"); cerrar.textContent = "Cerrar";
+  cerrar.onclick = ()=> $("#modal").classList.remove("show");
+  $("#mdActions").appendChild(cerrar);
+  $("#modal").classList.add("show");
+}
+
 function borrarDup(ids){ borrarIds(ids, ()=>{ loadDupTitles(); refreshStatus(); }); }
 async function ignorarDup(key, titulo){
   const d = await post("/api/duplicates/titles/ignore", {key, titulo});
@@ -1505,6 +1532,14 @@ async function openEpisode(id){
 }
 function closeEpisode(){ $("#epPanel").classList.remove("on"); }
 
+async function enrichTitle(id){
+  const d = await post("/api/enrich", {file_id: id});
+  if(!d.ok){ toast(d.detail || "no se pudo lanzar", "err"); return; }
+  toast("Consultando estado y episodios…");
+  pollJobs();
+  setTimeout(()=>{ if(CUR) reloadSheet(CUR.file_id, true); }, 6000);
+}
+
 async function openPerson(id, nombre){
   $("#personPanel").classList.add("on");
   $("#personBody").innerHTML = `<div class="epbody dim">cargando ${esc(nombre)}…</div>`;
@@ -1599,7 +1634,8 @@ function renderSheet(d){
           <button class="primary playbtn" onclick="playFile(${d.file_id})">▶ Reproducir</button>
           <button onclick="playExternal(${d.file_id})" title="Abrir en el reproductor externo configurado en Ajustes">Reproducción externa</button>
           <button onclick="reloadSheet(${d.file_id}, true)">Refrescar datos</button>
-          <button onclick="checkTitle(${d.file_id})">Comprobar cambios</button>
+          <button onclick="checkTitle(${d.file_id})" title="Revisa la carpeta por si hay ficheros nuevos o cambiados">Comprobar cambios</button>
+          ${isSeries?`<button onclick="enrichTitle(${d.file_id})" title="Vuelve a pedir al proveedor el estado de emisión y el número de episodios">Estado y episodios</button>`:''}
           ${STATUS.renaming_enabled !== false ? `<button onclick="renameTitle(${d.file_id})">Renombrar según plantilla</button>` : ""}
           <button onclick="toggleReidentify()">Re-identificar</button>
           ${isSeries?`<button onclick="scrapeSelected()">Scrapear seleccionados (${EPS.size})</button>`:''}
@@ -2128,6 +2164,44 @@ async function openRescrape(){
   $("#modal").classList.add("show");
 }
 
+async function loadTrash(){
+  const caja = $("#trashBody");
+  if(!caja) return;
+  caja.innerHTML = `<span class="dim">leyendo…</span>`;
+  const d = await api("/api/trash");
+  if(!d.items.length){ caja.innerHTML = `<span class="dim">La papelera está vacía.</span>`; return; }
+  caja.innerHTML = `<table><thead><tr><th>Título</th><th>Biblioteca</th><th>Fecha</th>
+      <th>Ficheros</th><th>Tamaño</th><th></th></tr></thead><tbody>
+    ${d.items.map(x=>`<tr>
+      <td>${esc(x.titulo)}</td>
+      <td class="dim" style="font-size:11px">${esc(x.biblioteca)}</td>
+      <td class="dim">${esc(x.sello)}</td>
+      <td>${x.ficheros}</td><td>${x.gb} GB</td>
+      <td style="white-space:nowrap">
+        <button onclick='restaurarPapelera("${esc(x.ruta)}")'
+                title="Devuelve el título a su sitio original">Restaurar</button>
+        <button class="danger" onclick='vaciarPapelera("${esc(x.ruta)}")'
+                title="Borra definitivamente esta carpeta">Borrar</button>
+      </td></tr>`).join("")}
+  </tbody></table>`;
+}
+
+async function restaurarPapelera(ruta){
+  if(!await confirmAsk(`Se devolverá la carpeta a su sitio original.<br><br><code>${esc(ruta)}</code>`,
+      {title:"Restaurar", ok:"Restaurar"})) return;
+  const d = await post("/api/trash/restore", {ruta});
+  toast(d.ok ? "Restaurado en " + d.destino : (d.detalle || "no se pudo"), d.ok?"":"err");
+  loadTrash();
+}
+
+async function vaciarPapelera(ruta){
+  if(!await confirmAsk(`Se borrará <b>definitivamente</b> esta carpeta y todo su contenido.<br><br><code>${esc(ruta)}</code>`,
+      {title:"Borrar de la papelera", ok:"Borrar"})) return;
+  const d = await post("/api/trash/purge", {ruta});
+  toast(d.ok ? "Borrado definitivamente" : (d.detalle || "no se pudo"), d.ok?"":"err");
+  loadTrash();
+}
+
 async function runRepair(){
   if(!await confirmAsk("Se revisará cada fichero marcado como ausente y volverá al catálogo si sigue existiendo. ¿Continuar?",
       {title: "Recuperar ausentes", ok: "Revisar"})) return;
@@ -2311,10 +2385,12 @@ function renderServers(){
     <select class="srvType" style="width:96px">
       <option value="jellyfin" ${v.type==="jellyfin"?"selected":""}>Jellyfin</option>
       <option value="plex" ${v.type==="plex"?"selected":""}>Plex</option>
+      <option value="infuse" ${v.type==="infuse"?"selected":""}>Infuse</option>
     </select>
     <input class="srvName" value="${esc(v.name||"")}" placeholder="nombre" style="width:100px">
     <input class="srvUrl" value="${esc(v.url||"")}" placeholder="http://IP:puerto" style="flex:1;min-width:160px">
-    <input class="srvToken" value="${esc(v.token||"")}" placeholder="token" style="flex:1;min-width:130px">
+    <input class="srvToken" value="${esc(v.token||"")}"
+           placeholder="${v.type==="infuse"?"opcional":"token"}" style="flex:1;min-width:130px">
     <button onclick="testServer(${i})">Probar</button>
     <button onclick="SRV.splice(${i},1);renderServers()">×</button>
   </div>`).join("") || `<div class="dim" style="font-size:12px">Sin servidores configurados.</div>`;
@@ -2793,7 +2869,7 @@ $$(".side-nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();
-  if(b.dataset.tab==="review") loadReview();
+  if(b.dataset.tab==="review"){ loadReview(); loadTrash(); }
   if(b.dataset.tab==="plan") loadPlan();
   if(b.dataset.tab==="activity") loadOps();
   if(b.dataset.tab==="stats"){ fillStatsLibraries(); loadStats(); }

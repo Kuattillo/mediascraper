@@ -328,6 +328,30 @@ potencial. Es solo un informe: **no mueve ni borra nada**.
 **Ajustes → Exportar inventario** genera un CSV (separador `;`, para Excel en español) o un
 HTML con toda la biblioteca: título, año, temporada, episodio, estado, destino y ruta.
 
+## 13 ter. Fichas de personas
+
+En la ficha de una serie o película, el reparto es clicable: abre la ficha de cada actor con su
+biografía, lugar y fecha de nacimiento y la filmografía completa, separada en series y películas.
+Los títulos que ya están en tu biblioteca aparecen marcados, y los que no llevan un botón
+**Pedir** para encargarlos a Radarr o Sonarr.
+
+## 13 bis. Duplicados y papelera
+
+**Pendientes → Títulos duplicados (todos)** lista las series y películas que tienen copia en la
+misma ubicación, con tipo, número de ficheros, tamaño y las carpetas implicadas. Cada fila ofrece:
+
+| Acción | Qué hace |
+|---|---|
+| **Ficheros** | Muestra cada fichero con su resolución y tamaño |
+| **Reidentificar** | Descarta la identificación y vuelve a emparejar |
+| **Borrar** | Solo si está habilitado en Ajustes; papelera o definitivo |
+| **Ignorar** | Acepta el título como distinto: **no vuelve a marcarse** en los barridos |
+
+Los aceptados quedan en un desplegable al pie, con opción de revertir.
+
+**Revisar → Papelera** muestra los títulos enviados a `<biblioteca>/.trash/<fecha>/`, con
+**Restaurar** (los devuelve a su ruta original) y **Borrar** definitivo.
+
 ## 14. Servidores multimedia
 
 Al terminar un scrapeo o un renombrado, Mediascraper avisa a **todas las instancias** de Plex
@@ -341,6 +365,30 @@ guardar se verifica cada una; solo se quedan las que contestan.
 Si una dirección redirige a otra (por ejemplo de `http` a `https`, o a otro puerto), la
 prueba lo dice con la dirección exacta a la que apunta, en vez de devolver un 401 sin
 explicación.
+
+### HTTPS y proxy inverso
+
+La URL admite **`https`** y **subcarpeta**, para servidores publicados detrás de un proxy:
+
+| Caso | URL que debes poner |
+|---|---|
+| LAN directa | `http://192.168.1.10:8096` |
+| Jellyfin tras NPM / Traefik | `https://jellyfin.midominio.com` |
+| Jellyfin en subruta | `https://midominio.com/jellyfin` |
+| Plex con certificado | `https://plex.midominio.com` |
+
+Si pegas la dirección del navegador (`https://host/jellyfin/web/index.html`), el programa le
+quita `/web` y `/index.html` automáticamente.
+
+### Infuse
+
+Infuse **no tiene API pública**: no se le puede pedir por HTTP que refresque su biblioteca.
+Por eso, al refrescar una instancia de Infuse lo que hace el programa es refrescar las de
+**Plex y Jellyfin** que tengas dadas de alta —de donde Infuse lee— y él sincroniza al abrir la
+app o al deslizar hacia abajo en la pantalla de biblioteca.
+
+En la ficha se puede usar **«Reproducción externa»** con el esquema `infuse://` para abrir el
+título directamente en Infuse (Ajustes → Reproductor externo).
 
 ## 15. Descargas con Radarr y Sonarr
 

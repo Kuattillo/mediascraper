@@ -122,3 +122,64 @@ def ejecutar(file_ids: list[int], modo: str = "trash") -> dict:
                              " WHERE path LIKE ?", (item["carpeta"] + "/%",))
             conn.commit()
     return resumen
+
+
+# ------------------------------------------------------------------ papelera
+def _raiz_de(ruta: str) -> str:
+    """Devuelve la biblioteca a la que pertenece una carpeta de la papelera."""
+    marca = "/.trash/"
+    if marca not in ruta:
+        return ""
+    return ruta.split(marca, 1)[0]
+
+
+def listar_papelera() -> list[dict]:
+    """Títulos que están en <biblioteca>/.trash/<fecha>/..."""
+    salida = []
+    for lib in config.libraries():
+        raiz = (lib.get("path") or "").rstrip("/")
+        base = os.path.join(raiz, ".trash")
+        if not os.path.isdir(base):
+            continue
+        for sello in sorted(os.listdir(base), reverse=True):
+            carpeta_sello = os.path.join(base, sello)
+            if not os.path.isdir(carpeta_sello):
+                continue
+            for nombre in sorted(os.listdir(carpeta_sello)):
+                ruta = os.path.join(carpeta_sello, nombre)
+                if not os.path.isdir(ruta):
+                    continue
+                ficheros, bytes_ = _tamano(ruta)
+                salida.append({
+                    "titulo": nombre, "ruta": ruta, "sello": sello,
+                    "biblioteca": raiz, "ficheros": ficheros,
+                    "gb": round(bytes_ / 1024 ** 3, 2),
+                })
+    return salida
+
+
+def restaurar(ruta: str) -> dict:
+    raiz = _raiz_de(ruta)
+    if not raiz or not os.path.isdir(ruta):
+        return {"ok": False, "detalle": "no es una carpeta de la papelera"}
+    relativa = ruta.split("/.trash/", 1)[1]
+    resto = relativa.split("/", 1)[1] if "/" in relativa else relativa
+    destino = os.path.join(raiz, resto)
+    if os.path.exists(destino):
+        destino = destino + " (restaurado)"
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    try:
+        shutil.move(ruta, destino)
+    except OSError as exc:
+        return {"ok": False, "detalle": str(exc)[:200]}
+    return {"ok": True, "destino": destino}
+
+
+def vaciar(ruta: str) -> dict:
+    if "/.trash/" not in ruta or not os.path.isdir(ruta):
+        return {"ok": False, "detalle": "no es una carpeta de la papelera"}
+    try:
+        shutil.rmtree(ruta)
+    except OSError as exc:
+        return {"ok": False, "detalle": str(exc)[:200]}
+    return {"ok": True}
