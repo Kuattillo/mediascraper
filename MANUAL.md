@@ -354,9 +354,15 @@ Los aceptados quedan en un desplegable al pie, con opción de revertir.
 
 ## 14. Servidores multimedia
 
-Al terminar un scrapeo o un renombrado, Mediascraper avisa a **todas las instancias** de Plex
-y Jellyfin que tengas dadas de alta, para que refresquen sus bibliotecas sin esperar a su
-escaneo programado.
+Mediascraper avisa a **todas las instancias** de Plex, Jellyfin y Emby que tengas dadas de alta
+para que refresquen sus bibliotecas sin esperar a su escaneo programado. Lo hace en tres momentos:
+
+1. Al terminar un renombrado o una escritura de metadatos.
+2. **Al acabar cada barrido en el que se hayan detectado títulos nuevos** (se puede desactivar en
+   Ajustes → «Refrescar servidores al detectar contenido»).
+3. Cuando pulses **Refrescar bibliotecas** en la tarjeta de servidores.
+
+Emby usa la misma API que Jellyfin, así que basta con elegir el tipo correcto y su clave.
 
 En **Ajustes → Servidores multimedia** puedes añadir tantas como quieras: tipo, nombre, URL
 con su puerto y token. El botón **Probar** comprueba que responde antes de guardar, y al

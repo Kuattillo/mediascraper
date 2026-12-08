@@ -1,5 +1,15 @@
 # Cambios
 
+## 3.10.0 — 2026-11-29
+
+### Servidores multimedia
+- **Emby** entra como tipo de servidor (comparte API con Jellyfin: `/System/Info` y
+  `/Library/Refresh`).
+- **Refresco automático tras el barrido**: cuando la pasada detecta títulos nuevos y los empareja,
+  se envía la orden de refresco a Plex, Jellyfin y Emby, y queda registrado en Historial con el
+  resultado de cada instancia. Se puede desactivar en Ajustes.
+- Botón **Refrescar bibliotecas** para lanzarlo a mano.
+
 ## 3.9.3 — 2026-11-29
 
 ### Artwork

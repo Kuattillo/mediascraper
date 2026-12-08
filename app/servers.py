@@ -10,7 +10,7 @@ from . import config
 TIEMPO = 8.0
 
 
-TIPOS = ("plex", "jellyfin", "infuse")
+TIPOS = ("plex", "jellyfin", "emby", "infuse")
 
 
 def normalizar_url(url: str) -> str:
@@ -27,7 +27,12 @@ def normalizar_url(url: str) -> str:
 
 
 def _necesita_token(tipo: str) -> bool:
-    return tipo in ("plex", "jellyfin")
+    return tipo in ("plex", "jellyfin", "emby")
+
+
+def _es_emby(tipo: str) -> bool:
+    """Emby comparte API con Jellyfin; solo cambia la etiqueta."""
+    return tipo in ("jellyfin", "emby")
 
 
 def load() -> list[dict]:
@@ -84,7 +89,7 @@ def masked() -> list[dict]:
 def _cabeceras(tipo: str, token: str) -> list[dict]:
     if tipo == "plex":
         return [{"X-Plex-Token": token, "Accept": "application/json"}]
-    # Jellyfin acepta las dos formas; probamos ambas antes de rendirnos
+    # Jellyfin y Emby aceptan las dos formas; probamos ambas antes de rendirnos
     return [{"X-Emby-Token": token},
             {"Authorization": f'MediaBrowser Token="{token}"'}]
 
@@ -141,7 +146,7 @@ def _refrescar(server: dict) -> bool:
     url, token = normalizar_url(server["url"]), server["token"]
     try:
         with httpx.Client(timeout=TIEMPO, follow_redirects=True) as cli:
-            if tipo == "jellyfin":
+            if _es_emby(tipo):
                 r = cli.post(f"{url}/Library/Refresh",
                              headers={"X-Emby-Token": token})
                 return r.status_code < 400

@@ -684,6 +684,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <label class="opt"><span><b>Bibliotecas de música</b>
             <small>Actívala para mostrar y usar las bibliotecas de música. Desactivada, se ocultan sus filtros y su análisis.</small></span>
             <input type="checkbox" id="sMusic"></label>
+          <label class="opt"><span><b>Refrescar servidores al detectar contenido</b>
+            <small>Cuando el barrido encuentra títulos nuevos, avisa a Plex, Jellyfin y Emby para que
+            actualicen sus bibliotecas sin esperar a su propio escaneo.</small></span>
+            <input type="checkbox" id="sNotify"></label>
           <label class="opt"><span><b>Permitir borrar contenido</b>
             <small>Habilita el botón «Borrar» de la selección: elimina el contenido y todo lo asociado en su carpeta, con opción de papelera o borrado definitivo. Desactivado por seguridad.</small></span>
             <input type="checkbox" id="sDelete"></label>
@@ -773,12 +777,14 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div class="card2">
         <h3>Servidores multimedia</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 10px">
-          Varias instancias de Plex, Jellyfin e Infuse (también tras un proxy inverso, con
-          <code>https</code> y subcarpeta). Se refrescan al terminar de scrapear.</p>
+          Varias instancias de Plex, Jellyfin, Emby e Infuse (también tras un proxy inverso, con
+          <code>https</code> y subcarpeta). Se refrescan al terminar de scrapear y cuando el
+          barrido encuentra títulos nuevos.</p>
         <div id="srvList"></div>
         <div class="row" style="margin-top:8px">
           <button id="btnAddSrv">Añadir servidor</button>
           <button id="btnSaveSrv" class="primary">Guardar y probar</button>
+          <button id="btnNotifySrv" title="Pide a todas las instancias que reescanéen sus bibliotecas ahora">Refrescar bibliotecas</button>
         </div>
       </div>
 
@@ -2385,6 +2391,7 @@ function renderServers(){
     <select class="srvType" style="width:96px">
       <option value="jellyfin" ${v.type==="jellyfin"?"selected":""}>Jellyfin</option>
       <option value="plex" ${v.type==="plex"?"selected":""}>Plex</option>
+      <option value="emby" ${v.type==="emby"?"selected":""}>Emby</option>
       <option value="infuse" ${v.type==="infuse"?"selected":""}>Infuse</option>
     </select>
     <input class="srvName" value="${esc(v.name||"")}" placeholder="nombre" style="width:100px">
@@ -2408,6 +2415,11 @@ async function testServer(i){
   toast((d.ok ? "✔ " : "✖ ") + d.detalle);
 }
 $("#btnAddSrv").onclick = ()=>{ SRV.push({type:"jellyfin",name:"",url:"",token:""}); renderServers(); };
+$("#btnNotifySrv").onclick = async ()=>{
+  const d = await post("/api/servers/notify", {});
+  const res = Object.entries(d.resultado || {}).map(([k,v])=>`${v?"✔":"✖"} ${k}`).join("\n");
+  toast(res || "No hay servidores configurados", res ? "" : "err");
+};
 $("#btnSaveSrv").onclick = async ()=>{
   const d = await post("/api/servers", {servers: readServers()});
   const checks = d.checks || [];
@@ -2445,6 +2457,7 @@ async function loadSettings(){
   }
   $("#sRename").checked = s.renaming_enabled !== false;
   $("#sDelete").checked = s.delete_enabled === true;
+  $("#sNotify").checked = s.notify_on_scan !== false;
   $("#tplMovie").value = s.movie_template || "{title} ({year})";
   $("#tplEpisode").value = s.episode_template || "{title} - S{season:02}E{episode:02} - {episode_title}";
   $("#tplTokens").innerHTML = ["{title}","{year}","{season:02}","{episode:02}","{episode_title}",
@@ -2504,6 +2517,7 @@ $("#btnSave").onclick = async ()=>{
   body.music_enabled = $("#sMusic").checked;
   body.renaming_enabled = $("#sRename").checked;
   body.delete_enabled = $("#sDelete") ? $("#sDelete").checked : false;
+  body.notify_on_scan = $("#sNotify") ? $("#sNotify").checked : true;
   const _sp = $("#sPlayer");
   body.player_scheme = _sp
     ? (_sp.value === "custom"

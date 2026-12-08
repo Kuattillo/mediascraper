@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, config, jobs, match, netbrowse, parse, plan, purge, scan, servers, subtitles, template, tools
+from . import arr, config, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -105,7 +105,8 @@ def _runner(job) -> None:
             scan.scan_all(root_ids=root_ids, job=job)
         elif step == "match":
             job.say("emparejando con los proveedores")
-            match.match_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
+            res = match.match_pending(limit=limit, root_ids=root_ids, file_ids=file_ids, job=job)
+            job.scope["nuevos_match"] = int(res.get("matched", 0)) + int(res.get("review", 0))
         elif step == "plan":
             job.say("calculando rutas destino")
             plan.plan_all(root_ids=root_ids, file_ids=file_ids, job=job)
@@ -141,6 +142,22 @@ def _runner(job) -> None:
                         f" AND status IN ('matched','planned') LIMIT 2000", root_ids)]
             apply_mod.write_metadata_only(ids, job=job)
             _ART_CACHE.clear()
+    nuevos = int(job.scope.get("nuevos_match") or 0)
+    if nuevos and config.get_setting("notify_on_scan", "1") == "1":
+        job.say("avisando a Plex, Jellyfin y Emby")
+        try:
+            aviso = notify.notify()
+            with config.connect(busy=3000) as conn:
+                conn.execute("INSERT INTO ops(ts, action, src, dst, status, detail)"
+                             " VALUES (?,?,?,?,?,?)",
+                             (time.time(), "refresco", f"{nuevos} títulos nuevos",
+                              ", ".join(f"{k}:{'ok' if v else 'fallo'}" for k, v in aviso.items())
+                              or "sin servidores", "ok" if any(aviso.values()) else "error",
+                              json.dumps(aviso, ensure_ascii=False)))
+                conn.commit()
+            job.say("servidores avisados: " + (", ".join(aviso) or "ninguno"))
+        except Exception as exc:  # noqa: BLE001
+            job.say(f"no se pudo avisar a los servidores: {exc}")
     job.say("terminado")
 
 
@@ -365,6 +382,7 @@ def status():
         "music_enabled": config.get_setting("music_enabled", "1") == "1",
         "renaming_enabled": config.get_setting("renaming_enabled", "1") == "1",
         "delete_enabled": config.get_setting("delete_enabled", "0") == "1",
+        "notify_on_scan": config.get_setting("notify_on_scan", "1") == "1",
         "player_scheme": config.get_setting("player_scheme", "vlc"),
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
@@ -587,7 +605,8 @@ async def settings(request: Request):
     if "player_scheme" in body:
         esquema = (body.get("player_scheme") or "vlc").strip().replace("://", "")
         config.set_setting("player_scheme", esquema or "vlc")
-    for opcion in ("tooltips", "music_enabled", "renaming_enabled", "delete_enabled"):
+    for opcion in ("tooltips", "music_enabled", "renaming_enabled", "delete_enabled",
+                   "notify_on_scan"):
         if opcion in body:
             config.set_setting(opcion, "1" if body[opcion] else "0")
     for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
@@ -841,6 +860,19 @@ async def servers_save(request: Request):
             buenos.append(s)
     servers.save(buenos)
     return {"ok": True, "guardados": len(buenos), "checks": checks}
+
+
+@app.post("/api/servers/notify")
+def servers_notify():
+    """Refresca ahora todas las bibliotecas de los servidores configurados."""
+    aviso = servers.notify_all()
+    with config.connect(busy=3000) as conn:
+        conn.execute("INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
+                     (time.time(), "refresco", "a petición", ", ".join(aviso) or "sin servidores",
+                      "ok" if any(aviso.values()) else "error",
+                      json.dumps(aviso, ensure_ascii=False)))
+        conn.commit()
+    return {"ok": bool(aviso), "resultado": aviso}
 
 
 @app.post("/api/servers/test")
