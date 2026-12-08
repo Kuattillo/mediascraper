@@ -612,7 +612,7 @@ def fetch_missing_art(root_ids: list[int] | None = None, file_ids: list[int] | N
             if not os.path.isdir(os.path.dirname(row["path"])):
                 continue
             stats["folders"] += 1
-            n = write_artwork_file(row["path"], payload, force=True)
+            n = write_artwork_file(row["path"], payload, force=False)
             stats["downloaded"] += n
             if n:
                 _journal_art(os.path.dirname(row["path"]), n)
@@ -635,8 +635,9 @@ def fetch_missing_art(root_ids: list[int] | None = None, file_ids: list[int] | N
                 _journal_art(folder, 1)
             continue
         if full:
+            # «completo» añade lo que falte (incluido extrafanart) pero nunca sustituye
             stats["folders"] += 1
-            n = write_artwork(folder, payload, force=True)
+            n = write_artwork(folder, payload, force=False)
             stats["downloaded"] += n
             if n:
                 _journal_art(folder, n)

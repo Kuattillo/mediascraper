@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.10.3 — 2026-11-29
+
+### Correcciones
+- **«Actualizar esta ubicación» ya no reescribe metadatos**: se le quita el paso `metadata`, que
+  volvía a generar NFO y arte de hasta 2.000 fichas ya procesadas. Ahora solo escanea, empareja lo
+  nuevo, scrapea sus episodios y replanifica.
+- **El artwork nunca sobrescribe lo existente**, tampoco en «Artwork completo»: añade lo que falte
+  (cartel, fondo, logo, banner, extrafanart) y respeta las imágenes que ya hubiera.
+
 ## 3.10.2 — 2026-11-29
 
 ### Correcciones
