@@ -1032,9 +1032,10 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             if row["season"] is not None:
                 groups[key]["seasons"].add(row["season"])
             continue
-        if folder in arte_carpetas:
+        # el índice del escaneo solo sirve si tenía cartel; si no, se mira el disco
+        if folder in arte_carpetas and arte_carpetas[folder][0]:
             nombre, sello = arte_carpetas[folder]
-            local = os.path.join(folder, nombre) if nombre else None
+            local = os.path.join(folder, nombre)
         else:
             local = _has_art_cached(folder)
             sello = int(os.path.getmtime(local)) if local else 0

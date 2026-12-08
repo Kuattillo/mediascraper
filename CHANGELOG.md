@@ -1,5 +1,12 @@
 # Cambios
 
+## 3.9.2 — 2026-11-29
+
+### Correcciones
+- La rejilla daba por bueno el índice del último escaneo aunque dijera «sin cartel», sin volver a
+  mirar el disco: una serie con el póster recién descargado seguía marcada como **SIN CARTEL**
+  hasta el siguiente barrido. Ahora, si el índice no tiene cartel, se comprueba el disco.
+
 ## 3.9.1 — 2026-11-29
 
 ### Correcciones
