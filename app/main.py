@@ -922,6 +922,38 @@ _ART_CACHE: dict[tuple[str, str], tuple[float, str | None]] = {}
 _ART_TTL = 120.0
 
 
+SUFIJOS_ARTE = {"poster": ("-poster.jpg",), "fanart": ("-fanart.jpg",),
+                "logo": ("-logo.png",), "banner": ("-banner.jpg",)}
+
+
+def _suelta_cached(folder: str) -> bool:
+    """¿La carpeta tiene varios títulos? Se memoriza como el resto del arte."""
+    clave = ("suelta", folder)
+    ahora = time.time()
+    guardado = _ART_CACHE.get(clave)
+    if guardado and ahora - guardado[0] < _ART_TTL:
+        return bool(guardado[1])
+    try:
+        from .apply import es_carpeta_suelta
+        valor = es_carpeta_suelta(folder)
+    except Exception:  # noqa: BLE001
+        valor = False
+    _ART_CACHE[clave] = (ahora, valor)
+    return valor
+
+
+def _arte_local(row, atype: str = "poster") -> str | None:
+    """Arte del título: por fichero si la carpeta es compartida, si no por carpeta."""
+    carpeta = _media_dir(row)
+    if _suelta_cached(carpeta):
+        base = os.path.splitext(row["path"])[0]
+        for sufijo in SUFIJOS_ARTE.get(atype, ()):
+            candidato = base + sufijo
+            if os.path.exists(candidato):
+                return candidato
+    return _has_art_cached(carpeta, atype)
+
+
 def _has_art_cached(folder: str, atype: str = "poster") -> str | None:
     """Igual que `_has_art` pero memorizada: cada stat sobre NFS cuesta milisegundos."""
     clave = (folder, atype)
@@ -1032,12 +1064,13 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             if row["season"] is not None:
                 groups[key]["seasons"].add(row["season"])
             continue
-        # el índice del escaneo solo sirve si tenía cartel; si no, se mira el disco
-        if folder in arte_carpetas and arte_carpetas[folder][0]:
+        # índice del escaneo solo si la carpeta es del título; si es compartida, por fichero
+        if (folder in arte_carpetas and arte_carpetas[folder][0]
+                and not _suelta_cached(folder)):
             nombre, sello = arte_carpetas[folder]
             local = os.path.join(folder, nombre)
         else:
-            local = _has_art_cached(folder)
+            local = _arte_local(row)
             sello = int(os.path.getmtime(local)) if local else 0
         remote = payload.get("poster")
         if remote and "/original/" in remote:

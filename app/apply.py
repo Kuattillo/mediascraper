@@ -158,6 +158,41 @@ def album_nfo(p: dict) -> str:
 
 
 # ---------------------------------------------------------------------- artwork
+SUFIJOS_ARTE = {"poster": "-poster.jpg", "fanart": "-fanart.jpg",
+                "logo": "-logo.png", "banner": "-banner.jpg"}
+
+
+def es_carpeta_suelta(folder: str, conn=None) -> bool:
+    """True si en esa carpeta conviven varios títulos (arte por fichero)."""
+    propio = conn is None
+    if propio:
+        conn = config.connect(busy=3000)
+    try:
+        fila = conn.execute(
+            "SELECT COUNT(DISTINCT media_key) n FROM files"
+            " WHERE path LIKE ? AND media_key IS NOT NULL", (folder.rstrip("/") + "/%",)).fetchone()
+        return (fila["n"] or 0) > 1
+    finally:
+        if propio:
+            conn.close()
+
+
+def write_artwork_file(ruta: str, payload: dict, force: bool = False) -> int:
+    """Arte pegado al fichero: «Nombre -poster.jpg», como hace Plex con sueltos."""
+    base = os.path.splitext(ruta)[0]
+    count = 0
+    for key, sufijo in SUFIJOS_ARTE.items():
+        url = payload.get(key)
+        if not url:
+            continue
+        dest = base + sufijo
+        if os.path.exists(dest) and not force:
+            continue
+        if download(url, __import__("pathlib").Path(dest)):
+            count += 1
+    return count
+
+
 def write_artwork(dirpath: str, payload: dict, force: bool = False) -> int:
     count = 0
     for key, filename, _alts in ARTWORK:
@@ -561,12 +596,28 @@ def fetch_missing_art(root_ids: list[int] | None = None, file_ids: list[int] | N
     if job:
         job.set_total(len(rows))
     seen: set[str] = set()
+    sueltas: dict[str, bool] = {}
     for row in rows:
         if job:
             job.check()
             job.tick(1, row["name"][:60])
         folder = _art_folder(row)
-        if folder in seen or not os.path.isdir(folder):
+        if not os.path.isdir(folder):
+            continue
+        payload = json.loads(row["payload"] or "{}")
+        if folder not in sueltas:
+            sueltas[folder] = es_carpeta_suelta(folder)
+        if sueltas[folder] and payload.get("kind") != "music":
+            # carpeta compartida por varios títulos: arte por fichero
+            if not os.path.isdir(os.path.dirname(row["path"])):
+                continue
+            stats["folders"] += 1
+            n = write_artwork_file(row["path"], payload, force=True)
+            stats["downloaded"] += n
+            if n:
+                _journal_art(os.path.dirname(row["path"]), n)
+            continue
+        if folder in seen:
             continue
         seen.add(folder)
         payload = json.loads(row["payload"] or "{}")

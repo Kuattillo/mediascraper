@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.9.3 — 2026-11-29
+
+### Artwork
+- **Arte individual para ficheros sueltos**: cuando una carpeta contiene varios títulos (por
+  ejemplo `/mnt/video/Cortos`), el arte se guarda junto a cada fichero como
+  `Nombre -poster.jpg`, `-fanart.jpg`, `-logo.png` y `-banner.jpg`, en lugar de un único
+  `poster.jpg` compartido. Es la convención que ya usa Plex con ficheros sueltos.
+- La rejilla detecta ese arte por fichero y deja de marcar «SIN CARTEL» cuando lo tiene.
+
 ## 3.9.2 — 2026-11-29
 
 ### Correcciones
