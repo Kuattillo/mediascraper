@@ -1,5 +1,12 @@
 # Cambios
 
+## 3.10.2 — 2026-11-29
+
+### Correcciones
+- **El refresco de Jellyfin 12 fallaba con 401**: esa versión ya no acepta la cabecera
+  `X-Emby-Token` y exige `Authorization: MediaBrowser Token="…"`. El refresco prueba ahora las
+  dos formas, la moderna primero. Emby se beneficia del mismo arreglo.
+
 ## 3.10.1 — 2026-11-29
 
 ### Correcciones

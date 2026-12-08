@@ -89,9 +89,9 @@ def masked() -> list[dict]:
 def _cabeceras(tipo: str, token: str) -> list[dict]:
     if tipo == "plex":
         return [{"X-Plex-Token": token, "Accept": "application/json"}]
-    # Jellyfin y Emby aceptan las dos formas; probamos ambas antes de rendirnos
-    return [{"X-Emby-Token": token},
-            {"Authorization": f'MediaBrowser Token="{token}"'}]
+    # Jellyfin 12 y Emby solo aceptan la forma moderna; la antigua se deja como respaldo
+    return [{"Authorization": f'MediaBrowser Token="{token}"'},
+            {"X-Emby-Token": token}]
 
 
 def test(server: dict) -> tuple[bool, str]:
@@ -147,9 +147,11 @@ def _refrescar(server: dict) -> bool:
     try:
         with httpx.Client(timeout=TIEMPO, follow_redirects=True) as cli:
             if _es_emby(tipo):
-                r = cli.post(f"{url}/Library/Refresh",
-                             headers={"X-Emby-Token": token})
-                return r.status_code < 400
+                for cabecera in _cabeceras(tipo, token):
+                    r = cli.post(f"{url}/Library/Refresh", headers=cabecera)
+                    if r.status_code < 400:
+                        return True
+                return False
             cab = {"X-Plex-Token": token, "Accept": "application/json"}
             r = cli.get(f"{url}/library/sections", headers=cab)
             secciones = ((r.json().get("MediaContainer") or {}).get("Directory") or [])
