@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.9.1 — 2026-11-29
+
+### Correcciones
+- **«SIN CARTEL» seguía apareciendo tras descargar el artwork**: la rejilla usaba una caché de dos
+  minutos por carpeta que nadie invalidaba. Ahora se limpia al terminar cualquier tarea que escriba
+  imágenes, y la rejilla se recarga al acabar el trabajo.
+- El **barrido programado descarga el artwork que falte** de las series y películas nuevas: el paso
+  `artwork` entra en la tarea periódica, entre el scrapeo de episodios y la planificación.
+
 ## 3.9.0 — 2026-11-29
 
 ### Infuse y proxy inverso

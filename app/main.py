@@ -125,6 +125,11 @@ def _runner(job) -> None:
             job.say("descargando artwork que falta")
             apply_mod.fetch_missing_art(root_ids=root_ids, file_ids=file_ids, job=job,
                                         full=bool(job.scope.get("full")))
+            _ART_CACHE.clear()          # la rejilla debe volver a mirar el disco
+            try:
+                apply_mod._ART_CACHE.clear()
+            except AttributeError:
+                pass
         elif step == "metadata":
             job.say("escribiendo metadatos en las carpetas")
             ids = list(file_ids or [])
@@ -135,6 +140,7 @@ def _runner(job) -> None:
                         f" ({','.join('?' * len(root_ids))})"
                         f" AND status IN ('matched','planned') LIMIT 2000", root_ids)]
             apply_mod.write_metadata_only(ids, job=job)
+            _ART_CACHE.clear()
     job.say("terminado")
 
 
@@ -273,7 +279,7 @@ async def _scheduler():
                     config.set_setting("last_auto", str(time.time()))
                     await asyncio.to_thread(
                         jobs.start, "pipeline", "escaneo automático",
-                        ["scan", "match", "episodes", "plan"], {}, 400, True)
+                        ["scan", "match", "episodes", "artwork", "plan"], {}, 400, True)
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(60)
