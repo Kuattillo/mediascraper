@@ -1,5 +1,11 @@
 # Cambios
 
+## 3.10.1 — 2026-11-29
+
+### Correcciones
+- El refresco manual de servidores no dejaba rastro en Historial: faltaba confirmar la transacción
+  que inserta el registro.
+
 ## 3.10.0 — 2026-11-29
 
 ### Servidores multimedia
