@@ -176,10 +176,18 @@ def existentes(inst: dict) -> set[str]:
     return {str(x.get(campo)) for x in datos if x.get(campo) is not None}
 
 
-def request(inst: dict, cand: dict, seasons: list[int] | None = None) -> dict:
-    """Da de alta el título y lanza la búsqueda. Devuelve el resultado y qué hizo."""
-    if not inst.get("profile_id") or not inst.get("folder"):
+def request(inst: dict, cand: dict, seasons: list[int] | None = None,
+            folder: str | None = None, profile_id=None) -> dict:
+    """Da de alta el título monitorizado y lanza la búsqueda.
+
+    `folder` y `profile_id` permiten elegir destino en el momento del encargo;
+    si no vienen, se usan los guardados en la instancia.
+    """
+    carpeta = (folder or inst.get("folder") or "").strip()
+    perfil = profile_id or inst.get("profile_id")
+    if not perfil or not carpeta:
         return {"ok": False, "detalle": "faltan perfil o carpeta en esa instancia"}
+    inst = {**inst, "folder": carpeta, "profile_id": perfil}
     etiqueta = _etiqueta_es(inst)
     if inst["kind"] == "sonarr":
         cuerpo = {
@@ -188,6 +196,7 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None) -> dict:
             "rootFolderPath": inst["folder"],
             "monitored": True, "seasonFolder": True,
             "tags": etiqueta,
+            "monitored": True,
             "addOptions": {"monitor": "none", "searchForMissingEpisodes": True},
             "seasons": [{"seasonNumber": s, "monitored": True}
                         for s in (seasons or cand.get("seasons") or [])],

@@ -1088,8 +1088,9 @@ function libreriasVisibles(){
 function fillLibSelect(){
   const sel = $("#libSel"); if (!sel) return;
   const lista = libreriasVisibles();
-  const cur = lista.some(l => l.id === LIB.lib) ? LIB.lib : 0;
-  LIB.lib = cur;
+  // si aún no hay datos de bibliotecas, no se toca la selección
+  if(lista.length && !lista.some(l => l.id === LIB.lib)) LIB.lib = 0;
+  const cur = LIB.lib;
   const total = lista.reduce((n,l)=>n + (l.titulos||0), 0);
   sel.innerHTML = `<option value="0">Todas · ${lista.length} ubicaciones · ${total.toLocaleString("es-ES")} títulos</option>` +
     lista.map(l=>`<option value="${l.id}" ${l.id===cur?"selected":""}>${esc(l.label||l.path)} · ${(l.titulos||0).toLocaleString("es-ES")} títulos</option>`).join("");
@@ -1124,9 +1125,20 @@ function restaurarFiltros(){
   const cq = document.querySelector("#libQuery"); if(cq) cq.value = LIB.q;
   const cm = document.querySelector("#libMissing"); if(cm) cm.checked = LIB.missing;
 }
+let LIB_SEQ = 0;
 async function loadLibrary(){
-  const d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
-    + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}`);
+  // cada búsqueda lleva un número: si llega tarde, se descarta y no pisa la rejilla
+  const seq = ++LIB_SEQ;
+  if($("#libInfo")) $("#libInfo").textContent = "buscando…";
+  let d;
+  try {
+    d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
+      + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}`);
+  } catch(e){
+    if(seq === LIB_SEQ) toast("No se pudo leer la biblioteca", "err");
+    return;
+  }
+  if(seq !== LIB_SEQ) return;
   LIBM = {}; d.items.forEach(i => LIBM[i.id] = i);
   $("#missingCount").textContent = d.missing.toLocaleString("es-ES");
   $("#libInfo").textContent = `${d.total.toLocaleString("es-ES")} títulos`;
@@ -1446,10 +1458,15 @@ $("#libSel").onchange=()=>{
   guardarFiltros(); loadLibrary();
 };
 $("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; guardarFiltros(); loadLibrary(); };
-$("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);t=setTimeout(()=>{
-  LIB.q=$("#libQuery").value; LIB.offset=0;
-  if(LIB.q) LIB.letter="";
-  loadLibrary();},300);};})();
+$("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);
+  const texto = $("#libQuery").value;
+  if(texto === LIB.q) return;
+  t=setTimeout(()=>{
+    const nuevo = $("#libQuery").value;
+    if(nuevo === LIB.q) return;
+    LIB.q = nuevo; LIB.offset=0;
+    if(LIB.q) LIB.letter="";
+    loadLibrary();}, 250);};})();
 $("#libClear").onclick = ()=>{ $("#libQuery").value=""; LIB.q=""; LIB.offset=0; LIB.letter=""; loadLibrary(); };
 $("#btnRescrape").onclick = openRescrape;
 $("#btnAddArr").onclick = ()=>{ ARR.push({kind:"radarr", nombre:"", url:"", api_key:"", profiles:[], folders:[]}); renderArr(); };
@@ -2070,9 +2087,15 @@ async function pedirArr(kind, term, year){
   $("#mdTitle").textContent = kind === "movie" ? "Pedir a Radarr" : "Pedir a Sonarr";
   $("#mdText").innerHTML = `
     <label class="dim" style="font-size:11.5px">Instancia</label>
-    <select id="arrPick" style="width:100%;margin:0 0 10px">
+    <select id="arrPick" style="width:100%;margin:0 0 10px" onchange="arrCargarOpciones()">
       ${insts.map(a=>`<option value="${a.id}">${esc(a.nombre)} · ${esc(a.url)}</option>`).join("")}
     </select>
+    <div class="row" style="margin:0 0 8px;gap:8px">
+      <div style="flex:1"><label class="dim" style="font-size:11.5px">Carpeta</label>
+        <select id="arrFolderPick" style="width:100%"><option value="">cargando…</option></select></div>
+      <div style="flex:1"><label class="dim" style="font-size:11.5px">Perfil de calidad</label>
+        <select id="arrProfilePick" style="width:100%"><option value="">cargando…</option></select></div>
+    </div>
     <label class="dim" style="font-size:11.5px">Buscar</label>
     <div class="row" style="margin:0 0 10px">
       <input id="arrTerm" value="${esc(term || "")}" style="flex:1" placeholder="título">
@@ -2085,7 +2108,24 @@ async function pedirArr(kind, term, year){
   cerrar.onclick = ()=> $("#modal").classList.remove("show");
   $("#mdActions").appendChild(cerrar);
   $("#modal").classList.add("show");
+  arrCargarOpciones();
   if(window.__pedido.term) buscarArr();
+}
+
+async function arrCargarOpciones(){
+  const sel = $("#arrPick"), carpeta = $("#arrFolderPick"), perfil = $("#arrProfilePick");
+  if(!sel || !carpeta || !perfil) return;
+  const inst = ARR.find(a => a.id === sel.value) || {};
+  const d = await api(`/api/arr/${sel.value}/options`);
+  if(!d.ok){ carpeta.innerHTML = `<option value="">${esc(d.detalle || "sin datos")}</option>`; return; }
+  carpeta.innerHTML = (d.folders || []).map(f =>
+    `<option value="${esc(f)}" ${f === inst.folder ? "selected" : ""}>${esc(f)}</option>`).join("")
+    || `<option value="">sin carpetas</option>`;
+  perfil.innerHTML = (d.profiles || []).map(p =>
+    `<option value="${p.id}" ${String(p.id) === String(inst.profile_id) ? "selected" : ""}>${esc(p.name)}</option>`).join("")
+    || `<option value="">sin perfiles</option>`;
+  if(!carpeta.value && d.folders && d.folders.length) carpeta.value = d.folders[0];
+  if(!perfil.value && d.profiles && d.profiles.length) perfil.value = d.profiles[0].id;
 }
 
 async function buscarArr(){
@@ -2121,7 +2161,9 @@ async function encargarArr(i){
   const boton = fila.querySelector("button");
   if(boton) boton.disabled = true;
   const cand = {title: c.title, year: c.year, tmdb: c.tmdb, tvdb: c.tvdb, kind: c.kind};
-  const d = await post("/api/arr/request", {id: $("#arrPick").value, candidate: cand, seasons});
+  const d = await post("/api/arr/request", {id: $("#arrPick").value, candidate: cand, seasons,
+    folder: ($("#arrFolderPick") || {}).value || null,
+    profile_id: ($("#arrProfilePick") || {}).value || null});
   if(!d.ok){
     if(boton) boton.disabled = false;
     toast(d.detalle || "no se pudo encargar", "err");

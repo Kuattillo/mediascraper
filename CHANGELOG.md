@@ -1,5 +1,21 @@
 # Cambios
 
+## 3.11.0 — 2026-11-29
+
+### Buscador de la biblioteca
+- **Resultados que aparecían y desaparecían**: cada pulsación lanzaba una consulta sin orden; la
+  respuesta de una búsqueda anterior podía llegar tarde y pisar la rejilla. Ahora cada consulta
+  lleva un número de secuencia y las respuestas viejas se descartan.
+- Antirrebote de 250 ms que no repite la consulta si el texto no ha cambiado, indicador
+  «buscando…» mientras se resuelve y protección si la API falla (antes rompía el pintado).
+- El desplegable de ubicaciones ya no reinicia la selección si aún no hay datos de bibliotecas.
+
+### Radarr y Sonarr
+- Los encargos se dan de alta **monitorizados** (película completa; en series, las temporadas
+  marcadas).
+- El diálogo de petición incluye **selector de carpeta y de perfil de calidad** con las opciones
+  reales de cada instancia, y se envían en el encargo.
+
 ## 3.10.3 — 2026-11-29
 
 ### Correcciones

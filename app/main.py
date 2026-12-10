@@ -1455,7 +1455,9 @@ async def arr_request(request: Request):
             temporadas = [int(x) for x in temporadas]
         except (TypeError, ValueError):
             temporadas = None
-    resultado = arr.request(inst, cand, temporadas)
+    resultado = arr.request(inst, cand, temporadas,
+                            folder=(body.get("folder") or "").strip() or None,
+                            profile_id=body.get("profile_id") or None)
     with config.connect(busy=3000) as conn:
         conn.execute(
             "INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
