@@ -85,6 +85,41 @@ def _get(inst: dict, ruta: str, params: dict | None = None):
             return None
 
 
+def _put(inst: dict, ruta: str, payload: dict):
+    url = f"{inst['url']}/api/v3/{ruta.lstrip('/')}"
+    with _cli() as cli:
+        r = cli.put(url, headers=_cab(inst), json=payload)
+        try:
+            return r.status_code, r.json()
+        except ValueError:
+            return r.status_code, {}
+
+
+def _comando(inst: dict, nombre: str, **extra) -> bool:
+    estado, _ = _post(inst, "command", {"name": nombre, **extra})
+    return estado < 400
+
+
+def _asegurar_monitorizado(inst: dict, rama: str, item_id, seasons: list[int] | None = None) -> dict:
+    """Comprueba tras el alta que quedó monitorizado y lo corrige si no."""
+    datos = _get(inst, f"{rama}/{item_id}")
+    if not datos:
+        return {}
+    cambios: dict = {}
+    if not datos.get("monitored"):
+        cambios["monitored"] = True
+    if rama == "series" and seasons:
+        actuales = datos.get("seasons") or []
+        nuevas = [{**t, "monitored": t.get("seasonNumber") in seasons} for t in actuales]
+        if [(t.get("seasonNumber"), t.get("monitored")) for t in actuales] != \
+           [(t.get("seasonNumber"), t.get("monitored")) for t in nuevas]:
+            cambios["seasons"] = nuevas
+    if not cambios:
+        return {"monitored": True, "corregido": False}
+    estado, _ = _put(inst, f"{rama}/{item_id}", {**datos, **cambios})
+    return {"monitored": estado < 400, "corregido": estado < 400}
+
+
 def _post(inst: dict, ruta: str, payload: dict):
     url = f"{inst['url']}/api/v3/{ruta.lstrip('/')}"
     with _cli() as cli:
@@ -189,6 +224,8 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
         return {"ok": False, "detalle": "faltan perfil o carpeta en esa instancia"}
     inst = {**inst, "folder": carpeta, "profile_id": perfil}
     etiqueta = _etiqueta_es(inst)
+    elegidas = set(seasons or cand.get("seasons") or [])
+    todas = sorted(set(cand.get("seasons") or []) | elegidas)
     if inst["kind"] == "sonarr":
         cuerpo = {
             "title": cand.get("title"), "tvdbId": int(cand.get("tvdb") or 0),
@@ -196,10 +233,11 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
             "rootFolderPath": inst["folder"],
             "monitored": True, "seasonFolder": True,
             "tags": etiqueta,
-            "monitored": True,
-            "addOptions": {"monitor": "none", "searchForMissingEpisodes": True},
-            "seasons": [{"seasonNumber": s, "monitored": True}
-                        for s in (seasons or cand.get("seasons") or [])],
+            # sin `monitor: none`: Sonarr lo interpreta como «no monitorizar nada»
+            # e ignora las temporadas marcadas en `seasons`.
+            "addOptions": {"searchForMissingEpisodes": True},
+            "seasons": [{"seasonNumber": n, "monitored": n in elegidas}
+                        for n in todas],
         }
         estado, respuesta = _post(inst, "series", cuerpo)
     else:
@@ -221,6 +259,12 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
         else:
             detalle = f"HTTP {estado}"
         return {"ok": False, "detalle": detalle, "http": estado}
-    return {"ok": True, "id": respuesta.get("id"), "titulo": respuesta.get("title"),
+    nuevo_id = respuesta.get("id")
+    rama = "series" if inst["kind"] == "sonarr" else "movie"
+    estado_mon = _asegurar_monitorizado(inst, rama, nuevo_id, seasons)
+    # La búsqueda la lanza el propio Radarr/Sonarr con addOptions; no se repite aquí
+    # para no encolar dos veces la misma descarga.
+    return {"ok": True, "id": nuevo_id, "titulo": respuesta.get("title"),
             "etiqueta": ETIQUETA, "perfil": inst["profile_id"], "carpeta": inst["folder"],
-            "monitorizado": seasons or "todo"}
+            "monitorizado": estado_mon or "sin verificar",
+            "temporadas": sorted(elegidas or []) or "todas"}

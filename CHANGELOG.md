@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.11.1 — 2026-11-29
+
+### Correcciones
+- **Las series se creaban sin monitorizar**: el alta enviaba `addOptions.monitor = "none"`, que
+  Sonarr interpreta como «no monitorizar nada» e ignora las temporadas marcadas. Ahora se omite y
+  la serie nace monitorizada con las temporadas elegidas (verificado contra Sonarr 5: serie
+  `monitored: true`, temporada 1 `monitored: true`).
+- Tras el alta se **comprueba y corrige** el estado con un `PUT` si hiciera falta.
+- Se elimina el lanzamiento duplicado de búsqueda: la hace Radarr/Sonarr con `addOptions`, no el
+  programa por su cuenta (podía encolar dos veces el mismo paquete).
+
 ## 3.11.0 — 2026-11-29
 
 ### Buscador de la biblioteca
