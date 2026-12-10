@@ -416,7 +416,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:99}
 .modal.show{display:flex}
 .modal .box{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
-   padding:20px;max-width:440px;box-shadow:var(--sombra-2)}
+   padding:20px;max-width:440px;box-shadow:var(--sombra-2);max-height:88vh;display:flex;
+   flex-direction:column;overflow:hidden}
+#modal:has(#mdText.arr) .box{max-width:660px}
+#mdText.arr{max-height:54vh;overflow:auto;padding-right:4px}
 .modal .box h3{margin-bottom:8px;font-size:15px}
 .modal .box p{font-size:13px;color:var(--texto-2);margin:0 0 14px;line-height:1.5}
 .modal .box .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -2085,27 +2088,33 @@ async function pedirArr(kind, term, year){
   }
   window.__pedido = {kind, term: (term || "").trim(), year: year || 0};
   $("#mdTitle").textContent = kind === "movie" ? "Pedir a Radarr" : "Pedir a Sonarr";
+  $("#mdText").classList.add("arr");
   $("#mdText").innerHTML = `
+    <p style="margin:0 0 10px;font-size:12px;color:var(--texto-3)">
+      Primero elige dónde y si quieres que se monitorice; después podrás buscar.</p>
     <label class="dim" style="font-size:11.5px">Instancia</label>
-    <select id="arrPick" style="width:100%;margin:0 0 10px" onchange="arrCargarOpciones()">
+    <select id="arrPick" style="width:100%;margin:0 0 8px" onchange="arrCargarOpciones()">
       ${insts.map(a=>`<option value="${a.id}">${esc(a.nombre)} · ${esc(a.url)}</option>`).join("")}
     </select>
     <div class="row" style="margin:0 0 8px;gap:8px">
-      <div style="flex:1"><label class="dim" style="font-size:11.5px">Carpeta</label>
+      <div style="flex:1"><label class="dim" style="font-size:11.5px">Carpeta destino</label>
         <select id="arrFolderPick" style="width:100%"><option value="">cargando…</option></select></div>
       <div style="flex:1"><label class="dim" style="font-size:11.5px">Perfil de calidad</label>
         <select id="arrProfilePick" style="width:100%"><option value="">cargando…</option></select></div>
     </div>
+    <label class="opt" style="margin:0 0 12px"><span><b>Monitorizar y descargar</b>
+      <small>Si lo desactivas, el título se añade sin buscarlo ni descargarlo.</small></span>
+      <input type="checkbox" id="arrMonitor" checked></label>
     <label class="dim" style="font-size:11.5px">Buscar</label>
     <div class="row" style="margin:0 0 10px">
-      <input id="arrTerm" value="${esc(term || "")}" style="flex:1" placeholder="título">
-      <button onclick="buscarArr()">Buscar</button>
+      <input id="arrTerm" value="${esc(term || "")}" style="flex:1" placeholder="título" disabled>
+      <button id="arrSearchBtn" onclick="buscarArr()" disabled>Buscar</button>
     </div>
-    <div id="arrHits" class="dim" style="font-size:12px">Pulsa «Buscar» para ver candidatos.</div>`;
+    <div id="arrHits" class="dim" style="font-size:12px">Elige carpeta y perfil para poder buscar.</div>`;
   $("#mdActions").innerHTML = "";
   const cerrar = document.createElement("button");
   cerrar.textContent = "Cerrar";
-  cerrar.onclick = ()=> $("#modal").classList.remove("show");
+  cerrar.onclick = ()=>{ $("#modal").classList.remove("show"); $("#mdText").classList.remove("arr"); };
   $("#mdActions").appendChild(cerrar);
   $("#modal").classList.add("show");
   arrCargarOpciones();
@@ -2126,9 +2135,22 @@ async function arrCargarOpciones(){
     || `<option value="">sin perfiles</option>`;
   if(!carpeta.value && d.folders && d.folders.length) carpeta.value = d.folders[0];
   if(!perfil.value && d.profiles && d.profiles.length) perfil.value = d.profiles[0].id;
+  arrListoParaBuscar();
+}
+
+function arrListoParaBuscar(){
+  const carpeta = $("#arrFolderPick"), perfil = $("#arrProfilePick");
+  const listo = !!(carpeta && carpeta.value && perfil && perfil.value);
+  const input = $("#arrTerm"), boton = $("#arrSearchBtn");
+  if(input) input.disabled = !listo;
+  if(boton) boton.disabled = !listo;
+  const caja = $("#arrHits");
+  if(caja && !listo) caja.textContent = "Elige carpeta y perfil para poder buscar.";
+  return listo;
 }
 
 async function buscarArr(){
+  if(!arrListoParaBuscar()){ toast("Elige carpeta y perfil primero", "err"); return; }
   const id = $("#arrPick").value;
   const term = $("#arrTerm").value.trim();
   if(!term) return;
@@ -2163,14 +2185,16 @@ async function encargarArr(i){
   const cand = {title: c.title, year: c.year, tmdb: c.tmdb, tvdb: c.tvdb, kind: c.kind};
   const d = await post("/api/arr/request", {id: $("#arrPick").value, candidate: cand, seasons,
     folder: ($("#arrFolderPick") || {}).value || null,
-    profile_id: ($("#arrProfilePick") || {}).value || null});
+    profile_id: ($("#arrProfilePick") || {}).value || null,
+    monitored: !$("#arrMonitor") || $("#arrMonitor").checked});
   if(!d.ok){
     if(boton) boton.disabled = false;
     toast(d.detalle || "no se pudo encargar", "err");
     return;
   }
-  toast(`${c.title} encargado · etiqueta «es» · búsqueda lanzada`);
+  toast(`${c.title} encargado · etiqueta «es»${$("#arrMonitor") && !$("#arrMonitor").checked ? "" : " · búsqueda lanzada"}`);
   $("#modal").classList.remove("show");
+  $("#mdText").classList.remove("arr");
 }
 
 async function openRescrape(){

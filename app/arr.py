@@ -212,7 +212,7 @@ def existentes(inst: dict) -> set[str]:
 
 
 def request(inst: dict, cand: dict, seasons: list[int] | None = None,
-            folder: str | None = None, profile_id=None) -> dict:
+            folder: str | None = None, profile_id=None, monitored: bool = True) -> dict:
     """Da de alta el título monitorizado y lanza la búsqueda.
 
     `folder` y `profile_id` permiten elegir destino en el momento del encargo;
@@ -231,12 +231,12 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
             "title": cand.get("title"), "tvdbId": int(cand.get("tvdb") or 0),
             "qualityProfileId": int(inst["profile_id"]),
             "rootFolderPath": inst["folder"],
-            "monitored": True, "seasonFolder": True,
+            "monitored": bool(monitored), "seasonFolder": True,
             "tags": etiqueta,
             # sin `monitor: none`: Sonarr lo interpreta como «no monitorizar nada»
             # e ignora las temporadas marcadas en `seasons`.
-            "addOptions": {"searchForMissingEpisodes": True},
-            "seasons": [{"seasonNumber": n, "monitored": n in elegidas}
+            "addOptions": {"searchForMissingEpisodes": bool(monitored)},
+            "seasons": [{"seasonNumber": n, "monitored": bool(monitored) and n in elegidas}
                         for n in todas],
         }
         estado, respuesta = _post(inst, "series", cuerpo)
@@ -245,9 +245,9 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
             "title": cand.get("title"), "tmdbId": int(cand.get("tmdb") or 0),
             "qualityProfileId": int(inst["profile_id"]),
             "rootFolderPath": inst["folder"],
-            "monitored": True, "minimumAvailability": "released",
+            "monitored": bool(monitored), "minimumAvailability": "released",
             "tags": etiqueta,
-            "addOptions": {"searchForMovie": True},
+            "addOptions": {"searchForMovie": bool(monitored)},
         }
         estado, respuesta = _post(inst, "movie", cuerpo)
     if estado >= 400:

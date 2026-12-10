@@ -1,5 +1,15 @@
 # Cambios
 
+## 3.11.2 — 2026-11-29
+
+### Radarr y Sonarr
+- El diálogo de petición va **por pasos**: primero instancia, carpeta destino, perfil y la casilla
+  **«Monitorizar y descargar»**; la búsqueda está deshabilitada hasta que hay destino elegido y los
+  resultados solo aparecen después de pulsarla.
+- La ventana es más ancha y la lista de resultados tiene su propio scroll, así que **ya no tapa**
+  los selectores.
+- Si se desmarca «Monitorizar», el título se añade sin buscarlo ni descargarlo.
+
 ## 3.11.1 — 2026-11-29
 
 ### Correcciones
