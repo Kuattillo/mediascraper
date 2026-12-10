@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.11.3 — 2026-11-29
+
+### Radarr y Sonarr
+- **Anular una petición**: tras enviarla se ofrece «Anular petición», que retira las descargas de
+  la cola (parándolas en el cliente) y borra el título del programa. Queda registrado en Historial.
+- El botón de cierre del diálogo pasa a llamarse **Cancelar**: cierra sin encargar nada.
+- Corregido: si se desmarcaba «Monitorizar y descargar», la comprobación posterior volvía a
+  marcarlo. Ahora se respeta la elección.
+
 ## 3.11.2 — 2026-11-29
 
 ### Radarr y Sonarr

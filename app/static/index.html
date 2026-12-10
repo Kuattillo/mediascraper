@@ -2113,7 +2113,8 @@ async function pedirArr(kind, term, year){
     <div id="arrHits" class="dim" style="font-size:12px">Elige carpeta y perfil para poder buscar.</div>`;
   $("#mdActions").innerHTML = "";
   const cerrar = document.createElement("button");
-  cerrar.textContent = "Cerrar";
+  cerrar.textContent = "Cancelar";
+  cerrar.title = "Cierra sin encargar nada";
   cerrar.onclick = ()=>{ $("#modal").classList.remove("show"); $("#mdText").classList.remove("arr"); };
   $("#mdActions").appendChild(cerrar);
   $("#modal").classList.add("show");
@@ -2192,9 +2193,20 @@ async function encargarArr(i){
     toast(d.detalle || "no se pudo encargar", "err");
     return;
   }
-  toast(`${c.title} encargado · etiqueta «es»${$("#arrMonitor") && !$("#arrMonitor").checked ? "" : " · búsqueda lanzada"}`);
+  const seguir = await modalAsk("Petición enviada",
+    `<b>${esc(c.title)}</b> se ha añadido a ${esc((ARR.find(a=>a.id===$("#arrPick").value)||{}).nombre||"Radarr/Sonarr")}.<br><br>
+     Si no es el título que buscabas, puedes anularla ahora: se para la descarga y se borra de allí.`,
+    [{text:"Anular petición", cls:"danger", value:"cancel"},
+     {text:"Dejarla", cls:"primary", value:"keep"}]);
+  if(seguir === "cancel"){
+    const r = await post("/api/arr/cancel", {id: $("#arrPick").value, arr_id: d.id,
+                                            kind: c.kind, titulo: c.title});
+    toast(r.ok ? `Anulada · ${r.descargas_retiradas} descarga(s) retiradas`
+               : (r.detalle || "no se pudo anular"), r.ok ? "" : "err");
+  }
   $("#modal").classList.remove("show");
   $("#mdText").classList.remove("arr");
+  loadLibrary();
 }
 
 async function openRescrape(){

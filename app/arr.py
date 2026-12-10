@@ -95,13 +95,46 @@ def _put(inst: dict, ruta: str, payload: dict):
             return r.status_code, {}
 
 
+def _delete(inst: dict, ruta: str, params: dict | None = None) -> int:
+    url = f"{inst['url']}/api/v3/{ruta.lstrip('/')}"
+    with _cli() as cli:
+        r = cli.delete(url, headers=_cab(inst), params=params or {})
+        return r.status_code
+
+
+def cancel(inst: dict, arr_id, kind: str) -> dict:
+    """Anula un encargo: saca de la cola lo descargado y borra el título del programa."""
+    rama = "series" if kind == "series" else "movie"
+    campo = "seriesId" if rama == "series" else "movieId"
+    quitados = 0
+    cola = _get(inst, "queue", {"pageSize": 200}) or {}
+    for item in cola.get("records") or []:
+        if str(item.get(campo)) == str(arr_id):
+            if _delete(inst, f"queue/{item.get('id')}",
+                       {"removeFromClient": "true", "blocklist": "false",
+                        "skipRedownload": "true"}) < 400:
+                quitados += 1
+    estado = _delete(inst, f"{rama}/{arr_id}",
+                     {"deleteFiles": "true", "addImportExclusion": "false"})
+    if estado >= 400:
+        return {"ok": False, "detalle": f"el programa devolvió {estado} al borrar",
+                "descargas_retiradas": quitados}
+    return {"ok": True, "descargas_retiradas": quitados}
+
+
 def _comando(inst: dict, nombre: str, **extra) -> bool:
     estado, _ = _post(inst, "command", {"name": nombre, **extra})
     return estado < 400
 
 
-def _asegurar_monitorizado(inst: dict, rama: str, item_id, seasons: list[int] | None = None) -> dict:
-    """Comprueba tras el alta que quedó monitorizado y lo corrige si no."""
+def _asegurar_monitorizado(inst: dict, rama: str, item_id, seasons: list[int] | None = None,
+                           monitored: bool = True) -> dict:
+    """Comprueba tras el alta que quedó monitorizado y lo corrige si no.
+
+    Si el encargo se pidió **sin** monitorizar, no se toca nada.
+    """
+    if not monitored:
+        return {"monitored": False, "corregido": False}
     datos = _get(inst, f"{rama}/{item_id}")
     if not datos:
         return {}
@@ -261,7 +294,7 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
         return {"ok": False, "detalle": detalle, "http": estado}
     nuevo_id = respuesta.get("id")
     rama = "series" if inst["kind"] == "sonarr" else "movie"
-    estado_mon = _asegurar_monitorizado(inst, rama, nuevo_id, seasons)
+    estado_mon = _asegurar_monitorizado(inst, rama, nuevo_id, seasons, monitored)
     # La búsqueda la lanza el propio Radarr/Sonarr con addOptions; no se repite aquí
     # para no encolar dos veces la misma descarga.
     return {"ok": True, "id": nuevo_id, "titulo": respuesta.get("title"),

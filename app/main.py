@@ -1440,6 +1440,27 @@ async def arr_lookup(request: Request):
     return {"ok": True, "items": arr.lookup(inst, term)}
 
 
+@app.post("/api/arr/cancel")
+async def arr_cancel(request: Request):
+    """Anula una petición ya enviada: para la descarga y borra el título del programa."""
+    body = await request.json()
+    inst = arr.get(body.get("id"))
+    if not inst:
+        return {"ok": False, "detalle": "instancia desconocida"}
+    arr_id = body.get("arr_id")
+    if not arr_id:
+        return {"ok": False, "detalle": "falta el identificador del título"}
+    resultado = arr.cancel(inst, arr_id, body.get("kind") or "movie")
+    with config.connect(busy=3000) as conn:
+        conn.execute("INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
+                     (time.time(), "peticion anulada", body.get("titulo") or str(arr_id),
+                      f"{inst.get('nombre')} · {inst['kind']}",
+                      "ok" if resultado.get("ok") else "error",
+                      json.dumps(resultado, ensure_ascii=False)))
+        conn.commit()
+    return resultado
+
+
 @app.post("/api/arr/request")
 async def arr_request(request: Request):
     body = await request.json()
