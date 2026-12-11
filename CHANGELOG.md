@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.12.0 — 2026-11-29
+
+### Radiografía de la 3.12
+- **Resultados de Radarr/Sonarr en rejilla**: la ventana pasa a 900 px y las coincidencias se
+  reparten en **dos o tres columnas** según el ancho; la lista tiene su propio scroll y los
+  botones de abajo (Pedir, Cancelar) quedan siempre visibles.
+- **Tamaño del texto** en Ajustes → Estudio de aspecto: 80 %–130 %, aplicado proporcionalmente a
+  toda la interfaz (se suma al selector de tipografía que ya había).
+- **Cartel a tamaño real**: al pulsar la carátula en la ficha de una serie o película se abre a
+  pantalla completa, con botón de cierre y sin salir de la sección.
+
 ## 3.11.3 — 2026-11-29
 
 ### Radarr y Sonarr

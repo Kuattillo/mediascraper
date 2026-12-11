@@ -262,6 +262,7 @@ instalado en tu equipo).
 | Atmósferas | Diez paletas completas (aurora, cine ámbar, seda, obsidiana, negro puro, grafito, medianoche, esmeralda, violeta, día claro) |
 | Tipografía | Plus Jakarta Sans, Space Grotesk, Inter, IBM Plex Sans, JetBrains Mono o la del sistema |
 | Efectos | Luz que sigue al puntero y fondo ambiente degradado |
+| Tipografía | Familia y **tamaño del texto** (80 %–130 %), aplicado proporcionalmente a toda la interfaz |
 | Vista previa | Muestra el título con degradado y las píldoras con la paleta activa |
 
 Todo se guarda en el navegador. Los mismos atajos están en los puntos de color al pie de la barra

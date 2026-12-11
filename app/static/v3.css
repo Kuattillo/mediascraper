@@ -519,3 +519,28 @@ button.mini:hover{background:color-mix(in srgb,var(--primary) 22%,transparent)}
 .hit .seasons{display:flex;flex-wrap:wrap;gap:8px;margin-top:5px;font-size:11px;color:var(--texto-2)}
 .hit .seasons label{display:flex;align-items:center;gap:3px}
 
+
+/* escala tipográfica global (se aplica proporcionalmente) */
+body{zoom:var(--escala,1)}
+/* cartel a tamaño real */
+.zoomview{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.88);backdrop-filter:blur(3px);padding:30px}
+.zoomview.on{display:flex;flex-direction:column;gap:10px}
+.zoomview img{max-width:96vw;max-height:88vh;object-fit:contain;border-radius:10px;
+  box-shadow:0 30px 80px #000c}
+.zoomview .zoomclose{position:absolute;top:18px;right:22px;width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:16px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center}
+.zoomview .zoomtitle{color:#dfe8f2;font-size:12.5px;text-align:center;max-width:80vw}
+
+/* tarjetas de resultado de Radarr/Sonarr en rejilla */
+#arrHits.arrgrid .hit{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:start;
+  padding:9px 10px}
+#arrHits.arrgrid .hit img{width:40px;height:60px;object-fit:cover;border-radius:6px;
+  grid-row:1 / span 2}
+#arrHits.arrgrid .hit-i{grid-column:2;min-width:0}
+#arrHits.arrgrid .hit-i b{font-size:12.5px}
+#arrHits.arrgrid .hit button{grid-column:1 / -1;width:100%;justify-content:center;
+  padding:6px 10px;font-size:12px;white-space:nowrap}
+#arrHits.arrgrid .hit .seasons{gap:6px;margin-top:4px}
+#arrHits.arrgrid .hit .seasons label{font-size:10.5px}

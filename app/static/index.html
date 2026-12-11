@@ -416,10 +416,13 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:99}
 .modal.show{display:flex}
 .modal .box{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);
-   padding:20px;max-width:440px;box-shadow:var(--sombra-2);max-height:88vh;display:flex;
+   padding:20px;max-width:440px;box-shadow:var(--sombra-2);max-height:92vh;display:flex;
    flex-direction:column;overflow:hidden}
-#modal:has(#mdText.arr) .box{max-width:660px}
-#mdText.arr{max-height:54vh;overflow:auto;padding-right:4px}
+#mdActions{flex:none;padding-top:10px}
+#modal:has(#mdText.arr) .box{width:min(900px,96vw);max-width:min(900px,96vw);max-height:92vh}
+#mdText.arr{max-height:52vh;overflow:auto;padding-right:4px}
+#arrHits.arrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+#arrHits.arrgrid .hit{margin-bottom:0}
 .modal .box h3{margin-bottom:8px;font-size:15px}
 .modal .box p{font-size:13px;color:var(--texto-2);margin:0 0 14px;line-height:1.5}
 .modal .box .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -642,7 +645,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
             <p class="look-note" id="atmName">—</p>
           </div>
           <div class="look-block">
-            <label for="sFont">Tipografía</label>
+            <label for="sFont">Tipografía y tamaño</label>
             <select id="sFont">
               <option value="jakarta">Plus Jakarta Sans</option>
               <option value="grotesk">Space Grotesk · titulares</option>
@@ -651,6 +654,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
               <option value="mono">JetBrains Mono · monoespaciada</option>
               <option value="system">La del sistema</option>
             </select>
+            <label for="sZoom" style="margin-top:8px">Tamaño del texto
+              <span id="zoomVal" class="dim" style="float:right;font-size:11px"></span></label>
+            <input type="range" id="sZoom" min="80" max="130" step="5" value="100"
+                   style="width:100%;accent-color:var(--primary)">
             <label class="opt" style="margin-top:10px"><span><b>Luz que sigue al puntero</b>
               <small>El halo de fondo se desplaza con el ratón, como en Pulse Core.</small></span>
               <input type="checkbox" id="sCursor"></label>
@@ -866,6 +873,12 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
   <button onclick="clearSel()">Quitar</button>
 </div>
 
+<div class="zoomview" id="zoomView" onclick="if(event.target===this)cerrarCartel()">
+  <button class="zoomclose" onclick="cerrarCartel()" title="Cerrar">X</button>
+  <img id="zoomImg" src="" alt="">
+  <div class="zoomtitle" id="zoomTitle"></div>
+</div>
+
 <div class="sheet" id="sheet">
   <button class="closeX" onclick="closeSheet()" title="Volver a la biblioteca">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
@@ -975,6 +988,15 @@ function setGlass(v){
   if(etiqueta) etiqueta.textContent = n + "%";
 }
 
+function setZoom(pct){
+  const n = Math.min(130, Math.max(80, parseInt(pct, 10) || 100));
+  document.documentElement.style.setProperty("--escala", (n / 100).toFixed(2));
+  localStorage.setItem("ms-zoom", String(n));
+  const rango = $("#sZoom"), etiqueta = $("#zoomVal");
+  if(rango) rango.value = n;
+  if(etiqueta) etiqueta.textContent = n + "%";
+}
+
 function setEfecto(nombre, activo){
   document.body.classList.toggle("no-" + nombre, !activo);
   localStorage.setItem("ms-" + nombre, activo ? "1" : "0");
@@ -993,6 +1015,8 @@ pintarAtm();
 loadArr();
 setFuente(localStorage.getItem("ms-font") || "jakarta");
 setGlass(localStorage.getItem("ms-glass") || 62);
+setZoom(localStorage.getItem("ms-zoom") || 100);
+if($("#sZoom")) $("#sZoom").oninput = e => setZoom(e.target.value);
 if($("#sGlass")) $("#sGlass").oninput = e => setGlass(e.target.value);
 setEfecto("cursor", localStorage.getItem("ms-cursor") !== "0");
 setEfecto("ambient", localStorage.getItem("ms-ambient") !== "0");
@@ -1628,6 +1652,13 @@ async function renameTitle(id){
   toast("Renombrado encolado"); pollJobs(); setTimeout(()=>reloadSheet(id), 2500);
 }
 
+function verCartel(url, titulo){
+  $("#zoomImg").src = url;
+  $("#zoomTitle").textContent = titulo || "";
+  $("#zoomView").classList.add("on");
+}
+function cerrarCartel(){ $("#zoomView").classList.remove("on"); $("#zoomImg").src = ""; }
+
 function closeSheet(){ $("#sheet").classList.remove("on"); document.body.style.overflow=""; CUR=null; loadLibrary(); }
 const crewRow = (label, arr) => (arr && arr.filter(x=>x && x.name).length)
   ? `<div class="crewrow"><b>${label}</b><span>${arr.filter(x=>x.name).slice(0,6).map(x=>esc(x.name)).join(', ')}</span></div>` : '';
@@ -1650,7 +1681,8 @@ function renderSheet(d){
   $("#sheetBody").innerHTML = `
   <div class="hero" style="${fanart?`background-image:url('${esc(fanart)}')`:''}">
     <div class="inner">
-      ${poster?`<img class="poster" src="${esc(poster)}">`:''}
+      ${poster?`<img class="poster" src="${esc(poster)}" style="cursor:zoom-in"
+                    onclick="verCartel(this.src, '${esc(det.title || p.title || "")}')">`:''}
       <div style="min-width:0">
         <h2>${esc(det.title || p.title || '')}</h2>
         ${det.original_title && det.original_title!==det.title?`<div class="orig">${esc(det.original_title)}${det.countries?.[0]?` · ${esc(det.countries[0])}`:''}</div>`:''}
@@ -2160,6 +2192,7 @@ async function buscarArr(){
   if(!d.ok){ $("#arrHits").textContent = d.detalle || "no se pudo buscar"; return; }
   if(!d.items.length){ $("#arrHits").textContent = "Sin coincidencias en esa instancia."; return; }
   window.__hits = d.items;
+  $("#arrHits").classList.add("arrgrid");
   $("#arrHits").innerHTML = d.items.map((c,i)=>`<div class="hit">
     ${c.poster?`<img src="${esc(c.poster)}" alt="" onerror="this.style.display='none'">`:""}
     <div class="hit-i">
