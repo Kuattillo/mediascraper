@@ -1,5 +1,17 @@
 # Cambios
 
+## 3.12.1 — 2026-11-29
+
+### Rendimiento
+- **La rejilla tardaba segundos en pintarse**: por cada título se abría una conexión a SQLite para
+  comprobar si su carpeta era compartida (arte por fichero) y otra para leer un ajuste. Con 313
+  títulos eran ~600 conexiones; con la biblioteca entera, 20 segundos.
+  Ahora el mapa de carpetas compartidas se calcula con **una sola consulta** y el ajuste de música
+  se lee una vez por carga.
+
+  Medido en producción: una biblioteca de 313 títulos pasa de **4,0 s a 0,24 s**; todas las series
+  adultas, de **20,7 s a 0,7 s**.
+
 ## 3.12.0 — 2026-11-29
 
 ### Radiografía de la 3.12

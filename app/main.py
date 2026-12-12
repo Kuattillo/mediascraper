@@ -974,10 +974,34 @@ def _suelta_cached(folder: str) -> bool:
     return valor
 
 
-def _arte_local(row, atype: str = "poster") -> str | None:
+def _mapa_sueltas(raices) -> dict[str, bool]:
+    """Carpetas que contienen más de un título, en una sola consulta y con caché."""
+    clave = ("sueltas", tuple(sorted(raices)))
+    ahora = time.time()
+    guardado = _ART_CACHE.get(clave)
+    if guardado and ahora - guardado[0] < _ART_TTL:
+        return guardado[1]
+    mapa: dict[str, set] = {}
+    if raices:
+        marcas = ",".join("?" * len(raices))
+        try:
+            with config.connect(busy=3000) as conn:
+                for fila in conn.execute(
+                        f"SELECT path, media_key FROM files WHERE root_id IN ({marcas})"
+                        f" AND media_key IS NOT NULL", tuple(raices)):
+                    mapa.setdefault(os.path.dirname(fila["path"]), set()).add(fila["media_key"])
+        except Exception:  # noqa: BLE001
+            mapa = {}
+    resultado = {carpeta: len(titulos) > 1 for carpeta, titulos in mapa.items()}
+    _ART_CACHE[clave] = (ahora, resultado)
+    return resultado
+
+
+def _arte_local(row, atype: str = "poster", sueltas: dict | None = None) -> str | None:
     """Arte del título: por fichero si la carpeta es compartida, si no por carpeta."""
     carpeta = _media_dir(row)
-    if _suelta_cached(carpeta):
+    es_suelta = (sueltas.get(carpeta, False) if sueltas is not None else _suelta_cached(carpeta))
+    if es_suelta:
         base = os.path.splitext(row["path"])[0]
         for sufijo in SUFIJOS_ARTE.get(atype, ()):
             candidato = base + sufijo
@@ -1062,6 +1086,8 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
     with config.connect(busy=2000) as conn:
         arte_carpetas = {r["path"]: (r["poster"], int(r["ts"] or 0))
                          for r in conn.execute("SELECT path, poster, ts FROM folder_art")}
+    sueltas = _mapa_sueltas({f["root_id"] for f in rows})
+    musica_activa = config.get_setting("music_enabled", "1") == "1"
     extra_keys: set[str] = set()
     if q:
         with config.connect(busy=2000) as conn:
@@ -1078,7 +1104,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
         k = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
         if k == "anime":
             k = "series"
-        if k == "music" and config.get_setting("music_enabled", "1") != "1":
+        if k == "music" and not musica_activa:
             continue
         if kind and k != kind:
             continue
@@ -1098,11 +1124,11 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             continue
         # índice del escaneo solo si la carpeta es del título; si es compartida, por fichero
         if (folder in arte_carpetas and arte_carpetas[folder][0]
-                and not _suelta_cached(folder)):
+                and not sueltas.get(folder, False)):
             nombre, sello = arte_carpetas[folder]
             local = os.path.join(folder, nombre)
         else:
-            local = _arte_local(row)
+            local = _arte_local(row, "poster", sueltas)
             sello = int(os.path.getmtime(local)) if local else 0
         remote = payload.get("poster")
         if remote and "/original/" in remote:
