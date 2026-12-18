@@ -1262,8 +1262,10 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             titulo_tarjeta = payload.get("album") or row["title"] or titulo_tarjeta
             key = f"music|{parse.title_key(str(titulo_tarjeta))}"
         else:
-            key = (f"{k}|{parse.title_key(str(titulo_tarjeta))}|"
-                   f"{payload.get('year') or row['year']}")
+            # la clave canónica del título manda: así «Scrubs» y «Scrubs (2026)»
+            # (mismo TMDB) no se separan en dos fichas
+            key = row["media_key"] or (f"{k}|{parse.title_key(str(titulo_tarjeta))}|"
+                                        f"{payload.get('year') or row['year']}")
         if key in groups:
             groups[key]["files"] += 1
             if row["season"] is not None:

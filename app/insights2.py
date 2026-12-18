@@ -182,7 +182,10 @@ def _titulos_indice() -> list[dict]:
         libs = {r["id"]: r["label"] for r in conn.execute("SELECT id, label FROM libraries")}
         filas = conn.execute(
             "SELECT media_key, MAX(title) AS title, MAX(year) AS year, MAX(root_id) AS root_id,"
-            " MAX(id) AS file_id FROM files WHERE media_key IS NOT NULL GROUP BY media_key").fetchall()
+            " MAX(id) AS file_id FROM files WHERE media_key IS NOT NULL AND payload IS NOT NULL"
+            " AND kind <> 'music'"
+            " AND status NOT IN ('new','ignored','missing','unmatched','error')"
+            " GROUP BY media_key").fetchall()
     items = [{"media_key": f["media_key"], "title": f["title"], "year": f["year"],
               "file_id": f["file_id"], "tipo": (f["media_key"] or "").split(":", 1)[0],
               "biblioteca": libs.get(f["root_id"]),

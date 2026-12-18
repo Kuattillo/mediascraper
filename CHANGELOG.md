@@ -1,5 +1,19 @@
 # Cambios
 
+## 3.16.1 — 2026-12-18
+
+### Correcciones
+- **Títulos partidos en dos fichas** (p. ej. *Scrubs (2026)*): la agrupación de la biblioteca usaba
+  el título del proveedor; cuando TMDB pasó de «Scrubs» a «Scrubs (2026)», los episodios nuevos
+  salían en otra tarjeta. Ahora manda la clave canónica (`media_key`).
+- **Claves antiguas no canónicas** (`tvdb:tmdb-…`, `tmdb:tmdb-…`): 22 filas renombradas a su
+  forma canónica (`series:tmdb-…`), con copia de la base de datos antes de tocarla. Afectaba
+  a *Scrubs (2026)* (14 fichas), una serie TMDB y una película.
+- **`theme.mp3` fuera del catálogo**: 481 filas de tema musical que quedaban como «títulos»
+  (algunas con clave `mb:`) pasan a ignoradas con `media_key` vacío.
+- La búsqueda global (Ctrl+K) filtra ahora por estado, como la biblioteca: no lista fichas
+  ignoradas, perdidas ni temas musicales.
+
 ## 3.16.0 — 2026-12-18
 
 ### Novedades
