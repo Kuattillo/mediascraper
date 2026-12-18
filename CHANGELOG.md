@@ -1,5 +1,16 @@
 # Cambios
 
+## 3.13.0 — 2026-11-29
+
+### Interfaz
+- **Barras laterales redimensionables**: la de secciones (200–430 px) y la de actividad
+  (240–560 px) se ajustan arrastrando su borde; doble clic devuelve el ancho por defecto y el
+  tamaño se recuerda por navegador.
+- **Tamaño de carátulas**: selector S / M / L en la cabecera de Biblioteca, que cambia la rejilla
+  de 9 a 7 o 5 columnas según la pantalla. Se recuerda entre sesiones.
+- La hoja de estilos se sirve con identificador de versión para que el navegador no use copias
+  antiguas en caché.
+
 ## 3.12.1 — 2026-11-29
 
 ### Rendimiento

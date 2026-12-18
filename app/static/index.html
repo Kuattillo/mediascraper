@@ -160,7 +160,7 @@ nav.tabs button.on::before{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(
 .searchbar button{padding:7px 12px;flex:none}
 .kindbar{display:flex;gap:4px;flex-wrap:wrap}
 .kindbar button.on{background:var(--acento);color:var(--sobre-acento);border-color:var(--acento);font-weight:650}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min,150px),1fr));gap:14px;
       padding:16px 56px 16px 16px;background:var(--fondo-alt)}
 .mcard{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-s);
        overflow:hidden;cursor:pointer;transition:.14s;position:relative;box-shadow:var(--sombra)}
@@ -308,7 +308,7 @@ tr:hover td{background:var(--fondo-alt)}
        background:color-mix(in srgb,var(--superficie) 70%,transparent);border-radius:999px;
        backdrop-filter:blur(6px);box-shadow:var(--sombra)}
 .alpha.show{display:flex}
-body.hasjobs .alpha{right:324px}
+body.hasjobs .alpha{right:calc(var(--w-jobs) + 12px)}
 .alpha b{display:none;position:absolute;right:38px;top:50%;transform:translateY(-50%);
          background:var(--acento);color:var(--sobre-acento);font-size:22px;padding:8px 14px;
          border-radius:12px;box-shadow:var(--sombra-2)}
@@ -318,11 +318,11 @@ body.hasjobs .alpha{right:324px}
 .alpha span.on{color:var(--acento-texto);background:var(--acento-suave)}
 .alpha span.nol{opacity:.22}
 /* panel lateral de tareas */
-.jobpanel{position:fixed;right:0;top:0;bottom:0;width:312px;background:var(--superficie);
+.jobpanel{position:fixed;right:0;top:0;bottom:0;width:var(--w-jobs);background:var(--superficie);
    border-left:1px solid var(--borde);padding:14px;overflow:auto;z-index:55;display:none;
    box-shadow:var(--sombra-2)}
 body.hasjobs .jobpanel{display:block}
-body.hasjobs main,body.hasjobs header{margin-right:312px}
+body.hasjobs main,body.hasjobs header{margin-right:var(--w-jobs)}
 .jobpanel h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--texto-3);margin-bottom:10px}
 .job{border:1px solid var(--borde);border-radius:10px;padding:10px;margin-bottom:9px;background:var(--superficie-2)}
 .job .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
@@ -429,7 +429,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.5.1">
+<link rel="stylesheet" href="/static/v3.css?v=3.12.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -472,6 +472,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
            stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M4.5 4.5l1.9 1.9M17.6 17.6l1.9 1.9M2.8 12h2.6M18.6 12h2.6M4.5 19.5l1.9-1.9M17.6 6.4l1.9-1.9"/></svg>
       <span class="lbl">Ajustes</span></button>
   </nav>
+  <div class="rz rz-side" id="rzSide" title="Arrastra para cambiar el ancho de la barra"></div>
 </aside>
 
 <header>
@@ -508,6 +509,11 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <div class="searchbar" style="min-width:210px">
           <input id="libQuery" placeholder="Buscar título…">
           <button id="libClear" title="Limpiar búsqueda">×</button>
+        </div>
+        <div class="seg" id="segCard" title="Tamaño de las carátulas">
+          <button class="abtn cardbtn" data-card="120" title="Carátulas pequeñas">S</button>
+          <button class="abtn cardbtn" data-card="150" title="Tamaño normal">M</button>
+          <button class="abtn cardbtn" data-card="205" title="Carátulas grandes">L</button>
         </div>
       </div>
 
@@ -849,6 +855,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 <div class="alpha" id="alpha"><b id="alphaBubble">A</b></div>
 
 <aside class="jobpanel" id="jobPanel">
+  <div class="rz rz-jobs" id="rzJobs" title="Arrastra para cambiar el ancho de la barra"></div>
   <h3>Tareas</h3>
   <div id="jobList"><div class="dim" style="font-size:12px">Sin tareas en curso.</div></div>
 </aside>
@@ -987,6 +994,55 @@ function setGlass(v){
   if(rango) rango.value = n;
   if(etiqueta) etiqueta.textContent = n + "%";
 }
+
+/* tamaño de las carátulas: 3 niveles */
+function setCard(px){
+  const n = parseInt(px, 10) || 150;
+  document.documentElement.style.setProperty("--card-min", n + "px");
+  localStorage.setItem("ms-card", String(n));
+  $$("#segCard .cardbtn").forEach(b => {
+    if(b.dataset.card == String(n)) b.classList.add("on");
+    else b.classList.remove("on");
+  });
+}
+$$("#segCard .cardbtn").forEach(b => b.addEventListener("click", () => setCard(b.dataset.card)));
+setCard(localStorage.getItem("ms-card") || 150);
+
+/* barras laterales redimensionables */
+function initBarra(elemento, variable, clave, min, max, desdeIzquierda){
+  if(!elemento) return;
+  const raiz = document.documentElement;
+  const guardado = parseInt(localStorage.getItem(clave), 10);
+  if(guardado) raiz.style.setProperty(variable, guardado + "px");
+  elemento.addEventListener("pointerdown", ev => {
+    ev.preventDefault();
+    const inicioX = ev.clientX;
+    const inicioW = parseInt(getComputedStyle(document.querySelector(
+      variable === "--w-side" ? ".sidenav" : ".jobpanel")).width, 10);
+    elemento.classList.add("on");
+    elemento.setPointerCapture(ev.pointerId);
+    const mover = e => {
+      const dx = e.clientX - inicioX;
+      let w = (variable === "--w-side") ? inicioW + dx : inicioW - dx;
+      w = Math.max(min, Math.min(max, Math.round(w)));
+      raiz.style.setProperty(variable, w + "px");
+      localStorage.setItem(clave, String(w));
+    };
+    const soltar = () => {
+      elemento.classList.remove("on");
+      elemento.removeEventListener("pointermove", mover);
+      elemento.removeEventListener("pointerup", soltar);
+    };
+    elemento.addEventListener("pointermove", mover);
+    elemento.addEventListener("pointerup", soltar);
+  });
+  elemento.addEventListener("dblclick", () => {
+    raiz.style.removeProperty(variable);
+    localStorage.removeItem(clave);
+  });
+}
+initBarra($("#rzSide"), "--w-side", "ms-w-side", 200, 430);
+initBarra($("#rzJobs"), "--w-jobs", "ms-w-jobs", 240, 560);
 
 function setZoom(pct){
   const n = Math.min(130, Math.max(80, parseInt(pct, 10) || 100));
@@ -1147,7 +1203,7 @@ function restaurarFiltros(){
   } catch(e){}
   document.querySelectorAll(".kbtn").forEach(b =>
     b.classList.toggle("on", (b.dataset.kind || "") === LIB.kind));
-  document.querySelectorAll(".abtn").forEach(b =>
+  document.querySelectorAll(".abtn[data-aud]").forEach(b =>
     b.classList.toggle("on", (b.dataset.aud || "") === LIB.audience));
   const cq = document.querySelector("#libQuery"); if(cq) cq.value = LIB.q;
   const cm = document.querySelector("#libMissing"); if(cm) cm.checked = LIB.missing;
@@ -1476,7 +1532,7 @@ async function applySelection(){
 }
 $$(".kbtn").forEach(b=>b.onclick=()=>{ $$(".kbtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
   LIB.kind=b.dataset.kind; LIB.offset=0; fillLibSelect(); guardarFiltros(); loadLibrary(); });
-$$(".abtn").forEach(b=>b.onclick=()=>{ $$(".abtn").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+$$(".abtn[data-aud]").forEach(b=>b.onclick=()=>{ $$(".abtn[data-aud]").forEach(x=>x.classList.remove("on")); b.classList.add("on");
   LIB.audience=b.dataset.aud; LIB.offset=0; fillLibSelect(); guardarFiltros(); loadLibrary(); });
 $("#libSel").onchange=()=>{
   LIB.lib=+$("#libSel").value; LIB.offset=0;

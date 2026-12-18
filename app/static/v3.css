@@ -327,6 +327,7 @@
 /* --------- fondo ambiente --------- */
 html{background:var(--bg-base)}
 body{background:transparent !important}
+:root{--w-side:246px;--w-jobs:312px;--card-min:150px}
 body::before{
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:
@@ -341,9 +342,9 @@ body::before{
 main{padding-left:26px;padding-right:26px;max-width:none}
 
 /* =====================  Armazón con barra lateral  ===================== */
-body{padding-left:246px}
+body{padding-left:var(--w-side)}
 .sidenav{
-  position:fixed;inset:0 auto 0 0;width:246px;z-index:60;display:flex;flex-direction:column;
+  position:fixed;inset:0 auto 0 0;width:var(--w-side);z-index:60;display:flex;flex-direction:column;
   padding:16px 12px 12px;gap:4px;border-right:1px solid var(--border);
   background:linear-gradient(180deg,color-mix(in srgb,var(--bg-surface-2) 96%,transparent),
                                       color-mix(in srgb,var(--bg-surface-1) 98%,transparent));
@@ -398,8 +399,8 @@ main .card2{background:var(--card-bg);border:1px solid var(--border);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 
 @media (max-width:1180px){
-  body{padding-left:76px}
-  .sidenav{width:76px;padding:14px 8px}
+  :root{--w-side:76px}
+  .rz-side{display:none}
   .side-title,.side-meta,.side-nav button span.lbl,.side-foot .lbl,.side-actions{display:none}
   .side-brand{justify-content:center;padding-bottom:10px}
   .side-nav button{justify-content:center;padding:11px 0}
@@ -544,3 +545,14 @@ body{zoom:var(--escala,1)}
   padding:6px 10px;font-size:12px;white-space:nowrap}
 #arrHits.arrgrid .hit .seasons{gap:6px;margin-top:4px}
 #arrHits.arrgrid .hit .seasons label{font-size:10.5px}
+
+/* tiradores de las barras laterales */
+.rz{position:absolute;top:0;bottom:0;width:8px;cursor:col-resize;z-index:70;background:transparent;
+  transition:background .15s}
+.rz::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;border-radius:2px;
+  background:transparent;transition:background .15s}
+.rz:hover::after,.rz.on::after{background:var(--primary);box-shadow:0 0 12px var(--primary)}
+.rz-side{right:-4px}
+.rz-jobs{left:-4px}
+/* tamaño de carátulas */
+.grid{grid-template-columns:repeat(auto-fill,minmax(var(--card-min,150px),1fr))}
