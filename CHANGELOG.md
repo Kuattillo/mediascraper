@@ -26,7 +26,7 @@
   Apprise una sola vez.
 - **Purgado de la papelera** a los N días (desactivado por defecto) y **restaurar una copia de
   seguridad** desde la interfaz, con copia del estado actual antes de pisar.
-- Salidas de audio: el análisis de سلامت marca **sin audio** además de «sin vídeo».
+- Salidas de audio: el análisis de salud marca **sin audio** además de «sin vídeo».
 - `.plexmatch` se escribe junto al NFO de cada título (si no existe), para que Plex case la
   carpeta con el título correcto sin renombrar nada.
 - El botón Guardar de *Claves de API* hacía nada (el id estaba duplicado); ahora guarda igual que el otro.
