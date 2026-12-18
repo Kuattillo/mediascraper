@@ -429,7 +429,12 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.12.2">
+<link rel="stylesheet" href="/static/v3.css?v=3.14.0">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MediaScraper">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -463,6 +468,14 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
            stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.8-6.4"/><path d="M3.2 4.6v4.8h4.8"/><path d="M12 8.4v4.2l3 1.8"/></svg>
       <span class="lbl">Historial</span></button>
+    <button data-tab="upcoming">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3.2v3.6M16 3.2v3.6M8 13.5h3M13 13.5h3M8 17h3"/></svg>
+      <span class="lbl">Próximamente</span></button>
+    <button data-tab="downloads">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11.5M7.5 10.8 12 15.3l4.5-4.5M4 19.5h16"/></svg>
+      <span class="lbl">Descargas</span></button>
     <button data-tab="stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
            stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M9.7 20V4.5M15.4 20v-6.4M21 20H3"/></svg>
@@ -613,6 +626,28 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
   <section id="tab-activity" hidden>
     <div class="panel"><div id="opsBody"></div></div>
+  </section>
+
+  <section id="tab-upcoming" hidden>
+    <div class="panel">
+      <div class="filters">
+        <span class="dim" id="upcInfo">Estrenos de los próximos 14 días</span>
+        <span class="spacer"></span>
+        <button onclick="loadUpcoming()" title="Vuelve a consultar el calendario de Sonarr y Radarr">Actualizar</button>
+      </div>
+      <div id="upcBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-downloads" hidden>
+    <div class="panel">
+      <div class="filters">
+        <span class="dim">Cola real, bloqueos y espacio libre de Radarr y Sonarr</span>
+        <span class="spacer"></span>
+        <button onclick="loadDownloads()" title="Volver a consultar las instancias">Actualizar</button>
+      </div>
+      <div id="dlHealth"></div>
+    </div>
   </section>
 
   <section id="tab-stats" hidden>
@@ -839,8 +874,11 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <label style="font-size:12px;color:var(--texto-3)">Patrones excluidos (uno por línea, regex)</label>
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
           placeholder="(?i)/sample/&#10;(?i)\.iso$"></textarea>
-        <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Apprise (aviso al terminar tareas)</label>
-        <input id="sApprise" style="width:100%" placeholder="http://192.0.2.100:8000/notify/token">
+        <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:8px">Avisos · Apprise (al terminar una tarea larga o si una falla)</label>
+        <div class="row" style="gap:8px;margin-top:4px">
+          <input id="sApprise" style="flex:1" placeholder="http://192.0.2.100:8000/notify/token ·  ntfys://tema ·  tgram://token/chat">
+          <button onclick="probarAviso()" title="Envía un aviso de prueba con la dirección guardada">Probar aviso</button>
+        </div>
       </div>
 
 
@@ -874,6 +912,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
   <button onclick="selReidentify()" title="Descarta la identificación actual y vuelve a buscar la serie o película.">Reidentificar</button>
   <button onclick="selScrape()" title="Escribe NFO, carátulas y tema en la carpeta actual, sin renombrar ni mover.">Scrapear</button>
   <button onclick="selArtwork()" title="Descarga todo el artwork del título: cartel, fondo, logo, banner y extrafanart.">Artwork completo</button>
+  <button onclick="selFaltantes()" title="Pide a Sonarr los episodios que faltan de las series seleccionadas que ya estén allí">Faltantes → Sonarr</button>
   <button class="danger" id="btnSelDelete" data-del onclick="selDelete()"
           title="Borra el título: el fichero de contenido y todo lo asociado en su carpeta.">Borrar</button>
   <button class="primary" onclick="applySelection()" data-ren>Renombrar</button>
@@ -993,6 +1032,113 @@ function setGlass(v){
   const rango = $("#sGlass"), etiqueta = $("#glassVal");
   if(rango) rango.value = n;
   if(etiqueta) etiqueta.textContent = n + "%";
+}
+
+/* ---------- Próximamente ---------- */
+async function loadUpcoming(){
+  const caja = $("#upcBody"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">consultando el calendario…</div>`;
+  let d;
+  try{ d = await api("/api/upcoming?days=14"); }
+  catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar el calendario</div>`; return; }
+  if(!d.items || !d.items.length){
+    caja.innerHTML = `<div class="empty">Nada previsto en los próximos 14 días.</div>`; return;
+  }
+  const dias = {};
+  d.items.forEach(it => { const f = (it.fecha || "").slice(0,10); (dias[f] = dias[f] || []).push(it); });
+  $("#upcInfo").textContent = `${d.items.length} estrenos · ${d.desde} → ${d.hasta}`;
+  caja.innerHTML = Object.keys(dias).sort().map(f => {
+    const fecha = new Date(f + "T12:00:00");
+    const etiqueta = fecha.toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"short"});
+    return `<div class="upcday"><h4>${esc(etiqueta)}</h4>${dias[f].map(it => {
+      const est = it.tiene ? ["Descargado","ok"] : (!it.monitorizado ? ["No monitorizado","gris"] : ["Pendiente","warn"]);
+      return `<div class="upcitem">
+        ${it.poster?`<img loading="lazy" src="${esc(it.poster)}" onerror="this.style.visibility='hidden'">`:`<span class="ph"></span>`}
+        <div class="upc-txt"><b>${esc(it.titulo||"")}</b>
+          <span>${esc(it.episodio||"")}${it.nombre?" · "+esc(it.nombre):""}</span></div>
+        <span class="tag upc-${est[1]}">${est[0]}</span></div>`;
+    }).join("")}</div>`;
+  }).join("");
+}
+
+/* ---------- Descargas: cola, bloqueos y espacio ---------- */
+/* (loadDownloads: el nombre loadHealth ya lo usa la pestaña Revisar) */
+function fmtBytes(n){
+  if(!n) return "0";
+  const u = ["B","KB","MB","GB","TB"]; let i = 0;
+  while(n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return n.toFixed(i ? 1 : 0) + " " + u[i];
+}
+
+async function loadDownloads(){
+  const caja = $("#dlHealth"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">consultando las instancias…</div>`;
+  let d;
+  try{ d = await api("/api/arr/health"); }
+  catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar</div>`; return; }
+  if(!d.instancias || !d.instancias.length){
+    caja.innerHTML = `<div class="empty">Configura Radarr o Sonarr en Ajustes → Descargas.</div>`; return;
+  }
+  caja.innerHTML = d.instancias.map(inst => {
+    const cola = (inst.cola||[]).map(g => `<div class="hq">
+        <div class="hq-top"><b>${esc(g.titulo||"")}</b>
+          <span class="dim">${g.pct}% · ${esc(g.estado)}${g.eta && g.eta !== "00:00:00" && g.estado === "descargando" ? " · falta "+esc(g.eta) : ""}</span></div>
+        <div class="bar"><i style="width:${Math.max(2,g.pct)}%"></i></div>
+        ${g.mensaje?`<div class="hq-err">${esc(g.mensaje)}</div>`:""}</div>`).join("")
+      || `<div class="dim" style="font-size:12px">Cola vacía.</div>`;
+    const carpetas = (inst.carpetas||[]).map(c => {
+      const pct = (c.pct == null || !c.total) ? null : c.pct;
+      const clase = pct == null ? "" : (pct < 10 ? "low" : (pct < 20 ? "mid" : ""));
+      if(pct == null){
+        return `<div class="hq"><div class="hq-top"><b class="mono" style="font-weight:500">${esc(c.path)}</b>
+          <span class="dim">${fmtBytes(c.libre)} libres</span></div></div>`;
+      }
+      return `<div class="hq">
+        <div class="hq-top"><b class="mono" style="font-weight:500">${esc(c.path)}</b>
+          <span class="dim">${fmtBytes(c.libre)} libres de ${fmtBytes(c.total)} (${pct}%)</span></div>
+        <div class="bar ${clase}"><i style="width:${Math.max(2,100-pct)}%"></i></div></div>`;
+    }).join("");
+    return `<div class="card2" style="margin-bottom:14px">
+      <h3>${esc(inst.nombre)}
+        <span class="dim" style="font-weight:500;text-transform:none;letter-spacing:0">${esc(inst.kind)}</span>
+        ${inst.bloqueados?`<span class="tag upc-err" style="margin-left:8px">${inst.bloqueados} bloqueado(s)</span>`:""}</h3>
+      ${cola}
+      ${carpetas?`<h4 class="hq-sub">Espacio por carpeta raíz</h4>${carpetas}`:""}
+    </div>`;
+  }).join("");
+}
+
+/* ---------- Faltantes en Sonarr ---------- */
+async function pedirFaltantes(fileId){
+  const it = (CUR && CUR.file_id === fileId) ? CUR : LIBM[fileId];
+  const ids = (it && ((it.payload && it.payload.ids) || it.ids)) || {};
+  if(!ids.tvdb && !ids.tmdb){ toast("Este título no tiene identificador TVDB ni TMDB", "err"); return; }
+  const r = await post("/api/arr/missing", {tvdb: ids.tvdb, tmdb: ids.tmdb,
+    titulo: (it.payload && it.payload.title) || it.title || ""});
+  if(r.ok && r.faltan && r.faltan.length){
+    toast(`${r.titulo||"Serie"}: Sonarr busca episodios en ${r.faltan.length} temporada(s) incompleta(s)`);
+  } else if(r.falta_alta){
+    toast("Esta serie no está en Sonarr: pídela primero con «Pedir a Sonarr».", "err");
+  } else {
+    toast(r.detalle || "Sin novedades", r.ok ? "" : "err");
+  }
+}
+
+async function selFaltantes(){
+  const elegidos = [...SEL].map(id => LIBM[id]).filter(Boolean);
+  const con = elegidos.filter(it => it.ids && (it.ids.tvdb || it.ids.tmdb));
+  if(!con.length){ toast("Los seleccionados no tienen TVDB ni TMDB", "err"); return; }
+  let lanzadas = 0, quietas = 0;
+  for(const it of con){
+    const r = await post("/api/arr/missing", {tvdb: it.ids.tvdb, tmdb: it.ids.tmdb, titulo: it.title});
+    if(r.ok && r.faltan && r.faltan.length) lanzadas++; else quietas++;
+  }
+  toast(`Sonarr: ${lanzadas} serie(s) buscando faltantes · ${quietas} sin episodios pendientes`);
+}
+
+async function probarAviso(){
+  const r = await post("/api/notify/test", {});
+  toast(r.ok ? "Aviso de prueba enviado" : (r.detalle || "No se pudo enviar"), r.ok ? "" : "err");
 }
 
 /* tamaño de las carátulas: 3 niveles */
@@ -1753,6 +1899,7 @@ function renderSheet(d){
           ${STATUS.renaming_enabled !== false ? `<button onclick="renameTitle(${d.file_id})">Renombrar según plantilla</button>` : ""}
           <button onclick="toggleReidentify()">Re-identificar</button>
           ${isSeries?`<button onclick="scrapeSelected()">Scrapear seleccionados (${EPS.size})</button>`:''}
+          ${isSeries?`<button onclick="pedirFaltantes(${d.file_id})" title="Pide a Sonarr los episodios que faltan de esta serie en las temporadas incompletas">Faltantes → Sonarr</button>`:''}
           <button onclick="changeArt(${d.file_id},'poster')">Cartel</button>
           <button onclick="changeArt(${d.file_id},'fanart')">Fondo</button>
           <button onclick="fetchArtTitle(${d.file_id})">Descargar artwork</button>
@@ -3046,19 +3193,49 @@ $("#btnRenameLib").onclick = async ()=>{
 
 $$(".side-nav button").forEach(b=>b.onclick=()=>{
   $$(".side-nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["library","queue","review","plan","activity","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
+  ["library","queue","review","plan","activity","upcoming","downloads","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();
   if(b.dataset.tab==="review"){ loadReview(); loadTrash(); }
   if(b.dataset.tab==="plan") loadPlan();
   if(b.dataset.tab==="activity") loadOps();
+  if(b.dataset.tab==="upcoming") loadUpcoming();
+  if(b.dataset.tab==="downloads") loadDownloads();
   if(b.dataset.tab==="stats"){ fillStatsLibraries(); loadStats(); }
   if(b.dataset.tab==="settings") loadSettings();
 });
 $("#btnRefreshQ").onclick = loadQueue;
 $("#fStatus").onchange = loadQueue;
 $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQueue,350);};})();
+
+/* PWA: instalable y con caché de reserva */
+if("serviceWorker" in navigator) navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
+
+/* atajos de teclado: / busca, 1-9 secciones, Esc cierra */
+const ORDEN_TABS = ["library","queue","review","plan","activity","upcoming","downloads","stats","settings"];
+document.addEventListener("keydown", ev => {
+  const t = ev.target || {};
+  const escribiendo = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
+  if(ev.key === "Escape"){
+    if($("#zoomView") && $("#zoomView").classList.contains("on")) cerrarCartel();
+    else if($("#modal") && $("#modal").classList.contains("show")) $("#modal").classList.remove("show");
+    else if($("#sheet") && $("#sheet").classList.contains("on")) closeSheet();
+    return;
+  }
+  if(escribiendo || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if(ev.key === "/"){
+    ev.preventDefault();
+    const btn = document.querySelector('.side-nav button[data-tab="library"]'); if(btn) btn.click();
+    const q = $("#libQuery"); if(q) q.focus();
+    return;
+  }
+  const num = parseInt(ev.key, 10);
+  if(num >= 1 && num <= ORDEN_TABS.length){
+    const btn = document.querySelector(`.side-nav button[data-tab="${ORDEN_TABS[num-1]}"]`);
+    if(btn) btn.click();
+  }
+});
 
 restaurarFiltros();
 fillLibSelect();

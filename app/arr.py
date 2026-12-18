@@ -1,4 +1,4 @@
-"""Conexión con Radarr y Sonarr: alta de instancias, catálogo y encargos."""
+"""Conexión con Radarr y Sonarr: instancias, catálogo, encargos, cola y calendario."""
 from __future__ import annotations
 
 import json
@@ -301,3 +301,146 @@ def request(inst: dict, cand: dict, seasons: list[int] | None = None,
             "etiqueta": ETIQUETA, "perfil": inst["profile_id"], "carpeta": inst["folder"],
             "monitorizado": estado_mon or "sin verificar",
             "temporadas": sorted(elegidas or []) or "todas"}
+
+
+# --------------------------------------------------------------- salud y cola
+def _resumen_cola(inst: dict) -> dict:
+    """Cola agrupada por descarga real (Sonarr lista una fila por episodio)."""
+    rama = "series" if inst["kind"] == "sonarr" else "movie"
+    datos = _get(inst, "queue", {"pageSize": 200, "includeUnknownSeriesItems": "true",
+                                 "includeUnknownMovieItems": "true"}) or {}
+    grupos: dict = {}
+    for r in datos.get("records") or []:
+        clave = r.get("downloadId") or f"id{r.get('id')}"
+        g = grupos.setdefault(clave, {
+            "titulo": r.get("title"), "estado": r.get("trackedDownloadState") or r.get("status"),
+            "mensaje": "", "total": 0, "descargado": 0, "resta": 0, "filas": 0,
+            "eta": r.get("timeleft"), "kind": inst["kind"], "instancia": inst["nombre"],
+            "rama": rama,
+        })
+        g["filas"] += 1
+        tam = r.get("size") or 0
+        queda = r.get("sizeleft") or 0
+        g["total"] += tam
+        g["resta"] += queda
+        g["descargado"] += max(0, tam - queda)
+        estado = r.get("trackedDownloadState") or r.get("status") or ""
+        if estado in ("importBlocked", "importFailed", "failed", "warning"):
+            g["estado"] = "bloqueado"
+        if r.get("errorMessage"):
+            g["mensaje"] = str(r["errorMessage"])[:200]
+        for sm in r.get("statusMessages") or []:
+            for texto in sm.get("messages") or []:
+                if texto and texto not in g["mensaje"]:
+                    g["mensaje"] = (g["mensaje"] + " · " if g["mensaje"] else "") + texto[:160]
+        if r.get("timeleft") and not g.get("eta"):
+            g["eta"] = r["timeleft"]
+    for g in grupos.values():
+        g["pct"] = round(g["descargado"] * 100 / g["total"], 1) if g["total"] else 0
+        if g["estado"] in ("downloading", "queued", "paused") and not g["mensaje"]:
+            g["estado"] = "descargando" if g["estado"] != "paused" else "en pausa"
+    return {"grupos": list(grupos.values()),
+            "bloqueados": sum(1 for g in grupos.values() if g["estado"] == "bloqueado")}
+
+
+def salud() -> dict:
+    """Estado de las colas, bloqueos y espacio libre de cada instancia."""
+    salida = {"ok": True, "ts": time.time(), "instancias": []}
+    for inst in load(mask=False):
+        cola = _resumen_cola(inst)
+        carpetas = []
+        for c in _get(inst, "rootfolder") or []:
+            total = c.get("totalSpace") or 0
+            libre = c.get("freeSpace") or 0
+            carpetas.append({"path": c.get("path"), "libre": libre, "total": total,
+                             "pct": round(libre * 100 / total, 1) if total else None})
+        salida["instancias"].append({
+            "id": inst["id"], "nombre": inst["nombre"], "kind": inst["kind"],
+            "cola": cola["grupos"], "bloqueados": cola["bloqueados"], "carpetas": carpetas,
+        })
+    return salida
+
+
+# ------------------------------------------------------------------ faltantes
+def faltantes(inst: dict, tvdb=None, tmdb=None) -> dict:
+    """Pide a Sonarr los episodios que faltan de una serie (solo temporadas incompletas).
+
+    Se busca por TVDB si lo hay y, si no, por TMDB (Sonarr guarda los dos).
+    """
+    if inst["kind"] != "sonarr":
+        return {"ok": False, "detalle": "solo Sonarr"}
+    if not tvdb and not tmdb:
+        return {"ok": False, "detalle": "el título no tiene identificador TVDB ni TMDB"}
+    serie = None
+    if tvdb:
+        try:
+            sitios = _get(inst, "series", {"tvdbId": int(tvdb)}) or []
+        except (TypeError, ValueError):
+            sitios = []
+        if isinstance(sitios, dict):
+            sitios = [sitios]
+        if sitios:
+            serie = sitios[0]
+    if serie is None and tmdb:
+        for candidato in _get(inst, "series") or []:
+            if str(candidato.get("tmdbId")) == str(tmdb):
+                serie = candidato
+                break
+    if serie is None:
+        return {"ok": False, "detalle": "La serie no está en Sonarr", "falta_alta": True}
+    stats = {s.get("seasonNumber"): s for s in
+             ((serie.get("statistics") or {}).get("seasonStatistics") or [])}
+    faltan = []
+    for temporada in serie.get("seasons") or []:
+        num = temporada.get("seasonNumber")
+        if not num:                      # los especiales no cuentan
+            continue
+        st = stats.get(num) or {}
+        if (st.get("totalEpisodeCount") or 0) > (st.get("episodeFileCount") or 0):
+            faltan.append(num)
+    if not faltan:
+        return {"ok": True, "faltan": [], "detalle": "Sin episodios pendientes",
+                "titulo": serie.get("title")}
+    hecho = _comando(inst, "MissingEpisodeSearch", seriesId=serie.get("id"))
+    return {"ok": hecho, "faltan": faltan, "series_id": serie.get("id"),
+            "titulo": serie.get("title"),
+            "detalle": "Búsqueda lanzada" if hecho else "Sonarr no aceptó la búsqueda"}
+
+
+# ----------------------------------------------------------------- calendario
+def calendario(dias: int = 14) -> dict:
+    """Lo que se estrena en los próximos días según Sonarr y Radarr."""
+    inicio = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+    fin = time.strftime("%Y-%m-%d", time.localtime(time.time() + dias * 86400))
+    items = []
+    for inst in load(mask=False):
+        datos = _get(inst, "calendar", {"start": inicio, "end": fin, "unmonitored": "true",
+                                        "includeSeries": "true", "includeMovie": "true"}) or []
+        if isinstance(datos, dict):
+            datos = [datos]
+        for it in datos:
+            if inst["kind"] == "sonarr":
+                serie = it.get("series") or {}
+                fecha = it.get("airDateUtc") or it.get("airDate")
+                items.append({
+                    "kind": "sonarr", "instancia": inst["nombre"],
+                    "titulo": serie.get("title") or it.get("seriesTitle"),
+                    "episodio": f"T{int(it.get('seasonNumber') or 0):02d}E{int(it.get('episodeNumber') or 0):02d}",
+                    "nombre": it.get("title") or "", "fecha": fecha,
+                    "tiene": bool(it.get("hasFile")), "monitorizado": bool(it.get("monitored")),
+                    "poster": _poster(serie),
+                })
+            else:
+                fecha = it.get("digitalRelease") or it.get("physicalRelease") or it.get("inCinemas")
+                items.append({
+                    "kind": "radarr", "instancia": inst["nombre"],
+                    "titulo": it.get("title"), "episodio": str(it.get("year") or ""),
+                    "nombre": "", "fecha": fecha,
+                    "tiene": bool(it.get("hasFile")), "monitorizado": bool(it.get("monitored")),
+                    "poster": _poster(it),
+                })
+    # fuera lo que tenga fecha anterior a ayer (Radarr cuela estrenos ya pasados)
+    limite = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+    items = [x for x in items if (x.get("fecha") or "")[:10] >= limite]
+    items.sort(key=lambda x: x.get("fecha") or "9999")
+    return {"ok": True, "items": items, "desde": inicio, "hasta": fin}

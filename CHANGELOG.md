@@ -1,5 +1,25 @@
 # Cambios
 
+## 3.14.0 — 2026-12-18
+
+### Novedades
+- **Próximamente**: nueva pestaña con el calendario de Sonarr y Radarr (14 días): qué se emite
+  cada día, con carátula y estado *Descargado / Pendiente / No monitorizado*.
+- **Descargas**: nueva pestaña con la cola real agrupada por descarga (no una fila por episodio),
+  los **bloqueos de importación con su motivo** y el **espacio libre** de cada carpeta raíz
+  (aviso en ámbar por debajo del 20 % y en rojo por debajo del 10 %).
+- **Faltantes → Sonarr**: en la ficha de una serie (y en la barra de selección) lanza
+  `MissingEpisodeSearch` solo si hay temporadas incompletas. Busca la serie por TVDB o, si no
+  hay, por TMDB; si no está en Sonarr lo dice y sugiere pedirla.
+- **Avisos**: la URL de Apprise se prueba desde Ajustes con **Probar aviso**; los fallos de una
+  tarea se avisan siempre (antes solo si duraban más de dos minutos) y el aviso incluye el error.
+- **Instalable (PWA)**: manifiesto, iconos 192/512 y service worker con caché de reserva
+  (requiere HTTPS o localhost para instalarse).
+- **Atajos de teclado**: `/` enfoca la búsqueda, `1`–`9` cambian de sección, `Esc` cierra ficha,
+  visor de cartel o diálogo.
+- Las tarjetas de biblioteca incluyen ahora sus identificadores (`ids`) para las acciones con
+  Radarr/Sonarr.
+
 ## 3.13.0 — 2026-11-29
 
 ### Interfaz

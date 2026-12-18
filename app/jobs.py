@@ -93,14 +93,16 @@ def _aviso(job: "Job") -> None:
         if not url:
             return
         duracion = (job.finished or time.time()) - (job.started or job.created)
-        if duracion < 120 and job.done < 500:
+        # los fallos se avisan siempre; las tareas correctas, solo si son largas
+        if job.status == "done" and duracion < 120 and job.done < 500:
             return
         import httpx
-        httpx.post(url, json={"title": f"Mediascraper · {job.label}",
-                              "body": f"{job.status} · {job.done} elementos · "
-                                      f"{round(duracion / 60, 1)} min",
+        cuerpo = f"{job.status} · {job.done} elementos · {round(duracion / 60, 1)} min"
+        if job.error:
+            cuerpo += f"\n{job.error[:300]}"
+        httpx.post(url, json={"title": f"Mediascraper · {job.label}", "body": cuerpo,
                               "type": "info" if job.status == "done" else "warning"},
-                  timeout=8)
+                   timeout=8)
     except Exception:  # noqa: BLE001
         pass
 
@@ -191,3 +193,19 @@ def cancel(job_id: str) -> bool:
 
 def boot() -> None:
     threading.Thread(target=_dispatch_loop, daemon=True).start()
+
+
+def probar_aviso() -> dict:
+    """Manda un aviso de prueba al Apprise configurado."""
+    try:
+        from . import config
+        url = config.get_setting("apprise_url", "")
+        if not url:
+            return {"ok": False, "detalle": "Falta la URL de Apprise"}
+        import httpx
+        r = httpx.post(url, json={"title": "MediaScraper · prueba",
+                                  "body": "Aviso de prueba desde Ajustes.", "type": "info"},
+                       timeout=8)
+        return {"ok": r.status_code < 400, "detalle": f"HTTP {r.status_code}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "detalle": str(exc)[:150]}

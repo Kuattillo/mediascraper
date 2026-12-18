@@ -1157,6 +1157,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
                        if local else remote),
             "has_poster": bool(local),
             "media_key": row["media_key"],
+            "ids": payload.get("ids") or {},
             "library": (libs.get(row["root_id"]) or {}).get("label", ""),
             "library_id": row["root_id"],
             "audience": (libs.get(row["root_id"]) or {}).get("audience", "adult"),
@@ -1515,6 +1516,59 @@ async def arr_request(request: Request):
              "ok" if resultado.get("ok") else "error",
              json.dumps({**resultado, "seasons": temporadas}, ensure_ascii=False)))
     return resultado
+
+
+@app.get("/api/arr/health")
+def arr_health():
+    """Cola real, bloqueos y espacio libre de Radarr/Sonarr."""
+    return arr.salud()
+
+
+@app.get("/api/upcoming")
+def upcoming(days: int = 14):
+    """Estrenos de los próximos días (calendario de Sonarr y Radarr)."""
+    return arr.calendario(max(1, min(60, days)))
+
+
+@app.post("/api/arr/missing")
+async def arr_missing(request: Request):
+    """Lanza en Sonarr la búsqueda de episodios que faltan.
+
+    Sin `id` se prueban todas las instancias de Sonarr hasta dar con la serie.
+    """
+    body = await request.json()
+    inst_id = body.get("id")
+    if inst_id:
+        inst = arr.get(inst_id)
+        candidatas = [inst] if inst else []
+    else:
+        candidatas = [x for x in arr.load(mask=False) if x["kind"] == "sonarr"]
+    if not candidatas:
+        return {"ok": False, "detalle": "No hay ninguna instancia de Sonarr configurada"}
+    ultimo: dict = {"ok": False, "detalle": "Sin Sonarr que responda"}
+    for inst in candidatas:
+        resultado = arr.faltantes(inst, body.get("tvdb"), body.get("tmdb"))
+        if resultado.get("ok") or not resultado.get("falta_alta"):
+            resultado["instancia"] = inst.get("nombre")
+            ultimo = resultado
+            break
+        ultimo = resultado
+    if body.get("titulo"):
+        with config.connect(busy=3000) as conn:
+            conn.execute("INSERT INTO ops(ts, action, src, dst, status, detail) VALUES (?,?,?,?,?,?)",
+                         (time.time(), "faltantes",
+                          f"{body.get('titulo')} (T{','.join(str(x) for x in ultimo.get('faltan') or [])})",
+                          f"{(ultimo.get('instancia') or 'Sonarr')} · sonarr",
+                          "ok" if ultimo.get("ok") else "error",
+                          json.dumps(ultimo, ensure_ascii=False)))
+            conn.commit()
+    return ultimo
+
+
+@app.post("/api/notify/test")
+def notify_test():
+    """Envía un aviso de prueba por Apprise."""
+    return jobs.probar_aviso()
 
 
 @app.get("/api/person/{pid}")

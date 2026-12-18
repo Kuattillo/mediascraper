@@ -482,7 +482,36 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
-## 20. API rápida
+## 20. Próximamente, descargas y faltantes
+
+**Próximamente** (barra lateral) muestra los estrenos de los próximos 14 días según Sonarr y
+Radarr: serie o película, episodio, carátula y estado (*Descargado*, *Pendiente*, *No
+monitorizado*). Si no hay nada, lo dice.
+
+**Descargas** reúne la salud de las instancias de Radarr/Sonarr:
+- la **cola real**: Sonarr lista una fila por episodio, aquí se agrupa por descarga;
+- los **bloqueos de importación** con el motivo que devuelve el programa (título que no coincide,
+  episodio ya existente…);
+- el **espacio libre** por carpeta raíz: en ámbar por debajo del 20 %, en rojo por debajo del 10 %.
+
+**Faltantes → Sonarr**: en la ficha de una serie (o en la barra de selección) pide a Sonarr que
+busque los episodios que faltan. Solo actúa si hay temporadas incompletas; si la serie no está
+en Sonarr te lo dice. No toca nada en tu biblioteca.
+
+## 21. Instalar como aplicación y atajos
+
+El programa se puede instalar como aplicación (PWA) desde el navegador: menú → *Instalar
+MediaScraper*. Requiere **HTTPS** (o `localhost`); detrás de tu proxy inverso funciona.
+
+Atajos de teclado:
+
+| Tecla | Acción |
+|---|---|
+| `/` | Ir a Biblioteca y enfocar la búsqueda |
+| `1`…`9` | Cambiar de sección en el orden de la barra lateral |
+| `Esc` | Cerrar ficha, visor de cartel, episodio o diálogo |
+
+## 20 bis. API rápida
 
 ```bash
 # estado y contadores
