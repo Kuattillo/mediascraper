@@ -1,5 +1,25 @@
 # Cambios
 
+## 3.15.0 — 2026-12-18
+
+### Novedades
+- **Análisis** (pestaña nueva):
+  - **Espacio**: ocupación por biblioteca (con lo libre de cada montaje) y los 25 títulos más
+    pesados. En la prueba salieron 52 TB indexados.
+  - **Limpieza guiada**: cruza lo visto en Plex, Jellyfin y Emby (todos los usuarios de cada
+    Jellyfin/Emby) y propone candidatos —*nunca vista* o *abandonada hace más de 12 meses*— con
+    su peso. Un botón los manda a la papelera `.trash` tras confirmar. El cálculo de lo visto se
+    hace en segundo plano y se guarda en `watch_state.json` (6 h de validez).
+  - **Duplicados físicos**: ficheros del mismo tamaño (>200 MB) con las rutas y lo que se
+    recuperaría.
+  - **Idiomas**: job que analiza con ffprobe las pistas de audio/subtítulos (400 ficheros por
+    pasada) y lista los títulos sin audio o sin subtítulos en español.
+- **Descargas**: enlace directo a la ficha del título en Sonarr/Radarr y botón **Reintentar
+  importación** (`ProcessMonitoredDownloads`) en las instancias con bloqueos.
+- **Ventana horaria** para el barrido automático (p. ej. 02:00–07:00).
+- **Copias de seguridad**: copia diaria de la base de datos (8 últimas), botón para crear una
+  ahora, descarga de cada copia y **exportar/importar configuración** en JSON.
+
 ## 3.14.0 — 2026-12-18
 
 ### Novedades

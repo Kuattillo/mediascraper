@@ -482,6 +482,33 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
+## 20 ter. Análisis: espacio, limpieza, duplicados e idiomas
+
+**Espacio**: cuánto ocupa cada biblioteca en la base de datos y cuánto queda libre en su
+montaje (barra en ámbar por debajo del 20 % y en rojo por debajo del 10 %), más los 25 títulos
+más pesados.
+
+**Limpieza guiada**: consulta la actividad de **todos los usuarios** de Plex, Jellyfin y Emby y
+propone los títulos que nadie ha visto (*nunca vista*) o que se dejaron hace más de 12 meses sin
+terminar (*abandonada*), con su peso. **Actualizar vistas** recalcula esos datos en segundo plano
+(tarda un par de minutos). El botón *A papelera* mueve el título a `.trash` después de confirmar:
+no borra nada de forma definitiva.
+
+**Duplicados físicos**: ficheros distintos con el mismo tamaño (más de 200 MB). Son candidatos a
+revisar: dos versiones de la misma película también tienen tamaños parecidos.
+
+**Idiomas**: *Analizar 400 ficheros* lanza ffprobe sobre los que aún no se han mirado y acumula
+resultados; el resumen dice cuántos títulos tienen audio en español y lista los que no.
+
+## 20 quater. Copias de seguridad y ventana horaria
+
+Cada día se guarda una copia de la base de datos en `/data/backups` (se conservan 8). En Ajustes
+puedes crear una copia al momento, descargarla, y **exportar o importar toda la configuración**
+(ajustes, bibliotecas, Radarr/Sonarr y servidores) en un JSON.
+
+**Ventana horaria**: en Ajustes, «Barrido automático · ventana horaria» limita el barrido
+periódico a las horas que indiques (p. ej. 02:00 → 07:00). Vacío = sin límite.
+
 ## 20. Próximamente, descargas y faltantes
 
 **Próximamente** (barra lateral) muestra los estrenos de los próximos 14 días según Sonarr y

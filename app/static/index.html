@@ -476,6 +476,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
            stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11.5M7.5 10.8 12 15.3l4.5-4.5M4 19.5h16"/></svg>
       <span class="lbl">Descargas</span></button>
+    <button data-tab="analysis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2a8.8 8.8 0 1 0 8.8 8.8H12z"/><path d="M14.6 3.6V7a1.4 1.4 0 0 0 1.4 1.4h3.4A8.8 8.8 0 0 0 14.6 3.6z"/></svg>
+      <span class="lbl">Análisis</span></button>
     <button data-tab="stats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
            stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M9.7 20V4.5M15.4 20v-6.4M21 20H3"/></svg>
@@ -626,6 +630,47 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 
   <section id="tab-activity" hidden>
     <div class="panel"><div id="opsBody"></div></div>
+  </section>
+
+  <section id="tab-analysis" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="spInfo">Ocupación de la biblioteca</span>
+        <span class="spacer"></span>
+        <button onclick="loadSpace()">Actualizar</button>
+      </div>
+      <div id="spBody" class="dim">cargando…</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim">Limpieza guiada · según lo visto por cualquier usuario en Plex, Jellyfin y Emby. No borra nada hasta que lo pidas.</span>
+        <span class="spacer"></span>
+        <button onclick="actualizarVistas()" title="Recalcula en segundo plano lo visto en todos los servidores">Actualizar vistas</button>
+        <button onclick="loadCleanup()">Buscar candidatos</button>
+      </div>
+      <div id="clBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim">Duplicados físicos · mismo tamaño, más de 200 MB</span>
+        <span class="spacer"></span>
+        <button onclick="loadDiskDups()">Buscar duplicados</button>
+      </div>
+      <div id="ddBody" class="dim">—</div>
+    </div>
+
+    <div class="panel">
+      <div class="filters">
+        <span class="dim" id="lgInfo">Idiomas de audio y subtítulos</span>
+        <span class="spacer"></span>
+        <button onclick="analizarIdiomas()"
+                title="Analiza con ffprobe los ficheros que aún no se han mirado (400 por pasada)">Analizar 400 ficheros</button>
+        <button onclick="loadIdiomas()">Actualizar</button>
+      </div>
+      <div id="lgBody" class="dim">—</div>
+    </div>
   </section>
 
   <section id="tab-upcoming" hidden>
@@ -870,6 +915,35 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       </div>
 
       <div class="card2">
+        <h3>Barrido automático · ventana horaria</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Solo el barrido periódico: si la hora actual no cae entre estas, espera sin lanzarse.
+          Déjalo vacío para que no limite nada.</p>
+        <div class="row" style="gap:10px;align-items:center">
+          <span class="dim" style="font-size:12px">Desde</span>
+          <input type="time" id="sWinFrom" style="width:120px">
+          <span class="dim" style="font-size:12px">hasta</span>
+          <input type="time" id="sWinTo" style="width:120px">
+          <span class="dim" style="font-size:11px">(p. ej. 02:00 → 07:00)</span>
+        </div>
+      </div>
+
+      <div class="card2">
+        <h3>Copias de seguridad y configuración</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Copia diaria de la base de datos (se guardan las 8 últimas) y exportación de toda la
+          configuración para restaurarla en otra instalación.</p>
+        <div class="row" style="gap:8px;margin-bottom:10px">
+          <button onclick="crearBackup()">Crear copia ahora</button>
+          <a class="btnlink" href="/api/config/export" download>Exportar configuración</a>
+          <label class="btnlink" for="cfgFile">Importar configuración</label>
+          <input type="file" id="cfgFile" accept="application/json" style="display:none"
+                 onchange="importarConfig(this)">
+        </div>
+        <div id="bkList" class="dim" style="font-size:12px">—</div>
+      </div>
+
+      <div class="card2">
         <h3>Mantenimiento</h3>
         <label style="font-size:12px;color:var(--texto-3)">Patrones excluidos (uno por línea, regex)</label>
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
@@ -1034,6 +1108,151 @@ function setGlass(v){
   if(etiqueta) etiqueta.textContent = n + "%";
 }
 
+/* ---------- Análisis: espacio, limpieza, duplicados e idiomas ---------- */
+async function loadSpace(){
+  const caja = $("#spBody"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">midiendo…</div>`;
+  let d; try{ d = await api("/api/space"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo calcular</div>`; return; }
+  $("#spInfo").textContent = `Total indexado: ${fmtBytes(d.total_bytes)} · ${d.bibliotecas.length} bibliotecas`;
+  const filas = d.bibliotecas.map(b => {
+    const uso = (b.total && b.libre != null) ? Math.max(0, 100 - b.libre * 100 / b.total) : null;
+    const librePct = (b.total && b.libre != null) ? Math.round(b.libre * 100 / b.total) : null;
+    const clase = librePct == null ? "" : (librePct < 10 ? "low" : (librePct < 20 ? "mid" : ""));
+    return `<div class="hq">
+      <div class="hq-top"><b>${esc(b.label||b.path)}</b>
+        <span class="dim">${fmtBytes(b.bytes)} · ${b.titulos} títulos</span></div>
+      ${uso!=null?`<div class="bar ${clase}"><i style="width:${uso}%"></i></div>
+        <div class="dim" style="font-size:10.5px;margin-top:4px">${fmtBytes(b.libre)} libres de ${fmtBytes(b.total)} (${librePct}%)</div>`:""}
+    </div>`;
+  }).join("");
+  const tabla = d.titulos.map(t => `<div class="sp-row">
+      <b>${esc(t.title||"?")}${t.year?` <span class="dim">(${t.year})</span>`:""}</b>
+      <span class="dim">${esc(t.biblioteca||"")} · ${t.ficheros} fichero(s)</span>
+      <span class="sp-size">${fmtBytes(t.bytes)}</span></div>`).join("");
+  caja.innerHTML = `<div class="sp-grid"><div>${filas}</div>
+    <div><h4 class="hq-sub" style="margin-top:0">Títulos más pesados</h4>${tabla}</div></div>`;
+}
+
+async function loadCleanup(){
+  const caja = $("#clBody"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">consultando lo visto en Plex…</div>`;
+  let d; try{ d = await api("/api/cleanup"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar</div>`; return; }
+  if(!d.ok){
+    caja.innerHTML = `<div class="empty">${esc(d.detalle||"Sin datos")}</div>`;
+    if(d.calculando) setTimeout(loadCleanup, 5000);
+    return;
+  }
+  window.__cl = d.candidatos || [];
+  if(!window.__cl.length){ caja.innerHTML = `<div class="empty">Nada que proponer: todo lo indexado en Plex está visto.</div>`; return; }
+  const cuando = d.actualizado ? new Date(d.actualizado*1000).toLocaleString("es-ES") : "—";
+  caja.innerHTML = `<p class="dim" style="margin:0 0 10px;font-size:12px">
+      ${window.__cl.length} candidato(s) · ${fmtBytes(d.recuperable)} recuperables · fuentes: ${esc(d.plex||"")}
+      · datos de ${esc(cuando)}${d.caducado?" (caducados: pulsa «Actualizar vistas»)":""}<br>
+      Nunca vistas o abandonadas hace más de ${d.meses} meses según cualquier usuario.</p>`
+    + window.__cl.map((c, i) => `<div class="sp-row">
+      <b>${esc(c.title||"?")}${c.year?` <span class="dim">(${c.year})</span>`:""}</b>
+      <span class="dim">${esc(c.biblioteca||"")} · ${esc(c.motivo)}${c.visto?` · ${c.visto}`:""}</span>
+      <span class="sp-size">${fmtBytes(c.bytes)}</span>
+      <button class="mini" onclick="borrarCandidato(${i})" title="Envía este título a la papelera .trash de su biblioteca">A papelera</button></div>`).join("");
+}
+
+async function actualizarVistas(){
+  const r = await post("/api/cleanup/refresh", {});
+  toast(r.id ? "Actualizando lo visto en Plex/Jellyfin/Emby… el progreso sale en el lateral" : "No se pudo lanzar", r.id ? "" : "err");
+  pollJobs();
+}
+
+async function borrarCandidato(i){
+  const c = (window.__cl||[])[i]; if(!c) return;
+  const ok = await modalAsk("Enviar a la papelera",
+    `<b>${esc(c.title||"")}</b> · ${fmtBytes(c.bytes)}<br><br>
+     Se moverá a la papelera <code>.trash</code> de su biblioteca, no se borra definitivamente.
+     ¿Continuar?`, [{text:"A papelera", cls:"danger", value:"si"}, {text:"Cancelar", value:"no"}]);
+  if(ok !== "si") return;
+  const r = await post("/api/files/purge", {ids: c.ids, mode: "trash"});
+  toast(r.ok ? "Enviado a la papelera" : (r.detalle || "No se pudo borrar"), r.ok ? "" : "err");
+  if(r.ok) loadCleanup();
+}
+
+async function loadDiskDups(){
+  const caja = $("#ddBody"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">buscando…</div>`;
+  let d; try{ d = await api("/api/duplicates/disk"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar</div>`; return; }
+  if(!d.grupos.length){ caja.innerHTML = `<div class="empty">Sin duplicados por tamaño.</div>`; return; }
+  caja.innerHTML = `<p class="dim" style="margin:0 0 10px;font-size:12px">
+      ${d.total_grupos} grupo(s) · ${fmtBytes(d.recuperable)} recuperables si se conserva una copia</p>`
+    + d.grupos.map(g => `<div class="dq">
+        <div class="hq-top"><b>${fmtBytes(g.bytes)} cada uno · se recuperarían ${fmtBytes(g.recuperable)}</b></div>
+        ${g.items.map(it => `<div class="dq-item mono">${esc(it.path)}</div>`).join("")}
+      </div>`).join("");
+}
+
+async function loadIdiomas(){
+  const caja = $("#lgBody"); if(!caja) return;
+  caja.innerHTML = `<div class="empty">leyendo…</div>`;
+  let d; try{ d = await api("/api/languages"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar</div>`; return; }
+  $("#lgInfo").textContent = `Idiomas · ${d.analizados} fichero(s) analizado(s) · ${d.pendientes} por analizar`;
+  if(!d.analizados){ caja.innerHTML = `<div class="empty">Pulsa «Analizar 400 ficheros» para empezar.</div>`; return; }
+  const lista = (arr, vacio) => arr.length ? arr.map(t => `<div class="sp-row">
+      <b>${esc(t.title||"?")}${t.year?` <span class="dim">(${t.year})</span>`:""}</b>
+      <span class="dim">${esc(t.biblioteca||"")} · ${t.con_audio_es}/${t.ficheros} con español · [${esc((t.idiomas||[]).join(", ")||"—")}]</span></div>`).join("")
+    : `<div class="dim" style="font-size:12px">${vacio}</div>`;
+  caja.innerHTML = `<div class="stats" style="margin:4px 0 14px">
+      <div class="stat"><b>${d.titulos}</b><span>títulos analizados</span></div>
+      <div class="stat"><b>${d.completos_es}</b><span>con audio en español</span></div>
+      <div class="stat"><b>${d.sin_audio_es}</b><span>sin audio en español</span></div>
+      <div class="stat"><b>${d.sin_subs_es}</b><span>sin subtítulos en español</span></div>
+    </div>
+    <h4 class="hq-sub">Sin audio en español</h4>${lista(d.sin_audio, "Todos tienen español.")}
+    <h4 class="hq-sub">Sin subtítulos en español</h4>${lista(d.sin_subs, "Todos tienen subtítulos en español.")}`;
+}
+
+async function analizarIdiomas(){
+  const r = await post("/api/languages/scan", {});
+  toast(r.ok ? "Analizando pistas… el progreso sale en el lateral" : (r.error || "No se pudo lanzar"), r.ok ? "" : "err");
+  pollJobs();
+}
+
+async function retryArr(){
+  const r = await post("/api/arr/retry", {});
+  const bien = (r.instancias||[]).filter(x => x.ok).length;
+  toast(`Reintento enviado a ${bien} instancia(s)`, bien ? "" : "err");
+  loadDownloads();
+}
+
+/* ---------- Copias de seguridad y configuración ---------- */
+async function loadBackups(){
+  const caja = $("#bkList"); if(!caja) return;
+  let d; try{ d = await api("/api/backups"); }catch(e){ return; }
+  if(!d.items.length){ caja.textContent = "Aún no hay copias."; return; }
+  caja.innerHTML = d.items.map(b => `<div class="sp-row">
+      <b class="mono" style="font-weight:500">${esc(b.nombre)}</b>
+      <span class="dim">${new Date(b.ts*1000).toLocaleString("es-ES")} · ${fmtBytes(b.bytes)}</span>
+      <a class="mini" href="/api/backups/${encodeURIComponent(b.nombre)}" download>Descargar</a>
+    </div>`).join("");
+}
+
+async function crearBackup(){
+  const r = await post("/api/backups", {});
+  toast(r.ok ? `Copia creada: ${r.nombre}` : (r.detalle || "No se pudo crear"), r.ok ? "" : "err");
+  loadBackups();
+}
+
+async function importarConfig(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  try{
+    const datos = JSON.parse(await f.text());
+    const ok = await modalAsk("Importar configuración",
+      `Se aplicarán <b>${(datos.libraries||[]).length}</b> bibliotecas, <b>${(datos.arr_instances||[]).length}</b> instancias de Radarr/Sonarr y <b>${(datos.servers||[]).length}</b> servidores, además de los ajustes. ¿Continuar?`,
+      [{text:"Importar", cls:"primary", value:"si"}, {text:"Cancelar", value:"no"}]);
+    if(ok !== "si"){ input.value = ""; return; }
+    const r = await post("/api/config/import", datos);
+    toast(r.ok ? "Configuración importada" : (r.detalle || "El fichero no es válido"), r.ok ? "" : "err");
+    if(r.ok) setTimeout(()=>location.reload(), 900);
+  }catch(e){ toast("No se pudo leer el fichero", "err"); }
+  input.value = "";
+}
+
 /* ---------- Próximamente ---------- */
 async function loadUpcoming(){
   const caja = $("#upcBody"); if(!caja) return;
@@ -1084,7 +1303,9 @@ async function loadDownloads(){
         <div class="hq-top"><b>${esc(g.titulo||"")}</b>
           <span class="dim">${g.pct}% · ${esc(g.estado)}${g.eta && g.eta !== "00:00:00" && g.estado === "descargando" ? " · falta "+esc(g.eta) : ""}</span></div>
         <div class="bar"><i style="width:${Math.max(2,g.pct)}%"></i></div>
-        ${g.mensaje?`<div class="hq-err">${esc(g.mensaje)}</div>`:""}</div>`).join("")
+        ${g.mensaje?`<div class="hq-err">${esc(g.mensaje)}</div>`:""}
+        ${g.enlace?`<div class="hq-link"><a href="${esc(g.enlace)}" target="_blank" rel="noopener">Abrir en ${esc(g.instancia||"Radarr/Sonarr")}</a></div>`:""}
+      </div>`).join("")
       || `<div class="dim" style="font-size:12px">Cola vacía.</div>`;
     const carpetas = (inst.carpetas||[]).map(c => {
       const pct = (c.pct == null || !c.total) ? null : c.pct;
@@ -1099,9 +1320,11 @@ async function loadDownloads(){
         <div class="bar ${clase}"><i style="width:${Math.max(2,100-pct)}%"></i></div></div>`;
     }).join("");
     return `<div class="card2" style="margin-bottom:14px">
-      <h3>${esc(inst.nombre)}
+      <h3 style="display:flex;align-items:center;gap:8px">${esc(inst.nombre)}
         <span class="dim" style="font-weight:500;text-transform:none;letter-spacing:0">${esc(inst.kind)}</span>
-        ${inst.bloqueados?`<span class="tag upc-err" style="margin-left:8px">${inst.bloqueados} bloqueado(s)</span>`:""}</h3>
+        ${inst.bloqueados?`<span class="tag upc-err">${inst.bloqueados} bloqueado(s)</span>`:""}
+        <span style="flex:1"></span>
+        ${inst.bloqueados?`<button onclick="retryArr()" title="Pide a Radarr/Sonarr que reprocese la cola y reintente las importaciones">Reintentar importación</button>`:""}</h3>
       ${cola}
       ${carpetas?`<h4 class="hq-sub">Espacio por carpeta raíz</h4>${carpetas}`:""}
     </div>`;
@@ -2757,6 +2980,10 @@ async function loadSettings(){
   $("#sOsPass").value = "";
   $("#sExclude").value = s.exclude_patterns || "";
   $("#sApprise").value = s.apprise_url || "";
+  const ventana = (s.ventana_scan || "").split("-");
+  if($("#sWinFrom")) $("#sWinFrom").value = ventana[0] || "";
+  if($("#sWinTo")) $("#sWinTo").value = ventana[1] || "";
+  loadBackups();
   $("#sThemes").checked = s.themes !== false;
   $("#sTips").checked = s.tooltips !== false;
   $("#sMusic").checked = s.music_enabled !== false;
@@ -2841,6 +3068,8 @@ $("#btnSave").onclick = async ()=>{
   body.ytdlp_cookies = $("#sCookies").value.trim();
   body.exclude_patterns = $("#sExclude").value;
   body.apprise_url = $("#sApprise").value.trim();
+  const wf = ($("#sWinFrom")||{}).value || "", wt = ($("#sWinTo")||{}).value || "";
+  body.ventana_scan = (wf && wt) ? `${wf}-${wt}` : "";
   body.opensubtitles_user = $("#sOsUser").value.trim();
   if($("#sOsPass").value) body.opensubtitles_pass = $("#sOsPass").value;
   const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",opensubtitles:"#sOs"};
@@ -3193,7 +3422,7 @@ $("#btnRenameLib").onclick = async ()=>{
 
 $$(".side-nav button").forEach(b=>b.onclick=()=>{
   $$(".side-nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-  ["library","queue","review","plan","activity","upcoming","downloads","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
+  ["library","queue","review","plan","activity","upcoming","downloads","analysis","stats","settings"].forEach(t=>$("#tab-"+t).hidden = t!==b.dataset.tab);
   if(b.dataset.tab !== "library") $("#alpha").classList.remove("show");
   else if($("#alpha").querySelectorAll("span").length) $("#alpha").classList.add("show");
   if(b.dataset.tab==="library") loadLibrary();
@@ -3202,6 +3431,7 @@ $$(".side-nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.tab==="activity") loadOps();
   if(b.dataset.tab==="upcoming") loadUpcoming();
   if(b.dataset.tab==="downloads") loadDownloads();
+  if(b.dataset.tab==="analysis"){ loadSpace(); loadIdiomas(); }
   if(b.dataset.tab==="stats"){ fillStatsLibraries(); loadStats(); }
   if(b.dataset.tab==="settings") loadSettings();
 });
@@ -3213,7 +3443,7 @@ $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQ
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
 
 /* atajos de teclado: / busca, 1-9 secciones, Esc cierra */
-const ORDEN_TABS = ["library","queue","review","plan","activity","upcoming","downloads","stats","settings"];
+const ORDEN_TABS = ["library","queue","review","plan","activity","upcoming","downloads","analysis","stats","settings"];
 document.addEventListener("keydown", ev => {
   const t = ev.target || {};
   const escribiendo = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;

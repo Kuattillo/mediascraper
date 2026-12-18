@@ -382,6 +382,7 @@ body{padding-left:var(--w-side)}
 .side-nav button[data-tab="activity"]{--tab:#94a3b8}
 .side-nav button[data-tab="upcoming"]{--tab:#fbbf24}
 .side-nav button[data-tab="downloads"]{--tab:#38bdf8}
+.side-nav button[data-tab="analysis"]{--tab:#a78bfa}
 .side-nav button[data-tab="stats"]{--tab:#34d399}
 .side-nav button[data-tab="settings"]{--tab:#f472b6}
 .side-foot{padding-top:12px;margin-top:6px;border-top:1px solid var(--border-subtle)}
@@ -587,3 +588,25 @@ body{zoom:var(--escala,1)}
 .hq .bar.low i{background:linear-gradient(90deg,#ef4444,#f87171)}
 .hq-err{margin-top:6px;font-size:11.5px;color:var(--peligro);line-height:1.45}
 .hq-sub{margin:14px 0 4px;font-size:11px;color:var(--texto-3);text-transform:uppercase;letter-spacing:.6px}
+
+/* Análisis */
+.sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+@media (max-width:1100px){.sp-grid{grid-template-columns:1fr}}
+.sp-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border-subtle);
+  font-size:12.5px}
+.sp-row:last-child{border-bottom:none}
+.sp-row b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.sp-row .dim{font-size:11px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-size{font-size:11.5px;color:var(--texto-3);flex:none;font-variant-numeric:tabular-nums}
+.dq{padding:9px 0;border-bottom:1px solid var(--border-subtle)}
+.dq-item{font-size:11px;color:var(--texto-3);padding:2px 0;word-break:break-all}
+.hq-link{margin-top:5px;font-size:11.5px}
+.hq-link a{color:var(--primary);text-decoration:none}
+.hq-link a:hover{text-decoration:underline}
+.btnlink{display:inline-flex;align-items:center;padding:7px 12px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--texto);font-size:12.5px;
+  text-decoration:none}
+.btnlink:hover{background:rgba(255,255,255,.09)}
+a.mini{display:inline-flex;align-items:center;padding:4px 9px;border-radius:7px;border:1px solid var(--border);
+  font-size:11.5px;color:var(--texto);text-decoration:none;background:rgba(255,255,255,.04);flex:none}
+a.mini:hover{background:rgba(255,255,255,.1)}

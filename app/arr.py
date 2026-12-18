@@ -316,7 +316,8 @@ def _resumen_cola(inst: dict) -> dict:
             "titulo": r.get("title"), "estado": r.get("trackedDownloadState") or r.get("status"),
             "mensaje": "", "total": 0, "descargado": 0, "resta": 0, "filas": 0,
             "eta": r.get("timeleft"), "kind": inst["kind"], "instancia": inst["nombre"],
-            "rama": rama,
+            "rama": rama, "ref_id": r.get("seriesId") or r.get("movieId"),
+            "enlace": f"{inst['url']}/activity/queue",
         })
         g["filas"] += 1
         tam = r.get("size") or 0
@@ -343,11 +344,39 @@ def _resumen_cola(inst: dict) -> dict:
             "bloqueados": sum(1 for g in grupos.values() if g["estado"] == "bloqueado")}
 
 
+def _slugs(inst: dict) -> dict:
+    """id → slug del título, para enlazar a su ficha en Sonarr/Radarr."""
+    rama = "series" if inst["kind"] == "sonarr" else "movie"
+    return {x.get("id"): x.get("titleSlug") for x in (_get(inst, rama) or []) if x.get("titleSlug")}
+
+
+def reintentar() -> list[dict]:
+    """Pide a cada Radarr/Sonarr que reprocese la cola (reintenta las importaciones)."""
+    salida = []
+    for inst in load(mask=False):
+        hecho = None
+        for nombre in ("ProcessMonitoredDownloads", "RefreshMonitoredDownloads"):
+            estado, _ = _post(inst, "command", {"name": nombre})
+            if estado < 400:
+                hecho = nombre
+                break
+        salida.append({"instancia": inst["nombre"], "ok": bool(hecho), "comando": hecho})
+    return salida
+
+
 def salud() -> dict:
     """Estado de las colas, bloqueos y espacio libre de cada instancia."""
     salida = {"ok": True, "ts": time.time(), "instancias": []}
     for inst in load(mask=False):
         cola = _resumen_cola(inst)
+        try:
+            slugs = _slugs(inst)
+        except Exception:  # noqa: BLE001
+            slugs = {}
+        for g in cola["grupos"]:
+            slug = slugs.get(g.get("ref_id"))
+            if slug:
+                g["enlace"] = f"{inst['url']}/{'series' if inst['kind'] == 'sonarr' else 'movie'}/{slug}"
         carpetas = []
         for c in _get(inst, "rootfolder") or []:
             total = c.get("totalSpace") or 0

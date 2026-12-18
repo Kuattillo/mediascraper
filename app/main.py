@@ -13,10 +13,11 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, config, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
+from . import arr, backup, config, insights, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -276,11 +277,51 @@ def _runner_enrich(job) -> None:
 jobs.register("enrich", _runner_enrich)
 
 
+def _runner_languages(job):
+    job.say("analizando pistas de audio y subtítulos")
+    res = insights.analizar_idiomas(job=job, limite=job.limit or 400)
+    job.say(f"{res['analizados']} ficheros analizados")
+
+
+jobs.register("languages", _runner_languages)
+
+
+def _runner_watch(job):
+    job.say("consultando lo visto en Plex, Jellyfin y Emby")
+    job.set_total(1)
+    res = insights.actualizar_vistas(job=job)
+    job.tick(1, message=f"{res['claves']} títulos vistos · fuentes: {', '.join(res['fuentes']) or '—'}")
+
+
+jobs.register("watch", _runner_watch)
+
+
 def launch(label: str, steps: list[str], body: dict, limit: int | None = None,
            queue: bool = False):
     root_ids, file_ids = _split_scope(body)
     return jobs.start("pipeline", label, steps, {"root_ids": root_ids, "file_ids": file_ids},
                       limit=limit, queue=queue)
+
+
+def _en_ventana(texto: str) -> bool:
+    """¿La hora actual cae dentro de la ventana «HH:MM-HH:MM»? Vacía = siempre."""
+    texto = (texto or "").strip()
+    if not texto:
+        return True
+    try:
+        desde, hasta = texto.split("-")
+        h1, m1 = (int(x) for x in desde.split(":"))
+        h2, m2 = (int(x) for x in hasta.split(":"))
+    except ValueError:
+        return True
+    ahora = time.localtime()
+    minuto = ahora.tm_hour * 60 + ahora.tm_min
+    ini, fin = h1 * 60 + m1, h2 * 60 + m2
+    if ini == fin:
+        return True
+    if ini < fin:
+        return ini <= minuto < fin
+    return minuto >= ini or minuto < fin       # cruza medianoche
 
 
 async def _scheduler():
@@ -292,11 +333,16 @@ async def _scheduler():
             if config.get_setting("auto", "1") == "1":
                 last = float(config.get_setting("last_auto", "0") or 0)
                 running = [j for j in jobs.JOBS.values() if j.status in ("running", "queued")]
-                if time.time() - last >= interval and not running:
+                ventana = config.get_setting("ventana_scan", "")
+                if (time.time() - last >= interval and not running and _en_ventana(ventana)):
                     config.set_setting("last_auto", str(time.time()))
                     await asyncio.to_thread(
                         jobs.start, "pipeline", "escaneo automático",
                         ["scan", "match", "episodes", "artwork", "plan"], {}, 400, True)
+            # copia diaria de la base de datos
+            ultima = float(config.get_setting("last_backup", "0") or 0)
+            if time.time() - ultima >= 86400:
+                await asyncio.to_thread(backup.crear)
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(60)
@@ -387,6 +433,7 @@ def status():
         "ytdlp_cookies": config.get_setting("ytdlp_cookies", ""),
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
         "apprise_url": config.get_setting("apprise_url", ""),
+        "ventana_scan": config.get_setting("ventana_scan", ""),
         "opensubtitles_user": config.get_setting("opensubtitles_user", ""),
         "movie_template": config.get_setting("movie_template", template.DEFAULT_MOVIE),
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
@@ -609,6 +656,16 @@ async def settings(request: Request):
                    "notify_on_scan"):
         if opcion in body:
             config.set_setting(opcion, "1" if body[opcion] else "0")
+    if "ventana_scan" in body:
+        texto = (body.get("ventana_scan") or "").strip()
+        valida = texto == ""
+        if not valida:
+            try:
+                d, h = texto.split("-")
+                valida = all(0 <= int(x) <= 23 for x in (d.split(":")[0], h.split(":")[0]))
+            except (ValueError, IndexError):
+                valida = False
+        config.set_setting("ventana_scan", texto if valida else "")
     for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
                   "opensubtitles_pass"):
         if clave in body:
@@ -1516,6 +1573,79 @@ async def arr_request(request: Request):
              "ok" if resultado.get("ok") else "error",
              json.dumps({**resultado, "seasons": temporadas}, ensure_ascii=False)))
     return resultado
+
+
+@app.get("/api/space")
+def space():
+    """Ocupación por biblioteca y títulos más pesados."""
+    return insights.espacio()
+
+
+@app.get("/api/cleanup")
+def cleanup(meses: int = 12):
+    """Candidatos a limpieza según lo visto en Plex (no borra nada)."""
+    return insights.limpieza(max(1, min(120, meses)))
+
+
+@app.post("/api/cleanup/refresh")
+def cleanup_refresh():
+    """Recalcula en segundo plano lo visto en Plex, Jellyfin y Emby."""
+    return jobs.start("watch", "actualizar lo visto", ["watch"], {}, limit=1, queue=False).as_dict()
+
+
+@app.get("/api/duplicates/disk")
+def duplicates_disk():
+    """Ficheros repetidos por tamaño, con lo que se recuperaría."""
+    return insights.duplicados()
+
+
+@app.get("/api/languages")
+def languages():
+    """Resumen de idiomas analizados hasta ahora."""
+    return insights.idiomas_resumen()
+
+
+@app.post("/api/languages/scan")
+def languages_scan():
+    """Lanza el análisis ffprobe de los ficheros que faltan."""
+    return insights.idiomas()
+
+
+@app.post("/api/arr/retry")
+def arr_retry():
+    """Pide a Radarr/Sonarr que reprocesen la cola (reintento de importación)."""
+    return {"ok": True, "instancias": arr.reintentar()}
+
+
+@app.get("/api/backups")
+def backups_list():
+    return {"ok": True, "items": backup.listar()}
+
+
+@app.post("/api/backups")
+def backups_create():
+    return backup.crear()
+
+
+@app.get("/api/backups/{nombre}")
+def backups_download(nombre: str):
+    ruta = backup.ruta(nombre)
+    if not ruta:
+        return JSONResponse({"error": "no existe"}, status_code=404)
+    return FileResponse(ruta, filename=nombre)
+
+
+@app.get("/api/config/export")
+def config_export():
+    datos = backup.exportar_config()
+    return JSONResponse(datos, headers={
+        "Content-Disposition": 'attachment; filename="mediascraper-config.json"'})
+
+
+@app.post("/api/config/import")
+async def config_import(request: Request):
+    datos = await request.json()
+    return backup.importar_config(datos)
 
 
 @app.get("/api/arr/health")
