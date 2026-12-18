@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 import os
 import time
 
@@ -123,6 +124,82 @@ def fetch_for(payload: dict, video_path: str) -> str | None:
         return None
     base = os.path.splitext(video_path)[0]
     return download(sub, base)
+
+
+def _tiene_sub_es(video_path: str) -> bool:
+    """¿Hay ya un subtítulo en español junto al vídeo (por nombre)?"""
+    carpeta = os.path.dirname(video_path)
+    base = os.path.basename(os.path.splitext(video_path)[0]).lower()
+    marcas = (".es", ".spa", "spanish", "español", "espanol", "castellano", "forzados")
+    try:
+        nombres = os.listdir(carpeta)
+    except OSError:
+        return False
+    for nombre in nombres:
+        low = nombre.lower()
+        if not low.endswith((".srt", ".sub", ".ass", ".ssa", ".vtt")):
+            continue
+        if not low.startswith(base):
+            continue
+        if any(m in low[len(base):] for m in marcas):
+            return True
+    return False
+
+
+def lote_es(job=None, limite: int = 200) -> dict:
+    """Descarga subtítulos en español para los vídeos que no tienen ninguno."""
+    if not key_ok():
+        return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": "falta la clave de OpenSubtitles"}
+    if not login():
+        return {"descargados": 0, "sin": 0, "revisados": 0,
+                "detalle": "OpenSubtitles no acepta el usuario/contraseña"}
+    with config.connect() as conn:
+        filas = conn.execute(
+            "SELECT id, path, season, episode, payload FROM files WHERE kind='video'"
+            " AND media_key IS NOT NULL ORDER BY path").fetchall()
+    # se agrupa por carpeta para hacer un solo listdir por carpeta
+    carpetas: dict[str, list] = {}
+    for r in filas:
+        carpetas.setdefault(os.path.dirname(r["path"]), []).append(r)
+    if job:
+        job.set_total(len(carpetas))
+    descargados = sin = revisados = 0
+    for num, (carpeta, ficheros) in enumerate(carpetas.items()):
+        if job:
+            job.check()
+            if num % 25 == 0:
+                job.say(f"subtítulos es · {num}/{len(carpetas)} carpetas · {descargados} descargados")
+        try:
+            presentes = [n.lower() for n in os.listdir(carpeta)
+                         if n.lower().endswith((".srt", ".sub", ".ass", ".ssa", ".vtt"))]
+        except OSError:
+            continue
+        for r in ficheros:
+            ruta = r["path"]
+            base = os.path.basename(os.path.splitext(ruta)[0]).lower()
+            marcas = (".es", ".spa", "spanish", "español", "espanol", "castellano", "forzados")
+            if any(n.startswith(base) and any(m in n[len(base):] for m in marcas)
+                   for n in presentes):
+                continue                    # ya tiene subtítulo en español
+            revisados += 1
+            try:
+                payload = json.loads(r["payload"] or "{}")
+            except ValueError:
+                payload = {}
+            payload["_season"] = r["season"]
+            payload["_episode"] = r["episode"]
+            nuevo = fetch_for(payload, ruta)
+            if nuevo:
+                descargados += 1
+                nombre = os.path.basename(nuevo).lower()
+                presentes.append(nombre)
+            else:
+                sin += 1
+            if descargados + sin >= limite:
+                return {"descargados": descargados, "sin": sin, "revisados": revisados}
+        if job:
+            job.tick(1)
+    return {"descargados": descargados, "sin": sin, "revisados": revisados}
 
 
 def test_key(api_key: str, user: str = "", pwd: str = "") -> tuple[bool, str]:

@@ -1,5 +1,25 @@
 # Cambios
 
+## 3.16.0 — 2026-12-18
+
+### Novedades
+- **Evolución del espacio**: foto diaria de bytes indexados y espacio libre por biblioteca;
+  gráfica de 90 días en Análisis → Espacio con **crecimiento al día** y **días que quedan** al
+  ritmo actual.
+- **Residuos**: rastreo de las bibliotecas (muestras, descargas a medias, ficheros vacíos,
+  `.nfo` huérfanos y carpetas vacías) con vista previa y **Mover a papelera** (`.trash`, nunca
+  borrado definitivo). En la prueba: 137 restos, 0,41 GB, 96 s.
+- **Subtítulos en español que faltan**: botón que recorre OpenSubtitles para los vídeos sin
+  subtítulo ES junto al fichero (200 por pasada, en segundo plano).
+- **Pedir faltantes a Sonarr en bloque**: desde Análisis, consulta las 319 series incompletas,
+  muestra la lista y lanza `MissingEpisodeSearch` solo en las que Sonarr tiene y les faltan
+  episodios; las que no están en Sonarr se informan.
+- **Búsqueda global (Ctrl+K)**: títulos, personas y ficheros en un cuadro único con salto
+  directo a la ficha.
+- **Informe periódico por Apprise** (cada día, semana o mes): novedades de 7 días, series con
+  episodios pendientes, importaciones bloqueadas y espacio libre más bajo.
+- **Ventana horaria** del barrido automático y **copias de seguridad** diarias (8 últimas).
+
 ## 3.15.0 — 2026-12-18
 
 ### Novedades

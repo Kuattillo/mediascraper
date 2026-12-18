@@ -85,6 +85,20 @@ def register(kind: str, runner) -> None:
     RUNNERS[kind] = runner
 
 
+def enviar_apprise(titulo: str, cuerpo: str, tipo: str = "info") -> bool:
+    """Manda un aviso por el Apprise configurado. Devuelve si lo consiguió."""
+    try:
+        from . import config
+        url = config.get_setting("apprise_url", "")
+        if not url:
+            return False
+        import httpx
+        r = httpx.post(url, json={"title": titulo, "body": cuerpo, "type": tipo}, timeout=8)
+        return r.status_code < 400
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _aviso(job: "Job") -> None:
     """Aviso opcional por Apprise al terminar una tarea larga."""
     try:

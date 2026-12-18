@@ -640,6 +640,28 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <button onclick="loadSpace()">Actualizar</button>
       </div>
       <div id="spBody" class="dim">cargando…</div>
+      <div id="spHist"></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim">Residuos · muestras, descargas a medias, ficheros vacíos, .nfo huérfanos y carpetas vacías. Se mueven a la papelera, no se borran.</span>
+        <span class="spacer"></span>
+        <button onclick="buscarResiduos()">Buscar residuos</button>
+        <button class="danger" id="btnJunkTrash" style="display:none" onclick="mandarResiduos()">Mover a papelera</button>
+      </div>
+      <div id="jkBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="flInfo">Episodios que faltan · series incompletas que están en Sonarr</span>
+        <span class="spacer"></span>
+        <button onclick="verFaltantes()">Ver series incompletas</button>
+        <button class="primary" onclick="pedirFaltantesBulk()"
+                title="Pide a Sonarr la búsqueda de los episodios que faltan en todas las series incompletas">Pedir faltantes a Sonarr</button>
+      </div>
+      <div id="flBody" class="dim">—</div>
     </div>
 
     <div class="panel" style="margin-bottom:14px">
@@ -667,6 +689,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <span class="spacer"></span>
         <button onclick="analizarIdiomas()"
                 title="Analiza con ffprobe los ficheros que aún no se han mirado (400 por pasada)">Analizar 400 ficheros</button>
+        <button onclick="bajarSubsEs()"
+                title="Busca en OpenSubtitles subtítulos en español para los vídeos que no tienen ninguno y los guarda junto al vídeo">Subs ES que faltan</button>
         <button onclick="loadIdiomas()">Actualizar</button>
       </div>
       <div id="lgBody" class="dim">—</div>
@@ -926,6 +950,18 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <input type="time" id="sWinTo" style="width:120px">
           <span class="dim" style="font-size:11px">(p. ej. 02:00 → 07:00)</span>
         </div>
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:14px 0 10px">
+        <label for="sInforme" style="font-size:12px;color:var(--texto-3)">Informe periódico por Apprise</label>
+        <div class="row" style="gap:8px;margin-top:6px;align-items:center">
+          <select id="sInforme">
+            <option value="0">Desactivado</option>
+            <option value="24">Cada día</option>
+            <option value="168">Cada semana</option>
+            <option value="720">Cada mes</option>
+          </select>
+          <button onclick="enviarInforme()" title="Manda el informe ahora por Apprise con la dirección guardada">Enviar informe ahora</button>
+          <span class="dim" style="font-size:11px">novedades, huecos, bloqueos y espacio</span>
+        </div>
       </div>
 
       <div class="card2">
@@ -991,6 +1027,19 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           title="Borra el título: el fichero de contenido y todo lo asociado en su carpeta.">Borrar</button>
   <button class="primary" onclick="applySelection()" data-ren>Renombrar</button>
   <button onclick="clearSel()">Quitar</button>
+</div>
+
+<div class="gsearch" id="gsearch" onclick="if(event.target===this)cerrarBusqueda()">
+  <div class="gsbox">
+    <div class="gshead">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="gsInput" placeholder="Buscar títulos, personas o ficheros…" autocomplete="off"
+             oninput="buscarGlobal(this.value)">
+      <button class="gsclose" onclick="cerrarBusqueda()" title="Cerrar (Esc)">Esc</button>
+    </div>
+    <div id="gsResults" class="gsresults"></div>
+  </div>
 </div>
 
 <div class="zoomview" id="zoomView" onclick="if(event.target===this)cerrarCartel()">
@@ -1114,6 +1163,7 @@ async function loadSpace(){
   caja.innerHTML = `<div class="empty">midiendo…</div>`;
   let d; try{ d = await api("/api/space"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo calcular</div>`; return; }
   $("#spInfo").textContent = `Total indexado: ${fmtBytes(d.total_bytes)} · ${d.bibliotecas.length} bibliotecas`;
+  loadHistorial();
   const filas = d.bibliotecas.map(b => {
     const uso = (b.total && b.libre != null) ? Math.max(0, 100 - b.libre * 100 / b.total) : null;
     const librePct = (b.total && b.libre != null) ? Math.round(b.libre * 100 / b.total) : null;
@@ -1131,6 +1181,150 @@ async function loadSpace(){
       <span class="sp-size">${fmtBytes(t.bytes)}</span></div>`).join("");
   caja.innerHTML = `<div class="sp-grid"><div>${filas}</div>
     <div><h4 class="hq-sub" style="margin-top:0">Títulos más pesados</h4>${tabla}</div></div>`;
+}
+
+function pintarHistorial(d){
+  const caja = $("#spHist"); if(!caja) return;
+  if(!d || !d.serie || d.serie.length < 2){
+    caja.innerHTML = `<p class="dim" style="font-size:11.5px;margin:10px 0 0">
+      Evolución: todavía hay ${d && d.serie ? d.serie.length : 0} foto(s) del espacio; se guarda una al día.</p>`;
+    return;
+  }
+  const vals = d.serie.map(x => x.bytes);
+  const max = Math.max(...vals), min = Math.min(...vals);
+  const W = 560, H = 96, pad = 8;
+  const pts = vals.map((v, i) => [pad + i * (W - 2 * pad) / (vals.length - 1),
+      H - pad - (v - min) / ((max - min) || 1) * (H - 2 * pad)]);
+  const linea = pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+  const area = `${linea} L${W - pad},${H - pad} L${pad},${H - pad} Z`;
+  const crece = d.crecimiento_dia;
+  const texto = crece == null ? "" :
+    `Crecimiento: ${fmtBytes(Math.abs(crece))}/día${crece > 0 ? "" : " (bajando)"}` +
+    (d.dias_restantes != null ? ` · al ritmo actual quedan ~${d.dias_restantes} días` : "");
+  caja.innerHTML = `<div class="hist">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Evolución del espacio">
+        <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--primary)" stop-opacity=".45"/>
+          <stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient></defs>
+        <path d="${area}" fill="url(#hg)"/>
+        <path d="${linea}" fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="hist-foot">
+        <span class="dim">${esc(d.serie[0].dia)}</span>
+        <span class="dim">${esc(texto)}</span>
+        <span class="dim">${esc(d.serie[d.serie.length-1].dia)} · ${fmtBytes(vals[vals.length-1])}</span>
+      </div>
+    </div>`;
+}
+
+async function loadHistorial(){
+  try{ pintarHistorial(await api("/api/space/history?days=90")); }catch(e){}
+}
+
+/* ---------- residuos ---------- */
+async function buscarResiduos(){
+  const r = await post("/api/junk/scan", {});
+  toast(r.id ? "Rastreando residuos… el progreso sale en el lateral" : "No se pudo lanzar", r.id ? "" : "err");
+  pollJobs();
+}
+
+async function loadJunk(){
+  const caja = $("#jkBody"); if(!caja) return;
+  let d; try{ d = await api("/api/junk"); }catch(e){ return; }
+  if(!d.items){ caja.innerHTML = `<span class="dim" style="font-size:12px">${esc(d.detalle||"—")}</span>`; return; }
+  window.__jk = d;
+  if(!d.items.length){ caja.innerHTML = `<div class="empty">Sin residuos: la biblioteca está limpia.</div>`;
+    $("#btnJunkTrash").style.display = "none"; return; }
+  $("#btnJunkTrash").style.display = "";
+  const motivos = Object.entries(d.por_motivo || {}).map(([k,v]) => `${v} ${k}`).join(" · ");
+  caja.innerHTML = `<p class="dim" style="margin:0 0 8px;font-size:12px">
+      ${d.total} resto(s) · ${fmtBytes(d.bytes)} · ${esc(motivos)}</p>`
+    + d.items.slice(0, 120).map(x => `<div class="sp-row">
+        <b class="mono" style="font-weight:500">${esc(x.path.split("/").pop())}</b>
+        <span class="dim">${esc(x.path)}</span>
+        <span class="sp-size">${x.bytes ? fmtBytes(x.bytes) : "0 B"} · ${esc(x.motivo)}</span></div>`).join("");
+}
+
+async function mandarResiduos(){
+  const d = window.__jk; if(!d) return;
+  const ok = await modalAsk("Mover residuos a la papelera",
+    `Se moverán <b>${d.total}</b> resto(s) (${fmtBytes(d.bytes)}) a la papelera <code>.trash</code> de cada biblioteca. No se borran de forma definitiva. ¿Continuar?`,
+    [{text:"Mover", cls:"danger", value:"si"}, {text:"Cancelar", value:"no"}]);
+  if(ok !== "si") return;
+  const r = await post("/api/junk/trash", {paths: (d.items||[]).map(x => x.path)});
+  toast(r.ok ? `${r.movidos} resto(s) a la papelera` : "No se pudo mover", r.ok ? "" : "err");
+  loadJunk();
+}
+
+/* ---------- faltantes en bloque ---------- */
+async function verFaltantes(){
+  const caja = $("#flBody");
+  caja.innerHTML = `<div class="empty">calculando…</div>`;
+  let d; try{ d = await api("/api/faltantes/pending"); }catch(e){ caja.innerHTML = `<div class="empty">No se pudo consultar</div>`; return; }
+  $("#flInfo").textContent = `${d.total} serie(s) con episodios pendientes`;
+  if(!d.total){ caja.innerHTML = `<div class="empty">Ninguna serie incompleta.</div>`; return; }
+  caja.innerHTML = d.items.slice(0, 100).map(x => `<div class="sp-row">
+      <b>${esc(x.title||"?")}${x.year?` <span class="dim">(${x.year})</span>`:""}</b>
+      <span class="dim">${x.tengo}/${x.esperados} · faltan ${x.faltan}</span>
+      <span class="sp-size">${x.ids.tvdb ? "TVDB "+x.ids.tvdb : "TMDB "+(x.ids.tmdb||"")}</span></div>`).join("");
+}
+
+async function pedirFaltantesBulk(){
+  let d; try{ d = await api("/api/faltantes/pending"); }catch(e){ return; }
+  if(!d.total){ toast("No hay series incompletas"); return; }
+  const ok = await modalAsk("Pedir faltantes a Sonarr",
+    `Se consultarán <b>${d.total}</b> serie(s) incompletas. En las que Sonarr tenga y les falten episodios se lanzará la búsqueda; las que no estén allí se informan y no se tocan.<br><br>¿Continuar?`,
+    [{text:"Lanzar", cls:"primary", value:"si"}, {text:"Cancelar", value:"no"}]);
+  if(ok !== "si") return;
+  const r = await post("/api/faltantes/bulk", {});
+  toast(r.id ? "Consultando Sonarr… el progreso sale en el lateral" : "No se pudo lanzar", r.id ? "" : "err");
+  pollJobs();
+}
+
+async function bajarSubsEs(){
+  const ok = await modalAsk("Subtítulos en español",
+    "Se buscarán en OpenSubtitles subtítulos en español para los vídeos que no tengan ninguno junto a ellos (200 descargas por pasada). ¿Continuar?",
+    [{text:"Buscar", cls:"primary", value:"si"}, {text:"Cancelar", value:"no"}]);
+  if(ok !== "si") return;
+  const r = await post("/api/subtitles/es", {limit: 200});
+  toast(r.id ? "Buscando subtítulos… el progreso sale en el lateral" : "No se pudo lanzar", r.id ? "" : "err");
+  pollJobs();
+}
+
+async function enviarInforme(){
+  const r = await post("/api/report/send", {});
+  toast(r.ok ? "Informe enviado por Apprise" : (r.detalle || "No se pudo enviar"), r.ok ? "" : "err");
+}
+
+/* ---------- búsqueda global ---------- */
+function abrirBusqueda(){
+  $("#gsearch").classList.add("on");
+  const inp = $("#gsInput"); inp.value = ""; $("#gsResults").innerHTML = "";
+  setTimeout(()=>inp.focus(), 30);
+}
+function cerrarBusqueda(){ $("#gsearch").classList.remove("on"); }
+
+let GS_T = null;
+function buscarGlobal(texto){
+  clearTimeout(GS_T);
+  if((texto||"").trim().length < 2){ $("#gsResults").innerHTML = ""; return; }
+  GS_T = setTimeout(async () => {
+    let d; try{ d = await api("/api/search?q=" + encodeURIComponent(texto)); }catch(e){ return; }
+    const bloques = [];
+    if(d.titulos && d.titulos.length){
+      bloques.push(`<div class="gshead2">Títulos</div>` + d.titulos.map(t => `<div class="gsitem" onclick="cerrarBusqueda();openSheet(${t.file_id})">
+        <b>${esc(t.title||"?")}</b><span class="dim">${t.year||""} · ${esc(t.biblioteca||"")}</span></div>`).join(""));
+    }
+    if(d.personas && d.personas.length){
+      bloques.push(`<div class="gshead2">Personas</div>` + d.personas.map(p => `<div class="gsitem" onclick="cerrarBusqueda();${p.id?`openPerson(${p.id}, '${esc(p.name).replace(/'/g,"")}')`:""}">
+        <b>${esc(p.name)}</b></div>`).join(""));
+    }
+    if(d.ficheros && d.ficheros.length){
+      bloques.push(`<div class="gshead2">Ficheros</div>` + d.ficheros.map(f => `<div class="gsitem" onclick="cerrarBusqueda();openSheet(${f.id})">
+        <b class="mono" style="font-weight:500;font-size:12px">${esc(f.name)}</b></div>`).join(""));
+    }
+    $("#gsResults").innerHTML = bloques.length ? bloques.join("") : `<div class="empty">Nada coincide con «${esc(texto)}»</div>`;
+  }, 220);
 }
 
 async function loadCleanup(){
@@ -2983,6 +3177,7 @@ async function loadSettings(){
   const ventana = (s.ventana_scan || "").split("-");
   if($("#sWinFrom")) $("#sWinFrom").value = ventana[0] || "";
   if($("#sWinTo")) $("#sWinTo").value = ventana[1] || "";
+  if($("#sInforme")) $("#sInforme").value = String(s.informe_cada_h || 0);
   loadBackups();
   $("#sThemes").checked = s.themes !== false;
   $("#sTips").checked = s.tooltips !== false;
@@ -3070,6 +3265,7 @@ $("#btnSave").onclick = async ()=>{
   body.apprise_url = $("#sApprise").value.trim();
   const wf = ($("#sWinFrom")||{}).value || "", wt = ($("#sWinTo")||{}).value || "";
   body.ventana_scan = (wf && wt) ? `${wf}-${wt}` : "";
+  body.informe_cada_h = parseInt(($("#sInforme")||{}).value || "0", 10) || 0;
   body.opensubtitles_user = $("#sOsUser").value.trim();
   if($("#sOsPass").value) body.opensubtitles_pass = $("#sOsPass").value;
   const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",opensubtitles:"#sOs"};
@@ -3431,7 +3627,7 @@ $$(".side-nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.tab==="activity") loadOps();
   if(b.dataset.tab==="upcoming") loadUpcoming();
   if(b.dataset.tab==="downloads") loadDownloads();
-  if(b.dataset.tab==="analysis"){ loadSpace(); loadIdiomas(); }
+  if(b.dataset.tab==="analysis"){ loadSpace(); loadIdiomas(); loadJunk(); }
   if(b.dataset.tab==="stats"){ fillStatsLibraries(); loadStats(); }
   if(b.dataset.tab==="settings") loadSettings();
 });
@@ -3448,11 +3644,16 @@ document.addEventListener("keydown", ev => {
   const t = ev.target || {};
   const escribiendo = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
   if(ev.key === "Escape"){
+    if($("#gsearch") && $("#gsearch").classList.contains("on")){ cerrarBusqueda(); return; }
     if($("#zoomView") && $("#zoomView").classList.contains("on")) cerrarCartel();
     else if($("#modal") && $("#modal").classList.contains("show")) $("#modal").classList.remove("show");
     else if($("#sheet") && $("#sheet").classList.contains("on")) closeSheet();
     return;
   }
+  if((ev.ctrlKey || ev.metaKey) && (ev.key === "k" || ev.key === "K")){
+    ev.preventDefault(); abrirBusqueda(); return;
+  }
+  if(ev.key === "Escape" && $("#gsearch").classList.contains("on")){ cerrarBusqueda(); return; }
   if(escribiendo || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if(ev.key === "/"){
     ev.preventDefault();

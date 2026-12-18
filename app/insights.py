@@ -30,7 +30,8 @@ def espacio() -> dict:
             " GROUP BY media_key ORDER BY bytes DESC LIMIT 25").fetchall()
 
     def tipo_de(media_key: str) -> str:
-        return (media_key or "").split("|", 1)[0] or "?"
+        # media_key tiene la forma «series:tmdb-123» o «movie:tmdb-456»
+        return (media_key or "").split(":", 1)[0] or "?"
 
     bibliotecas = []
     for r in filas:
@@ -217,7 +218,7 @@ def limpieza(meses: int = 12) -> dict:
     candidatos = []
     for r in filas:
         mk = r["media_key"]
-        tipo = (mk or "").split("|", 1)[0]
+        tipo = (mk or "").split(":", 1)[0]
         try:
             ids = (_j.loads(r["payload"] or "{}").get("ids") or {})
         except ValueError:

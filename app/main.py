@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, backup, config, insights, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
+from . import arr, backup, config, insights, insights2, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -295,6 +295,80 @@ def _runner_watch(job):
 
 jobs.register("watch", _runner_watch)
 
+_JUNK: dict = {"data": None}
+
+
+def _runner_junk(job):
+    job.say("rastreando residuos en las bibliotecas")
+    res = insights2.residuos(job=job)
+    _JUNK["data"] = res
+    job.say(f"{res['total']} restos · {round(res['bytes'] / 1e9, 2)} GB")
+
+
+def _runner_subs(job):
+    job.say("buscando subtítulos en español")
+    res = subtitles.lote_es(job=job, limite=job.limit or 200)
+    job.say(f"{res['descargados']} descargados · {res['sin']} sin encontrar ·"
+            f" {res['revisados']} revisados")
+    if res.get("detalle"):
+        job.say(res["detalle"])
+
+
+def _runner_faltantes(job):
+    filas = insights2.pendientes_sonarr()
+    elegidas = job.scope.get("file_ids")
+    if elegidas:
+        filas = [f for f in filas if f["file_id"] in elegidas]
+    job.set_total(len(filas))
+    lanzadas = vacias = fuera = 0
+    for f in filas:
+        job.check()
+        r = _pedir_faltantes(f["ids"].get("tvdb"), f["ids"].get("tmdb"))
+        if r.get("ok") and r.get("faltan"):
+            lanzadas += 1
+        elif r.get("falta_alta"):
+            fuera += 1
+        else:
+            vacias += 1
+        job.tick(1, message=f"faltantes · {lanzadas} lanzadas · {vacias} sin pendientes · {fuera} fuera de Sonarr")
+    job.say(f"{lanzadas} series buscando faltantes · {vacias} sin pendientes · {fuera} fuera de Sonarr")
+
+
+jobs.register("junk", _runner_junk)
+jobs.register("subs_es", _runner_subs)
+jobs.register("faltantes_bulk", _runner_faltantes)
+
+
+def _informe_texto() -> str:
+    """Resumen para el aviso periódico: novedades, bloqueos, huecos y espacio."""
+    ahora = time.time()
+    with config.connect() as conn:
+        nuevos = conn.execute("SELECT COUNT(*) AS n FROM files WHERE first_seen >= ?",
+                              (ahora - 7 * 86400,)).fetchone()["n"]
+    huecos = len(insights2.pendientes_sonarr())
+    try:
+        salud = arr.salud()
+        bloqueados = sum(i.get("bloqueados", 0) for i in salud.get("instancias", []))
+        menores = []
+        for i in salud.get("instancias", []):
+            for c in i.get("carpetas", []):
+                if c.get("pct") is not None:
+                    menores.append((c["pct"], f"{i['nombre']} · {c['path']}"))
+        menores.sort()
+        espacio = f"{menores[0][0]}% en {menores[0][1]}" if menores else "sin datos"
+    except Exception:  # noqa: BLE001
+        bloqueados, espacio = 0, "sin datos"
+    return (f"Novedades (7 días): {nuevos} ficheros nuevos\n"
+            f"Series con episodios pendientes: {huecos}\n"
+            f"Importaciones bloqueadas: {bloqueados}\n"
+            f"Espacio libre más bajo: {espacio}")
+
+
+def _enviar_informe() -> dict:
+    texto = _informe_texto()
+    ok = jobs.enviar_apprise(f"MediaScraper · informe {config.version()}", texto)
+    return {"ok": ok, "texto": texto, "detalle": "" if ok else "Falta la URL de Apprise o falló el envío"}
+
 
 def launch(label: str, steps: list[str], body: dict, limit: int | None = None,
            queue: bool = False):
@@ -343,6 +417,16 @@ async def _scheduler():
             ultima = float(config.get_setting("last_backup", "0") or 0)
             if time.time() - ultima >= 86400:
                 await asyncio.to_thread(backup.crear)
+            # foto diaria del espacio para la gráfica de evolución
+            if time.time() - float(config.get_setting("last_snapshot", "0") or 0) >= 86400:
+                await asyncio.to_thread(insights2.snapshot_espacio)
+            # informe periódico por Apprise
+            cada = int(config.get_setting("informe_cada_h", "0") or 0)
+            if cada > 0:
+                desde = float(config.get_setting("last_report", "0") or 0)
+                if time.time() - desde >= cada * 3600:
+                    config.set_setting("last_report", str(time.time()))
+                    await asyncio.to_thread(_enviar_informe)
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(60)
@@ -434,6 +518,7 @@ def status():
         "exclude_patterns": config.get_setting("exclude_patterns", ""),
         "apprise_url": config.get_setting("apprise_url", ""),
         "ventana_scan": config.get_setting("ventana_scan", ""),
+        "informe_cada_h": int(config.get_setting("informe_cada_h", "0") or 0),
         "opensubtitles_user": config.get_setting("opensubtitles_user", ""),
         "movie_template": config.get_setting("movie_template", template.DEFAULT_MOVIE),
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
@@ -666,6 +751,11 @@ async def settings(request: Request):
             except (ValueError, IndexError):
                 valida = False
         config.set_setting("ventana_scan", texto if valida else "")
+    if "informe_cada_h" in body:
+        try:
+            config.set_setting("informe_cada_h", str(max(0, min(720, int(body["informe_cada_h"])))))
+        except (TypeError, ValueError):
+            pass
     for clave in ("exclude_patterns", "apprise_url", "opensubtitles_user",
                   "opensubtitles_pass"):
         if clave in body:
@@ -1581,6 +1671,72 @@ def space():
     return insights.espacio()
 
 
+@app.get("/api/space/history")
+def space_history(days: int = 90):
+    """Evolución del espacio y estimación de días restantes."""
+    return insights2.evolucion(max(2, min(365, days)))
+
+
+@app.post("/api/space/snapshot")
+def space_snapshot():
+    return insights2.snapshot_espacio()
+
+
+@app.get("/api/junk")
+def junk_list():
+    """Último resultado del rastreo de residuos."""
+    if not _JUNK["data"]:
+        return {"ok": False, "calculando": True, "detalle": "Pulsa «Buscar residuos»"}
+    return _JUNK["data"]
+
+
+@app.post("/api/junk/scan")
+def junk_scan():
+    _JUNK["data"] = None
+    return jobs.start("junk", "buscar residuos", ["junk"], {}, limit=5000, queue=False).as_dict()
+
+
+@app.post("/api/junk/trash")
+async def junk_trash(request: Request):
+    body = await request.json()
+    return insights2.mover_residuos(body.get("paths") or [])
+
+
+@app.get("/api/search")
+def global_search(q: str = ""):
+    """Búsqueda global: títulos, personas y ficheros."""
+    return insights2.buscar(q)
+
+
+@app.get("/api/faltantes/pending")
+def faltantes_pending():
+    """Series con episodios pendientes, para pedirlas en bloque a Sonarr."""
+    filas = insights2.pendientes_sonarr()
+    return {"ok": True, "total": len(filas), "items": filas}
+
+
+@app.post("/api/faltantes/bulk")
+async def faltantes_bulk(request: Request):
+    body = await request.json()
+    ids = [int(x) for x in (body.get("file_ids") or [])] or None
+    n = len(ids) if ids else len(insights2.pendientes_sonarr())
+    return jobs.start("faltantes_bulk", f"faltantes a Sonarr ({n})", ["faltantes"],
+                      {"file_ids": ids}, limit=0, queue=False).as_dict()
+
+
+@app.post("/api/subtitles/es")
+async def subs_es(request: Request):
+    body = await request.json()
+    limite = max(1, min(2000, int(body.get("limit") or 200)))
+    return jobs.start("subs_es", f"subtítulos en español ({limite})", ["subs_es"], {},
+                      limit=limite, queue=False).as_dict()
+
+
+@app.post("/api/report/send")
+def report_send():
+    return _enviar_informe()
+
+
 @app.get("/api/cleanup")
 def cleanup(meses: int = 12):
     """Candidatos a limpieza según lo visto en Plex (no borra nada)."""
@@ -1658,6 +1814,16 @@ def arr_health():
 def upcoming(days: int = 14):
     """Estrenos de los próximos días (calendario de Sonarr y Radarr)."""
     return arr.calendario(max(1, min(60, days)))
+
+
+def _pedir_faltantes(tvdb, tmdb) -> dict:
+    """Prueba las instancias de Sonarr hasta dar con la serie y lanza la búsqueda."""
+    for inst in [x for x in arr.load(mask=False) if x["kind"] == "sonarr"]:
+        resultado = arr.faltantes(inst, tvdb, tmdb)
+        resultado["instancia"] = inst.get("nombre")
+        if resultado.get("ok") or not resultado.get("falta_alta"):
+            return resultado
+    return {"ok": False, "detalle": "La serie no está en Sonarr", "falta_alta": True}
 
 
 @app.post("/api/arr/missing")

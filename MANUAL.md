@@ -482,6 +482,20 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
+## 20 bis. Evolución, residuos, subtítulos y faltantes en bloque
+
+- **Evolución del espacio**: cada día se guarda una foto; la gráfica muestra los últimos 90 días,
+  el crecimiento diario y los días que quedan al ritmo actual.
+- **Residuos**: *Buscar residuos* (tarda ~1,5 min) lista muestras, descargas a medias, ficheros
+  de 0 bytes, `.nfo` huérfanos y carpetas vacías; *Mover a papelera* los lleva a `.trash`.
+- **Subs ES que faltan**: en la tarjeta de Idiomas; busca en OpenSubtitles (necesita clave,
+  usuario y contraseña) subtítulos en español para los vídeos que no tienen ninguno.
+- **Faltantes en bloque**: *Ver series incompletas* y *Pedir faltantes a Sonarr*.
+- **Búsqueda global**: `Ctrl+K` (o `⌘K`) abre el cuadro de búsqueda de títulos, personas y
+  ficheros.
+- **Informe periódico**: Ajustes → Barrido automático → «Informe periódico por Apprise»
+  (desactivado, cada día, cada semana o cada mes).
+
 ## 20 ter. Análisis: espacio, limpieza, duplicados e idiomas
 
 **Espacio**: cuánto ocupa cada biblioteca en la base de datos y cuánto queda libre en su
