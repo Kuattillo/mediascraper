@@ -216,6 +216,8 @@ def check_health(root_ids: list[int] | None = None, job=None) -> dict:
         duracion = float((datos.get("format") or {}).get("duration") or 0)
         if "video" not in streams:
             problemas.append({"id": r["id"], "path": r["path"], "motivo": "sin vídeo"})
+        elif "audio" not in streams:
+            problemas.append({"id": r["id"], "path": r["path"], "motivo": "sin audio"})
         elif duracion < 60:
             problemas.append({"id": r["id"], "path": r["path"],
                               "motivo": f"duración {int(duracion)} s"})

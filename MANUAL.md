@@ -482,6 +482,25 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
+## 20 quater. Disco, calidad, sagas, bloqueados y servidores
+
+- **Guarda de espacio** (Ajustes → Disco y descargas): pausa qBittorrent si un disco baja del
+  umbral y lo reanuda al recuperarse. La URL de qBittorrent se deduce de Radarr/Sonarr si se deja
+  vacía. *Comprobar ahora* lo evalua sin esperar al planificador.
+- **Aviso de disco**: por Apprise una vez al día si un disco supera el % ocupado indicado.
+- **Descargas atoradas**: las descargas que llevan N minutos sin progresar aparecen en Descargas
+  y se avisan una sola vez; se comprueba cada 5 minutos.
+- **Importaciones bloqueadas**: en Descargas, los bloqueos con su motivo, el título y episodios
+  que les corresponden y botones para lanzar un ManualImport.
+- **Sagas** (Análisis): *Buscar sagas* guarda las colecciones de TMDB; *Ver sagas incompletas*
+  lista las que tienen entregas sin tener y las pide a Radarr.
+- **Calidad** (Análisis): *Ver calidad* da el reparto de resoluciones y las películas mejorables.
+- **Disco frente a Plex/Jellyfin**: *Comparar* y *Ver resultado*.
+- **Nota y vistas**: filtro de nota junto a las carátulas; *Guardar vista* guarda los filtros
+  con nombre en la barra de vistas.
+- **Restaurar copia** en Ajustes → Copias de seguridad (antes guarda una del estado actual) y
+  purgado de la papelera a los N días (0 = nunca).
+
 ## 20 bis. Evolución, residuos, subtítulos y faltantes en bloque
 
 - **Evolución del espacio**: cada día se guarda una foto; la gráfica muestra los últimos 90 días,

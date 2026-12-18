@@ -1,5 +1,36 @@
 # Cambios
 
+## 3.17.0 — 2026-12-18
+
+### Novedades
+- **Guarda de espacio**: si un disco baja del umbral configurado, pausa todas las descargas en
+  qBittorrent y avisa por Apprise; las reanuda cuando el espacio se recupera. La dirección de
+  qBittorrent se toma de Ajustes o, si no está, del cliente de descarga de Radarr/Sonarr.
+  Ajustes → *Disco y descargas* (umbral de pausa y de reanudación, aviso de disco ocupado,
+  minutos para considerar una descarga atorada, botón «Comprobar ahora»).
+- **Importaciones bloqueadas**: en Descargas, lista de las bloqueadas con el título que les
+  corresponde (por nombre, por claves de MediaScraper o buscando en TMDB) y sus episodios;
+  **Revisar bloqueados** y **Arreglar seleccionados** mandan a Sonarr/Radarr un `ManualImport`
+  con el título y episodios correctos.
+- **Sagas incompletas** (Análisis): consulta las colecciones de TMDB de las películas de la
+  biblioteca y lista las que tienen entregas sin tener, con botón para pedirlas a Radarr.
+- **Calidad** (Análisis): resolución por título según el nombre; cuenta los títulos en 1080p,
+  720p, 480p, 2160p y los que no lo indican; los de 480p/720p salen en la lista y las películas
+  se pueden pedir como mejora a Radarr.
+- **Disco frente a Plex/Jellyfin** (Análisis): compara los ficheros de disco con los indexados
+  por cada servidor y lista los que el servidor no ha visto.
+- **Nota de TMDB** junto a cada carátula y filtro de biblioteca por nota (≥7, ≥6, ≥5, <5).
+- **Vistas guardadas** en la biblioteca: guarda filtros y nota con un nombre y se aplican con un
+  clic.
+- **Descargas atoradas** (Descargas): detecta descargas sin progreso en N minutos y avisa por
+  Apprise una sola vez.
+- **Purgado de la papelera** a los N días (desactivado por defecto) y **restaurar una copia de
+  seguridad** desde la interfaz, con copia del estado actual antes de pisar.
+- Salidas de audio: el análisis de سلامت marca **sin audio** además de «sin vídeo».
+- `.plexmatch` se escribe junto al NFO de cada título (si no existe), para que Plex case la
+  carpeta con el título correcto sin renombrar nada.
+- El botón Guardar de *Claves de API* hacía nada (el id estaba duplicado); ahora guarda igual que el otro.
+
 ## 3.16.1 — 2026-12-18
 
 ### Correcciones

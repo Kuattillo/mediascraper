@@ -313,6 +313,7 @@ def _resumen_cola(inst: dict) -> dict:
     for r in datos.get("records") or []:
         clave = r.get("downloadId") or f"id{r.get('id')}"
         g = grupos.setdefault(clave, {
+            "clave": clave,
             "titulo": r.get("title"), "estado": r.get("trackedDownloadState") or r.get("status"),
             "mensaje": "", "total": 0, "descargado": 0, "resta": 0, "filas": 0,
             "eta": r.get("timeleft"), "kind": inst["kind"], "instancia": inst["nombre"],

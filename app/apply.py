@@ -337,6 +337,25 @@ def _titulo_ep(payload: dict, nombre: str, episodio) -> str:
     return _match.episode_title_of(payload, nombre, episodio)
 
 
+def _escribir_plexmatch(carpeta: str, payload: dict) -> None:
+    """`.plexmatch` orienta a Plex sin renombrar nada; solo se crea si no existe."""
+    destino = os.path.join(carpeta, ".plexmatch")
+    if os.path.exists(destino):
+        return
+    ids = payload.get("ids") or {}
+    lineas = [f"Title: {payload.get('title') or ''}".rstrip()]
+    if payload.get("year"):
+        lineas.append(f"Year: {payload['year']}")
+    for etiqueta, clave in (("TvdbId", "tvdb"), ("ImdbId", "imdb"), ("TmdbId", "tmdb")):
+        if ids.get(clave):
+            lineas.append(f"{etiqueta}: {ids[clave]}")
+    try:
+        with open(destino, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lineas) + "\n")
+    except OSError:
+        pass
+
+
 def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool) -> None:
     dirpath = os.path.dirname(dst)
     kind = payload.get("kind") or ("music" if row["kind"] == "music" else "movie")
@@ -351,6 +370,7 @@ def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool
     if kind in ("series", "anime"):
         show_dir = os.path.dirname(dirpath) if parse.is_season_folder(os.path.basename(dirpath)) else dirpath
         _write(os.path.join(show_dir, "tvshow.nfo"), tvshow_nfo(payload))
+        _escribir_plexmatch(show_dir, payload)
         write_artwork(show_dir, payload, force_artwork)
         try:
             from . import theme as theme_mod
@@ -366,6 +386,7 @@ def _write_metadata(dst: str, payload: dict, row, lib: dict, force_artwork: bool
         return
 
     _write(os.path.join(dirpath, "movie.nfo"), movie_nfo(payload))
+    _escribir_plexmatch(dirpath, payload)
     write_artwork(dirpath, payload, force_artwork)
     try:
         from . import theme as theme_mod

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, backup, config, insights, insights2, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
+from . import arr, backup, config, extras, insights, insights2, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -334,9 +334,32 @@ def _runner_faltantes(job):
     job.say(f"{lanzadas} series buscando faltantes · {vacias} sin pendientes · {fuera} fuera de Sonarr")
 
 
+def _runner_sagas(job):
+    job.say("consultando las colecciones en TMDB")
+    res = extras.sagas(job=job)
+    if res.get("ok"):
+        job.say(f"{res['colecciones']} colecciones guardadas de {res['nombres']} nombres")
+    else:
+        job.say(res.get("detalle") or "sin resultados")
+
+
+def _runner_servers_missing(job):
+    job.say("comparando el disco con los servidores")
+    res = extras.faltan_en_servidor(job=job)
+    for srv in res.get("servidores") or []:
+        if srv.get("error"):
+            job.say(f"{srv['nombre']}: {srv['error']}")
+        else:
+            job.say(f"{srv['nombre']}: {srv['faltan']} sin indexar de {srv['indexados']}")
+    if not res.get("servidores"):
+        job.say("no hay servidores Plex/Jellyfin configurados")
+
+
 jobs.register("junk", _runner_junk)
 jobs.register("subs_es", _runner_subs)
 jobs.register("faltantes_bulk", _runner_faltantes)
+jobs.register("sagas", _runner_sagas)
+jobs.register("servers_missing", _runner_servers_missing)
 
 
 def _informe_texto() -> str:
@@ -427,6 +450,21 @@ async def _scheduler():
                 if time.time() - desde >= cada * 3600:
                     config.set_setting("last_report", str(time.time()))
                     await asyncio.to_thread(_enviar_informe)
+            # guarda de espacio, aviso de disco, atoradas y papelera caducada
+            if time.time() - float(config.get_setting("last_guard", "0") or 0) >= 300:
+                config.set_setting("last_guard", str(time.time()))
+                await asyncio.to_thread(extras.guarda_espacio)
+            if time.time() - float(config.get_setting("last_disk", "0") or 0) >= 3600:
+                config.set_setting("last_disk", str(time.time()))
+                await asyncio.to_thread(extras.aviso_disco)
+            if time.time() - float(config.get_setting("last_stall", "0") or 0) >= 300:
+                config.set_setting("last_stall", str(time.time()))
+                if arr.load(mask=True):
+                    await asyncio.to_thread(extras.atoradas)
+            if time.time() - float(config.get_setting("last_trash", "0") or 0) >= 86400:
+                config.set_setting("last_trash", str(time.time()))
+                await asyncio.to_thread(extras.purgar_papelera,
+                                        int(float(config.get_setting("trash_keep_days", "0") or 0)))
         except Exception:  # noqa: BLE001
             pass
         await asyncio.sleep(60)
@@ -524,6 +562,15 @@ def status():
         "episode_template": config.get_setting("episode_template", template.DEFAULT_EPISODE),
         "interval": int(config.get_setting("interval", str(config.SCAN_INTERVAL))),
         "auto": config.get_setting("auto", "1") == "1",
+        "guard_enabled": config.get_setting("guard_enabled", "0") == "1",
+        "guard_pct": float(config.get_setting("guard_pct", "3") or 3),
+        "guard_resume_pct": float(config.get_setting("guard_resume_pct", "6") or 6),
+        "disk_alert_pct": float(config.get_setting("disk_alert_pct", "0") or 0),
+        "stall_min": float(config.get_setting("stall_min", "30") or 30),
+        "trash_keep_days": int(float(config.get_setting("trash_keep_days", "0") or 0)),
+        "qb_url": config.get_setting("qb_url", ""),
+        "qb_user": config.get_setting("qb_user", ""),
+        "qb_configurado": bool(config.get_setting("qb_url", "")),
         "libraries": _librerias_con_titulos(),
         "duplicados": _duplicados_resumen(),
         "version": config.version(),
@@ -764,6 +811,23 @@ async def settings(request: Request):
         config.set_setting("ytdlp_cookies", (body.get("ytdlp_cookies") or "").strip())
     if "trailers" in body:
         config.set_setting("trailers", "1" if body["trailers"] else "0")
+    for opcion in ("guard_enabled",):
+        if opcion in body:
+            config.set_setting(opcion, "1" if body[opcion] else "0")
+    for clave, minimo, maximo in (("guard_pct", 0.1, 50), ("guard_resume_pct", 0.5, 80),
+                                  ("disk_alert_pct", 0, 99), ("stall_min", 5, 1440),
+                                  ("trash_keep_days", 0, 365)):
+        if clave in body:
+            try:
+                valor = max(minimo, min(maximo, float(body[clave])))
+                if clave in ("stall_min", "trash_keep_days"):
+                    valor = int(valor)
+                config.set_setting(clave, str(valor))
+            except (TypeError, ValueError):
+                pass
+    for clave in ("qb_url", "qb_user", "qb_pass"):
+        if clave in body:
+            config.set_setting(clave, (body.get(clave) or "").strip())
     return {"ok": True, "checks": checks}
 
 
@@ -1211,7 +1275,8 @@ def first_letter(sort_key: str) -> str:
 
 @app.get("/api/library")
 def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
-            limit: int = 60, lib: int = 0, audience: str = "", letter: str = ""):
+            limit: int = 60, lib: int = 0, audience: str = "", letter: str = "",
+            voto_min: float = 0, voto_max: float = 0):
     where = ["payload IS NOT NULL", "status NOT IN ('new','ignored','missing','unmatched','error')"]
     params: list = []
     if lib:
@@ -1307,6 +1372,7 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             "has_poster": bool(local),
             "media_key": row["media_key"],
             "ids": payload.get("ids") or {},
+            "rating": payload.get("rating"),
             "library": (libs.get(row["root_id"]) or {}).get("label", ""),
             "library_id": row["root_id"],
             "audience": (libs.get(row["root_id"]) or {}).get("audience", "adult"),
@@ -1351,6 +1417,10 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
     if letter:
         want = letter.upper()
         items = [i for i in items if i["letter"] == want]
+    if voto_min:
+        items = [i for i in items if (i.get("rating") or 0) >= voto_min]
+    if voto_max:
+        items = [i for i in items if i.get("rating") is not None and i["rating"] <= voto_max]
 
     total = len(items)
     page = items[offset:offset + limit]
@@ -2640,3 +2710,92 @@ def episode_detail(file_id: int):
         return JSONResponse({"error": "no existe"}, status_code=404)
     datos["imagenes"] = [f"/api/thumb?path={quote(p, safe='')}" for p in datos["imagenes"]]
     return datos
+
+
+# ---------------------------------------------------------------- extras 3.17
+@app.get("/api/space/guard")
+def space_guard_get():
+    return {"ok": True, "activo": config.get_setting("guard_enabled", "0") == "1",
+            "pausado": config.get_setting("guard_paused", "0") == "1",
+            "umbral": float(config.get_setting("guard_pct", "3") or 3),
+            "reanudar": float(config.get_setting("guard_resume_pct", "6") or 6),
+            "qb": extras.qb_configurado(), "usos": extras.usos()}
+
+
+@app.post("/api/space/guard")
+def space_guard_run():
+    return extras.guarda_espacio()
+
+
+@app.get("/api/arr/stalled")
+def arr_stalled():
+    return extras.atoradas(alertar=False)
+
+
+@app.post("/api/arr/stalled/refresh")
+def arr_stalled_refresh():
+    return extras.atoradas(alertar=True)
+
+
+@app.get("/api/quality")
+def quality():
+    return extras.calidad()
+
+
+@app.post("/api/quality/upgrade")
+async def quality_upgrade(request: Request):
+    body = await request.json()
+    claves = [str(x) for x in (body.get("claves") or [])]
+    return extras.pedir_mejora(claves, body.get("instancia") or "instancia")
+
+
+@app.get("/api/sagas")
+def sagas_resumen():
+    return extras.sagas_resumen()
+
+
+@app.post("/api/sagas/scan")
+async def sagas_scan():
+    job = jobs.start("sagas", "sagas y colecciones", ["sagas"], {}, queue=False)
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.post("/api/sagas/request")
+async def sagas_request(request: Request):
+    body = await request.json()
+    ids = body.get("tmdb") or []
+    if not ids:
+        return {"ok": False, "detalle": "faltan los ids de TMDB"}
+    return extras.pedir_saga(body.get("instancia") or None, ids)
+
+
+@app.get("/api/arr/blocked")
+def arr_blocked():
+    return {"ok": True, "items": extras.bloqueados()}
+
+
+@app.post("/api/arr/blocked/fix")
+async def arr_blocked_fix(request: Request):
+    body = await request.json()
+    claves = [str(x) for x in (body.get("claves") or [])]
+    if not claves:
+        return {"ok": False, "detalle": "no hay importaciones elegidas"}
+    return extras.arreglar_bloqueados(claves)
+
+
+@app.post("/api/servers/missing")
+def servers_missing():
+    job = jobs.start("servers_missing", "disco frente a Plex/Jellyfin", ["servers_missing"], {},
+                     queue=False)
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.get("/api/servers/missing")
+def servers_missing_get():
+    return extras.faltan_en_servidor_guardado()
+
+
+@app.post("/api/backups/restore")
+async def backups_restore(request: Request):
+    body = await request.json()
+    return extras.restaurar_backup(str(body.get("nombre") or ""))

@@ -429,7 +429,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.14.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.17.0">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -532,6 +532,20 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <button class="abtn cardbtn" data-card="150" title="Tamaño normal">M</button>
           <button class="abtn cardbtn" data-card="205" title="Carátulas grandes">L</button>
         </div>
+        <select id="libVoto" title="Filtrar por nota de TMDB">
+          <option value="">Cualquier nota</option>
+          <option value="7">Nota ≥ 7</option>
+          <option value="6">Nota ≥ 6</option>
+          <option value="5">Nota ≥ 5</option>
+          <option value="low5">Nota &lt; 5</option>
+        </select>
+      </div>
+      <div class="filters" id="viewsBar" style="border-bottom:none;gap:8px">
+        <span class="dim" style="font-size:11.5px">Vistas</span>
+        <span id="viewsChips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></span>
+        <span class="spacer"></span>
+        <input id="viewName" placeholder="Nombre de la vista" style="width:170px;display:none">
+        <button id="btnSaveView" title="Guarda los filtros actuales con un nombre para volver a ellos con un clic">Guardar vista</button>
       </div>
 
       <div class="lh-row actions">
@@ -683,6 +697,35 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div id="ddBody" class="dim">—</div>
     </div>
 
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="sgInfo">Sagas incompletas · colecciones de TMDB a las que les falta alguna película</span>
+        <span class="spacer"></span>
+        <button onclick="buscarSagas()" title="Consulta TMDB y guarda las colecciones de las películas de la biblioteca">Buscar sagas</button>
+        <button onclick="loadSagas()">Ver sagas incompletas</button>
+      </div>
+      <div id="sgBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="qlInfo">Calidad · resolución por título según el nombre del fichero</span>
+        <span class="spacer"></span>
+        <button onclick="loadCalidad()">Ver calidad</button>
+      </div>
+      <div id="qlBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="smInfo">Disco frente a Plex/Jellyfin · lo que está en disco y el servidor no ha indexado</span>
+        <span class="spacer"></span>
+        <button onclick="compararServidores()" title="Compara los ficheros de disco con los indexados por Plex y Jellyfin">Comparar</button>
+        <button onclick="loadServidoresFaltan()">Ver resultado</button>
+      </div>
+      <div id="smBody" class="dim">—</div>
+    </div>
+
     <div class="panel">
       <div class="filters">
         <span class="dim" id="lgInfo">Idiomas de audio y subtítulos</span>
@@ -715,6 +758,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <span class="spacer"></span>
         <button onclick="loadDownloads()" title="Volver a consultar las instancias">Actualizar</button>
       </div>
+      <div id="dlStalled" style="margin-bottom:14px"></div>
       <div id="dlHealth"></div>
     </div>
   </section>
@@ -858,7 +902,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           </div>
           <label style="font-size:12px;color:var(--texto-3)">Cookies de YouTube (opcional, para tráilers)<input id="sCookies" style="width:100%" placeholder="/data/cookies.txt"></label>
         </div>
-        <button id="btnSave" class="primary" style="margin-top:12px">Guardar</button>
+        <button id="btnSaveKeys" class="primary" style="margin-top:12px">Guardar</button>
       </div>
       <div class="card2" data-ren>
         <h3>Plantillas de renombrado</h3>
@@ -965,6 +1009,33 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       </div>
 
       <div class="card2">
+        <h3>Disco y descargas</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Guarda de espacio: si un disco baja del umbral, pausa qBittorrent y lo reanuda al
+          recuperarse. Los avisos salen por Apprise.</p>
+        <label class="opt"><span><b>Guarda de espacio</b>
+          <small>Pausa las descargas si algún disco baja del umbral.</small></span>
+          <input type="checkbox" id="sGuard"></label>
+        <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <label style="font-size:12px">Pausar al bajar de <input id="sGuardPct" type="number" step="0.5" min="0.5" max="50" style="width:64px"> % libre</label>
+          <label style="font-size:12px">Reanudar al subir de <input id="sGuardResume" type="number" step="0.5" min="1" max="80" style="width:64px"> % libre</label>
+        </div>
+        <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <label style="font-size:12px">Avisar si ocupado ≥ <input id="sDiskAlert" type="number" min="0" max="99" style="width:64px"> %</label>
+          <label style="font-size:12px">Descarga atorada tras <input id="sStallMin" type="number" min="5" max="1440" style="width:64px"> min sin progreso</label>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <input id="sQbUrl" placeholder="qBittorrent: http://192.168.1.10:8080" style="flex:1;min-width:190px">
+          <input id="sQbUser" placeholder="usuario" style="width:120px">
+          <input id="sQbPass" type="password" placeholder="contraseña" style="width:120px">
+        </div>
+        <div class="row" style="gap:8px;align-items:center">
+          <button onclick="probarGuarda()" title="Revisa ahora el espacio de los discos sin esperar al planificador">Comprobar ahora</button>
+          <span class="dim" id="guardInfo" style="font-size:11.5px"></span>
+        </div>
+      </div>
+
+      <div class="card2">
         <h3>Copias de seguridad y configuración</h3>
         <p class="dim" style="font-size:11.5px;margin:0 0 10px">
           Copia diaria de la base de datos (se guardan las 8 últimas) y exportación de toda la
@@ -977,6 +1048,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
                  onchange="importarConfig(this)">
         </div>
         <div id="bkList" class="dim" style="font-size:12px">—</div>
+        <label style="font-size:12px;color:var(--texto-3);display:block;margin-top:10px">Purgar la papelera
+          <code>.trash</code> de las bibliotecas con más de <input id="sTrashDays" type="number" min="0" max="365" style="width:64px"> días (0 = nunca)</label>
       </div>
 
       <div class="card2">
@@ -1423,6 +1496,8 @@ async function loadBackups(){
       <b class="mono" style="font-weight:500">${esc(b.nombre)}</b>
       <span class="dim">${new Date(b.ts*1000).toLocaleString("es-ES")} · ${fmtBytes(b.bytes)}</span>
       <a class="mini" href="/api/backups/${encodeURIComponent(b.nombre)}" download>Descargar</a>
+      <button class="mini" onclick='restaurarBackup("${esc(b.nombre)}")'
+              title="Pone esta copia en su sitio; antes se guarda una del estado actual">Restaurar</button>
     </div>`).join("");
 }
 
@@ -1484,6 +1559,7 @@ function fmtBytes(n){
 }
 
 async function loadDownloads(){
+  loadStalled();
   const caja = $("#dlHealth"); if(!caja) return;
   caja.innerHTML = `<div class="empty">consultando las instancias…</div>`;
   let d;
@@ -1745,13 +1821,13 @@ function fillLibSelect(){
 }
 
 /* ---------------- biblioteca ---------------- */
-let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:""};
+let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:"", voto:""};
 
 function guardarFiltros(){
   try {
     localStorage.setItem("ms-filtros", JSON.stringify({
       kind: LIB.kind, lib: LIB.lib, audience: LIB.audience,
-      missing: LIB.missing, q: LIB.q
+      missing: LIB.missing, q: LIB.q, voto: LIB.voto
     }));
   } catch(e){}
 }
@@ -1763,6 +1839,7 @@ function restaurarFiltros(){
     LIB.audience = g.audience || "";
     LIB.missing = !!g.missing;
     LIB.q = g.q || "";
+    LIB.voto = g.voto || "";
   } catch(e){}
   document.querySelectorAll(".kbtn").forEach(b =>
     b.classList.toggle("on", (b.dataset.kind || "") === LIB.kind));
@@ -1770,6 +1847,7 @@ function restaurarFiltros(){
     b.classList.toggle("on", (b.dataset.aud || "") === LIB.audience));
   const cq = document.querySelector("#libQuery"); if(cq) cq.value = LIB.q;
   const cm = document.querySelector("#libMissing"); if(cm) cm.checked = LIB.missing;
+  const cv = document.querySelector("#libVoto"); if(cv) cv.value = LIB.voto || "";
 }
 let LIB_SEQ = 0;
 async function loadLibrary(){
@@ -1778,8 +1856,10 @@ async function loadLibrary(){
   if($("#libInfo")) $("#libInfo").textContent = "buscando…";
   let d;
   try {
+    const _v = LIB.voto || "";
+    const _extra = _v === "low5" ? "&voto_max=4.99" : (_v ? `&voto_min=${_v}` : "");
     d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
-      + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}`);
+      + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}${_extra}`);
   } catch(e){
     if(seq === LIB_SEQ) toast("No se pudo leer la biblioteca", "err");
     return;
@@ -1829,7 +1909,7 @@ async function loadLibrary(){
         ${i.has_poster?'':'<span class="noartflag">SIN CARTEL</span>'}
         <input type="checkbox" class="pick" data-id="${i.id}" onclick="event.stopPropagation();togglePick(${i.id},this.checked)" ${SEL.has(i.id)?'checked':''}>
       </div>
-      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${colorEmision?`<i class="estado2" style="background:${colorEmision}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}</div></div>
+      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${colorEmision?`<i class="estado2" style="background:${colorEmision}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}${i.rating?` · ★ ${Number(i.rating).toFixed(1)}`:''}</div></div>
     </div>`;
   }).join("");
 }
@@ -2104,6 +2184,7 @@ $("#libSel").onchange=()=>{
   guardarFiltros(); loadLibrary();
 };
 $("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; guardarFiltros(); loadLibrary(); };
+$("#libVoto").onchange=()=>{ LIB.voto=$("#libVoto").value; LIB.offset=0; guardarFiltros(); loadLibrary(); };
 $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);
   const texto = $("#libQuery").value;
   if(texto === LIB.q) return;
@@ -3178,6 +3259,15 @@ async function loadSettings(){
   if($("#sWinFrom")) $("#sWinFrom").value = ventana[0] || "";
   if($("#sWinTo")) $("#sWinTo").value = ventana[1] || "";
   if($("#sInforme")) $("#sInforme").value = String(s.informe_cada_h || 0);
+  if($("#sGuard")) $("#sGuard").checked = s.guard_enabled === true;
+  if($("#sGuardPct")) $("#sGuardPct").value = s.guard_pct ?? 3;
+  if($("#sGuardResume")) $("#sGuardResume").value = s.guard_resume_pct ?? 6;
+  if($("#sDiskAlert")) $("#sDiskAlert").value = s.disk_alert_pct ?? 0;
+  if($("#sStallMin")) $("#sStallMin").value = s.stall_min ?? 30;
+  if($("#sQbUrl")) $("#sQbUrl").value = s.qb_url || "";
+  if($("#sQbUser")) $("#sQbUser").value = s.qb_user || "";
+  if($("#sQbPass")){ $("#sQbPass").value = ""; $("#sQbPass").placeholder = s.qb_configurado ? "guardada" : "contraseña"; }
+  if($("#sTrashDays")) $("#sTrashDays").value = s.trash_keep_days ?? 0;
   loadBackups();
   $("#sThemes").checked = s.themes !== false;
   $("#sTips").checked = s.tooltips !== false;
@@ -3266,6 +3356,15 @@ $("#btnSave").onclick = async ()=>{
   const wf = ($("#sWinFrom")||{}).value || "", wt = ($("#sWinTo")||{}).value || "";
   body.ventana_scan = (wf && wt) ? `${wf}-${wt}` : "";
   body.informe_cada_h = parseInt(($("#sInforme")||{}).value || "0", 10) || 0;
+  body.guard_enabled = $("#sGuard") ? $("#sGuard").checked : false;
+  body.guard_pct = parseFloat(($("#sGuardPct")||{}).value || "3") || 3;
+  body.guard_resume_pct = parseFloat(($("#sGuardResume")||{}).value || "6") || 6;
+  body.disk_alert_pct = parseFloat(($("#sDiskAlert")||{}).value || "0") || 0;
+  body.stall_min = parseInt(($("#sStallMin")||{}).value || "30", 10) || 30;
+  body.trash_keep_days = parseInt(($("#sTrashDays")||{}).value || "0", 10) || 0;
+  body.qb_url = (($("#sQbUrl")||{}).value || "").trim();
+  body.qb_user = (($("#sQbUser")||{}).value || "").trim();
+  if(($("#sQbPass")||{}).value) body.qb_pass = $("#sQbPass").value;
   body.opensubtitles_user = $("#sOsUser").value.trim();
   if($("#sOsPass").value) body.opensubtitles_pass = $("#sOsPass").value;
   const map = {tmdb:"#sTmdb",tvdb:"#sTvdb",fanart:"#sFanart",omdb:"#sOmdb",opensubtitles:"#sOs"};
@@ -3280,6 +3379,8 @@ $("#btnSave").onclick = async ()=>{
   }
   await refreshStatus(); loadSettings();
 };
+const _btnSaveKeys = $("#btnSaveKeys");
+if(_btnSaveKeys) _btnSaveKeys.onclick = ()=>$("#btnSave").click();
 $("#btnSaveLibs").onclick = async ()=>{
   const libs = $$("#libs .lib").map(d=>({
     path: d.querySelector(".libPath").value.trim(),
@@ -3639,6 +3740,167 @@ $("#fQuery").oninput = (()=>{let t;return()=>{clearTimeout(t);t=setTimeout(loadQ
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
 
 /* atajos de teclado: / busca, 1-9 secciones, Esc cierra */
+/* ---------------- vistas guardadas ---------------- */
+const VISTAS_KEY = "ms-vistas";
+function vistasGuardadas(){ try{ return JSON.parse(localStorage.getItem(VISTAS_KEY)||"[]"); }catch(e){ return []; } }
+function pintarVistas(){
+  const caja = $("#viewsChips"); if(!caja) return;
+  const lista = vistasGuardadas();
+  caja.innerHTML = lista.length ? lista.map((v,i)=>`<span class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px"
+      onclick="aplicarVista(${i})" title="Aplicar esta vista">${esc(v.nombre)}
+      <b onclick="event.stopPropagation();borrarVista(${i})" title="Borrar vista" style="opacity:.55">×</b></span>`).join("")
+    : `<span class="dim" style="font-size:11.5px">ninguna</span>`;
+}
+function vistaActual(){ return {kind:LIB.kind, lib:LIB.lib, audience:LIB.audience, missing:LIB.missing,
+  q:LIB.q, voto:(($("#libVoto")||{}).value)||""}; }
+function aplicarVista(i){
+  const v = vistasGuardadas()[i]; if(!v) return;
+  LIB.kind = v.kind || ""; LIB.audience = v.audience || ""; LIB.lib = v.lib || 0;
+  LIB.missing = !!v.missing; LIB.q = v.q || ""; LIB.voto = v.voto || ""; LIB.letter = ""; LIB.offset = 0;
+  document.querySelectorAll(".kbtn").forEach(b=>b.classList.toggle("on",(b.dataset.kind||"")===LIB.kind));
+  document.querySelectorAll(".abtn[data-aud]").forEach(b=>b.classList.toggle("on",(b.dataset.aud||"")===LIB.audience));
+  if($("#libQuery")) $("#libQuery").value = LIB.q;
+  if($("#libMissing")) $("#libMissing").checked = LIB.missing;
+  if($("#libVoto")) $("#libVoto").value = LIB.voto;
+  fillLibSelect(); if($("#libSel")) $("#libSel").value = String(LIB.lib||0);
+  guardarFiltros(); loadLibrary();
+}
+function borrarVista(i){
+  const l = vistasGuardadas(); l.splice(i,1);
+  localStorage.setItem(VISTAS_KEY, JSON.stringify(l)); pintarVistas();
+}
+(function(){
+  const btn = $("#btnSaveView"), inp = $("#viewName");
+  if(btn && inp){
+    btn.onclick = ()=>{
+      if(inp.style.display === "none"){ inp.style.display = ""; inp.value = ""; inp.focus(); btn.textContent = "Guardar"; return; }
+      const nombre = inp.value.trim();
+      if(!nombre){ inp.style.display = "none"; btn.textContent = "Guardar vista"; return; }
+      const lista = vistasGuardadas(); const v = vistaActual(); v.nombre = nombre;
+      const i = lista.findIndex(x=>x.nombre === nombre);
+      if(i >= 0) lista[i] = v; else lista.push(v);
+      localStorage.setItem(VISTAS_KEY, JSON.stringify(lista));
+      inp.style.display = "none"; btn.textContent = "Guardar vista"; pintarVistas();
+      toast(`Vista «${nombre}» guardada`);
+    };
+    inp.onkeydown = e=>{ if(e.key === "Enter") btn.click();
+      if(e.key === "Escape"){ inp.style.display = "none"; btn.textContent = "Guardar vista"; } };
+  }
+  pintarVistas();
+})();
+
+/* ---------------- sagas ---------------- */
+async function buscarSagas(){
+  try{ const r = await post("/api/sagas/scan", {});
+    toast(r.ok ? "Consultando colecciones en TMDB…" : (r.detalle || "No se pudo lanzar"), r.ok ? "" : "err"); pollJobs();
+  }catch(e){ toast("No se pudo lanzar", "err"); }
+}
+async function loadSagas(){
+  const caja = $("#sgBody"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando…</div>`;
+  let d; try{ d = await api("/api/sagas"); }catch(e){ caja.innerHTML = ""; return; }
+  $("#sgInfo").textContent = `Sagas incompletas · ${d.incompletas} de ${d.colecciones} colecciones`;
+  if(!d.items.length){ caja.innerHTML = `<div class="dim" style="font-size:12px">Ninguna saga incompleta. Si aún no lo has hecho, pulsa «Buscar sagas».</div>`; return; }
+  window.__SAGAS = d.items;
+  caja.innerHTML = d.items.map(c => `<div class="sp-row">
+      <b>${esc(c.nombre)} <span class="dim">(${c.tengo}/${c.total})</span></b>
+      <span class="dim">faltan: ${c.faltan.map(f=>esc(f.title||"")+(f.year?` (${f.year})`:"")).join(", ")}</span>
+      <button class="mini" onclick="pedirSaga(${c.id})" title="Pide a Radarr las películas que faltan de esta saga">Pedir faltantes</button>
+    </div>`).join("");
+}
+async function pedirSaga(id){
+  const c = (window.__SAGAS||[]).find(x=>x.id === id); if(!c) return;
+  const ok = await confirmAsk(`Se pedirán a Radarr <b>${c.faltan.length}</b> película(s) de
+    <b>${esc(c.nombre)}</b>:<br><br>${c.faltan.map(f=>esc(f.title||"")).join("<br>")}<br><br>¿Continuar?`,
+    {title: "Pedir saga", ok: "Pedir"});
+  if(!ok) return;
+  const r = await post("/api/sagas/request", {tmdb: c.faltan.map(f=>f.tmdb)});
+  toast(r.ok ? `Pedidas: ${(r.pedidas||[]).join(", ")}${(r.errores||[]).length?` · ${r.errores.length} con error`:""}`
+            : ((r.errores||[])[0] || r.detalle || "No se pudo pedir"), r.ok ? "" : "err");
+  loadSagas();
+}
+
+/* ---------------- calidad ---------------- */
+async function loadCalidad(){
+  const caja = $("#qlBody"); if(!caja) return; caja.innerHTML = `<div class="empty">midiendo…</div>`;
+  let d; try{ d = await api("/api/quality"); }catch(e){ caja.innerHTML = ""; return; }
+  window.__CAL = d.baja || [];
+  $("#qlInfo").textContent = `Calidad · ${d.titulos} títulos · ${d.mejorables} en baja calidad (menos de 1080p)`;
+  const res = d.por_resolucion || {};
+  const stats = Object.entries(res).sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${esc(k)}</span></div>`).join("");
+  caja.innerHTML = `<div class="stats" style="margin:4px 0 14px">${stats}</div>` +
+    (window.__CAL.length ? window.__CAL.slice(0,200).map(g => `<div class="sp-row">
+        <b>${esc(g.title||"?")}${g.year?` <span class="dim">(${g.year})</span>`:""}</b>
+        <span class="dim">${g.tipo === "movie" ? "película" : "serie"} · ${g.mejor} · ${esc(Object.keys(g.res).join(", "))} · ${g.gb} GB</span>
+        ${g.tipo === "movie" ? `<button class="mini" onclick='mejorarUno(${JSON.stringify(g.media_key)})' title="Monitoriza en Radarr y busca una versión mejor">Pedir mejora</button>` : ""}
+      </div>`).join("") : `<div class="dim" style="font-size:12px">Nada en baja calidad.</div>`);
+}
+async function mejorarUno(clave){
+  const ok = await confirmAsk(`Se pedirá a Radarr una versión mejor de <b>${esc(clave)}</b>.<br><br>¿Continuar?`,
+    {title: "Pedir mejora", ok: "Pedir"});
+  if(!ok) return;
+  const r = await post("/api/quality/upgrade", {claves: [clave]});
+  toast(r.ok ? `Pedida mejora: ${(r.pedidas||[]).join(", ")}` : ((r.errores||[])[0] || r.detalle || "No se pudo pedir"), r.ok ? "" : "err");
+}
+
+/* ---------------- disco frente a Plex/Jellyfin ---------------- */
+async function compararServidores(){
+  try{ const r = await post("/api/servers/missing", {});
+    toast(r.ok ? "Comparando disco y servidores…" : (r.detalle || "No se pudo lanzar"), r.ok ? "" : "err"); pollJobs();
+  }catch(e){ toast("No se pudo lanzar", "err"); }
+}
+async function loadServidoresFaltan(){
+  const caja = $("#smBody"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando…</div>`;
+  let d; try{ d = await api("/api/servers/missing"); }catch(e){ caja.innerHTML = ""; return; }
+  if(!d.servidores || !d.servidores.length){ caja.innerHTML = `<div class="dim" style="font-size:12px">Sin resultado todavía${d.ts?"":"; pulsa «Comparar»"}.</div>`; return; }
+  caja.innerHTML = d.servidores.map(sv => sv.error
+    ? `<div class="sp-row"><b>${esc(sv.nombre)}</b><span class="dim">${esc(sv.error)}</span></div>`
+    : `<div class="sp-row"><b>${esc(sv.nombre)}</b>
+        <span class="dim">${sv.indexados} ficheros indexados · ${sv.faltan} en disco sin indexar</span></div>
+      ` + (sv.items||[]).slice(0,120).map(x => `<div class="sp-row">
+        <b>${esc(x.title||"?")}${x.season!=null?` <span class="dim">T${x.season}E${x.episode||"?"}</span>`:""}</b>
+        <span class="dim mono" style="font-size:11px">${esc((x.path||"").slice(-80))}</span></div>`).join("")
+  ).join("");
+}
+
+/* ---------------- descargas atoradas ---------------- */
+async function loadStalled(){
+  const caja = $("#dlStalled"); if(!caja) return;
+  let d; try{ d = await api("/api/arr/stalled"); }catch(e){ return; }
+  if(!d.atoradas || !d.atoradas.length){ caja.innerHTML = ""; return; }
+  caja.innerHTML = `<div class="card2">
+    <h3 style="display:flex;gap:8px;align-items:center">Descargas atoradas
+      <span class="tag upc-err">${d.atoradas.length}</span>
+      <span style="flex:1"></span>
+      <button onclick="comprobarAtoradas()" title="Vuelve a medir el progreso y avisa por Apprise">Comprobar</button></h3>
+    ${d.atoradas.map(x => `<div class="hq"><div class="hq-top"><b>${esc(x.titulo||"")}</b>
+      <span class="dim">${esc(x.instancia||"")} · ${x.minutos} min sin progreso · resta ${x.resta_gb} GB</span></div></div>`).join("")}
+  </div>`;
+}
+async function comprobarAtoradas(){
+  try{ await post("/api/arr/stalled/refresh", {}); setTimeout(loadStalled, 600); }catch(e){}
+}
+
+/* ---------------- guarda de espacio ---------------- */
+async function probarGuarda(){
+  const r = await post("/api/space/guard", {});
+  const info = $("#guardInfo");
+  const txt = (r.usos||[]).map(u => `${u.ruta} ${u.libre_pct}% libre`).join(" · ");
+  if(info) info.textContent = txt || "";
+  toast(r.pausado ? "Descargas pausadas por poco espacio" : (r.reanudado ? "Descargas reanudadas" : (r.activo === false ? "Guarda desactivada" : "Espacio revisado")), "");
+}
+
+/* ---------------- restaurar copia ---------------- */
+async function restaurarBackup(nombre){
+  const ok = await confirmAsk(`Se pondrá la copia <b>${esc(nombre)}</b> sobre la base de datos actual.<br><br>
+    Antes se guarda una copia del estado actual. <b>Se perderán</b> los cambios posteriores a esa fecha. ¿Continuar?`,
+    {title: "Restaurar copia", ok: "Restaurar"});
+  if(!ok) return;
+  const r = await post("/api/backups/restore", {nombre});
+  toast(r.ok ? `Copia restaurada. Seguridad previa: ${r.seguridad}` : (r.detalle || "No se pudo restaurar"), r.ok ? "" : "err");
+  if(r.ok) loadBackups();
+}
+
 const ORDEN_TABS = ["library","queue","review","plan","activity","upcoming","downloads","analysis","stats","settings"];
 document.addEventListener("keydown", ev => {
   const t = ev.target || {};
