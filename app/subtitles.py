@@ -26,23 +26,68 @@ def key_ok() -> bool:
     return bool(config.get_key("opensubtitles"))
 
 
-def login() -> str | None:
-    """Token de usuario; la descarga lo exige aunque la búsqueda no."""
+def _mensaje_error(r) -> str:
+    """Mensaje legible de una respuesta de error de OpenSubtitles."""
+    try:
+        d = r.json()
+    except ValueError:
+        return ""
+    if not isinstance(d, dict):
+        return ""
+    return str(d.get("message") or d.get("error") or "").strip()
+
+
+def _texto_403(msg: str) -> str:
+    if "consume" in (msg or "").lower():
+        return ("OpenSubtitles rechaza la clave (403 You cannot consume this service): la clave "
+                "de API no es válida o ha caducado. Copia la API Key de opensubtitles.com → "
+                "perfil → API Consumers (es una cadena fija, no un token de sesión)")
+    return "OpenSubtitles rechaza la clave o la cuenta (403" + (f": {msg}" if msg else "") + ")"
+
+
+def login_diag() -> tuple[str | None, str]:
+    """Token de usuario y, si falla, el motivo real que devuelve OpenSubtitles."""
     if _token["valor"] and time.time() - _token["ts"] < 3600:
-        return _token["valor"]
+        return _token["valor"], ""
+    if not key_ok():
+        return None, "falta la clave de OpenSubtitles"
     user = config.get_setting("opensubtitles_user", "")
     pwd = config.get_setting("opensubtitles_pass", "")
-    if not (key_ok() and user and pwd):
-        return None
+    if not (user and pwd):
+        return None, ("faltan el usuario o la contraseña de OpenSubtitles (hacen falta los dos, "
+                      "además de la clave, para poder descargar)")
     try:
         r = httpx.post(f"{BASE}/login", headers=_headers(),
-                       json={"username": user, "password": pwd}, timeout=15)
+                       json={"username": user, "password": pwd}, timeout=20, follow_redirects=True)
+    except httpx.HTTPError as exc:
+        return None, f"no se pudo conectar con OpenSubtitles ({type(exc).__name__})"
+    msg = _mensaje_error(r)
+    try:
         token = (r.json() or {}).get("token")
-    except (httpx.HTTPError, ValueError):
-        return None
+    except (ValueError, AttributeError):
+        token = None
     if token:
         _token.update(valor=token, ts=time.time())
+        return token, ""
+    if r.status_code == 403 and "consume" in msg.lower():
+        return None, _texto_403(msg)
+    if r.status_code == 429:
+        return None, "OpenSubtitles limita los intentos (429); vuelve a probar en un minuto"
+    if r.status_code in (401, 403):
+        return None, ("OpenSubtitles no acepta el usuario/contraseña "
+                      f"({r.status_code}{': ' + msg if msg else ''})")
+    return None, f"OpenSubtitles no devolvió token ({r.status_code}{': ' + msg if msg else ''})"
+
+
+def login() -> str | None:
+    """Token de usuario; la descarga lo exige aunque la búsqueda no."""
+    token, motivo = login_diag()
+    if not token:
+        _ultimo["error"] = motivo
     return token
+
+
+_ultimo = {"error": ""}
 
 
 def search(imdb_id: str | None, season: int | None, episode: int | None,
@@ -63,9 +108,20 @@ def search(imdb_id: str | None, season: int | None, episode: int | None,
     if episode:
         params["episode_number"] = episode
     try:
-        r = httpx.get(f"{BASE}/subtitles", headers=_headers(), params=params, timeout=20)
+        r = httpx.get(f"{BASE}/subtitles", headers=_headers(), params=params, timeout=20,
+                      follow_redirects=True)
+    except httpx.HTTPError as exc:
+        _ultimo["error"] = f"no se pudo consultar OpenSubtitles ({type(exc).__name__})"
+        return None
+    if r.status_code >= 400:
+        msg = _mensaje_error(r)
+        _ultimo["error"] = (_texto_403(msg) if r.status_code == 403
+                            else f"OpenSubtitles devolvió {r.status_code}{': ' + msg if msg else ''}")
+        return None
+    try:
         datos = r.json()
-    except (httpx.HTTPError, ValueError):
+    except ValueError:
+        _ultimo["error"] = "respuesta inesperada de OpenSubtitles"
         return None
     resultados = (datos or {}).get("data") or []
     if not resultados:
@@ -91,11 +147,18 @@ def download(sub: dict, destino_base: str, lang: str | None = None) -> str | Non
     try:
         r = httpx.post(f"{BASE}/download", headers={**_headers(),
                                                      "Authorization": f"Bearer {token}"},
-                       json={"file_id": sub["file_id"]}, timeout=25)
-        link = (r.json() or {}).get("link")
-    except (httpx.HTTPError, ValueError):
+                       json={"file_id": sub["file_id"]}, timeout=25, follow_redirects=True)
+    except httpx.HTTPError as exc:
+        _ultimo["error"] = f"no se pudo pedir la descarga a OpenSubtitles ({type(exc).__name__})"
         return None
+    msg = _mensaje_error(r)
+    try:
+        link = (r.json() or {}).get("link")
+    except (ValueError, AttributeError):
+        link = None
     if not link:
+        _ultimo["error"] = (f"OpenSubtitles no dio enlace de descarga ({r.status_code}"
+                            + (f": {msg}" if msg else "") + ")")
         return None
     destino = f"{destino_base}.{lang or (sub.get('idioma') or 'es')}.srt"
     if os.path.exists(destino):
@@ -161,14 +224,23 @@ def _tiene_sub(video_path: str, lang: str = "es") -> bool:
     return False
 
 
+def _fin(descargados: int, sin: int, revisados: int) -> dict:
+    """Resultado de un lote, con el motivo real si no se descargó ninguno."""
+    d = {"descargados": descargados, "sin": sin, "revisados": revisados}
+    if not descargados and _ultimo["error"]:
+        d["detalle"] = _ultimo["error"]
+    return d
+
+
 def lote(job=None, limite: int = 200, idiomas: list[str] | None = None) -> dict:
     """Descarga subtítulos en los idiomas indicados para los vídeos que no los tengan."""
     idiomas = [x for x in (idiomas or ["es"]) if x in MARCAS_IDIOMA] or ["es"]
     if not key_ok():
         return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": "falta la clave de OpenSubtitles"}
-    if not login():
-        return {"descargados": 0, "sin": 0, "revisados": 0,
-                "detalle": "OpenSubtitles no acepta el usuario/contraseña"}
+    token, motivo = login_diag()
+    if not token:
+        return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": motivo}
+    _ultimo["error"] = ""
     with config.connect() as conn:
         filas = conn.execute(
             "SELECT id, path, season, episode, payload FROM files WHERE kind='video'"
@@ -203,19 +275,20 @@ def lote(job=None, limite: int = 200, idiomas: list[str] | None = None) -> dict:
                 else:
                     sin += 1
                 if descargados + sin >= limite:
-                    return {"descargados": descargados, "sin": sin, "revisados": revisados}
+                    return _fin(descargados, sin, revisados)
         if job:
             job.tick(1)
-    return {"descargados": descargados, "sin": sin, "revisados": revisados}
+    return _fin(descargados, sin, revisados)
 
 
 def lote_es(job=None, limite: int = 200) -> dict:
     """Descarga subtítulos en español para los vídeos que no tienen ninguno."""
     if not key_ok():
         return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": "falta la clave de OpenSubtitles"}
-    if not login():
-        return {"descargados": 0, "sin": 0, "revisados": 0,
-                "detalle": "OpenSubtitles no acepta el usuario/contraseña"}
+    token, motivo = login_diag()
+    if not token:
+        return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": motivo}
+    _ultimo["error"] = ""
     with config.connect() as conn:
         filas = conn.execute(
             "SELECT id, path, season, episode, payload FROM files WHERE kind='video'"
@@ -259,29 +332,31 @@ def lote_es(job=None, limite: int = 200) -> dict:
             else:
                 sin += 1
             if descargados + sin >= limite:
-                return {"descargados": descargados, "sin": sin, "revisados": revisados}
+                return _fin(descargados, sin, revisados)
         if job:
             job.tick(1)
-    return {"descargados": descargados, "sin": sin, "revisados": revisados}
+    return _fin(descargados, sin, revisados)
 
 
 def test_key(api_key: str, user: str = "", pwd: str = "") -> tuple[bool, str]:
-    """Comprueba la clave con una búsqueda sencilla."""
+    """Comprueba la clave con una búsqueda real y explica por qué falla."""
     if not api_key:
         return False, "falta la clave"
+    aviso = ""
+    if api_key.startswith("eyJ") and api_key.count(".") == 2:
+        aviso = "Ojo: esto parece un token de sesión (JWT), no una API Key. "
+    headers = {"Api-Key": api_key, "User-Agent": UA, "Accept": "application/json"}
     try:
-        r = httpx.get(f"{BASE}/infos/user", headers={
-            "Api-Key": api_key, "User-Agent": UA, "Accept": "application/json"}, timeout=15)
-        if r.status_code == 200:
-            return True, "OpenSubtitles responde"
-        if r.status_code == 401:
-            # la clave puede ser válida aunque no haya sesión: probamos una búsqueda
-            r2 = httpx.get(f"{BASE}/subtitles", headers={
-                "Api-Key": api_key, "User-Agent": UA, "Accept": "application/json"},
-                params={"query": "matrix", "languages": "es"}, timeout=15)
-            if r2.status_code < 400:
-                return True, "clave válida (sin sesión de usuario: la descarga la necesita)"
-            return False, f"clave rechazada ({r2.status_code})"
-        return False, f"OpenSubtitles devolvió {r.status_code}"
+        r = httpx.get(f"{BASE}/subtitles", headers=headers,
+                      params={"languages": "es", "query": "matrix"}, timeout=20,
+                      follow_redirects=True)
     except httpx.HTTPError as exc:
-        return False, f"no se pudo conectar ({type(exc).__name__})"
+        return False, f"no se pudo conectar con OpenSubtitles ({type(exc).__name__})"
+    msg = _mensaje_error(r)
+    if r.status_code == 200:
+        return True, aviso + "clave válida (OpenSubtitles responde)"
+    if r.status_code == 429:
+        return False, "OpenSubtitles limita los intentos (429); espera un minuto y vuelve a probar"
+    if r.status_code in (401, 403):
+        return False, aviso + _texto_403(msg)
+    return False, f"OpenSubtitles devolvió {r.status_code}{': ' + msg if msg else ''}"

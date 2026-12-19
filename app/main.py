@@ -2737,7 +2737,8 @@ async def subtitles_fetch(request: Request):
             descargados += 1
         else:
             sin += 1
-    return {"ok": True, "descargados": descargados, "sin": sin}
+    return {"ok": True, "descargados": descargados, "sin": sin,
+            "detalle": (subtitles._ultimo["error"] if not descargados else "")}
 
 
 @app.post("/api/enrich")

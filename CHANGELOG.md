@@ -1,5 +1,19 @@
 # Cambios
 
+## 3.18.1 — 2026-12-19
+
+### Correcciones
+- **Subtítulos de OpenSubtitles**: la búsqueda no seguía la redirección canónica del API
+  (301), así que se quedaba sin resultados aunque la clave fuese válida; ahora sigue la
+  redirección y lee el resultado.
+- **Diagnóstico real de OpenSubtitles**: los trabajos de subtítulos y la prueba de la clave
+  muestran el motivo exacto que devuelve el servicio (p. ej. *403 You cannot consume this
+  service*, límite de intentos 429, credenciales rechazadas) en lugar de un aviso genérico.
+- Aviso si la clave pegada parece un **token de sesión (JWT)** en vez de la API Key, con
+  recordatorio de dónde está la API Key (opensubtitles.com → perfil → API Consumers) y de
+  que usuario/contraseña también son necesarios para descargar.
+- La descarga individual (`POST /api/subtitles`) devuelve el motivo cuando no se descarga nada.
+
 ## 3.18.0 — 2026-12-19
 
 ### Novedades

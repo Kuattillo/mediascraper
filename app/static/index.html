@@ -429,7 +429,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.18.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.18.1">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -963,6 +963,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
             <input id="sOsUser" placeholder="usuario OpenSubtitles (descargas)" style="flex:1">
             <input id="sOsPass" type="password" placeholder="contraseña" style="flex:1">
           </div>
+          <p class="dim" style="font-size:11px;margin:-2px 0 0">
+            La API key está en opensubtitles.com → tu perfil → <b>API Consumers</b>; es una cadena fija,
+            no el token de sesión (ese es un JWT largo que caduca). Usuario y contraseña hacen falta
+            además para descargar.</p>
           <label style="font-size:12px;color:var(--texto-3)">Cookies de YouTube (opcional, para tráilers)<input id="sCookies" style="width:100%" placeholder="/data/cookies.txt"></label>
         </div>
         <button id="btnSaveKeys" class="primary" style="margin-top:12px">Guardar</button>
@@ -2698,8 +2702,8 @@ async function loadArtPending(force){
 }
 async function fetchSubs(id){
   const d = await post("/api/subtitles", {titles:[id]});
-  toast(d.ok ? `${d.descargados} subtítulo(s) descargados${d.sin?`, ${d.sin} sin resultado`:''}`
-             : d.detail);
+  toast(d.ok ? `${d.descargados} subtítulo(s) descargados${d.sin?`, ${d.sin} sin resultado`:''}${d.detalle?` · ${d.detalle}`:''}`
+             : d.detail, d.ok && !d.detalle ? "" : "err");
 }
 async function fetchTheme(id){
   const d = await post(`/api/files/${id}/theme`, {});
