@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import apply as apply_mod
-from . import arr, backup, config, extras, insights, insights2, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
+from . import arr, backup, config, extras, extras2, insights, insights2, jobs, match, netbrowse, notify, parse, plan, purge, scan, servers, subtitles, template, tools
 from .providers import Providers
 
 APP_DIR = Path(__file__).parent
@@ -358,8 +358,33 @@ def _runner_servers_missing(job):
 jobs.register("junk", _runner_junk)
 jobs.register("subs_es", _runner_subs)
 jobs.register("faltantes_bulk", _runner_faltantes)
+def _runner_tmdb_extra(job):
+    job.say("pidiendo directores y recomendaciones a TMDB")
+    res = extras2.tmdb_extra(job=job, limite=job.limit or 200)
+    job.say(res.get("detalle") or f"{res.get('titulos', 0)} títulos completados")
+
+
+def _runner_filmografia(job):
+    job.say("buscando las filmografías de los directores")
+    res = extras2.filmografia(job=job)
+    job.say(res.get("detalle") or f"{res.get('personas', 0)} directores con títulos fuera")
+
+
+def _runner_subs_lang(job):
+    idiomas = job.scope.get("idiomas") or ["es", "en"]
+    job.say(f"buscando subtítulos en {'/'.join(idiomas)}")
+    res = subtitles.lote(job=job, limite=job.limit or 200, idiomas=idiomas)
+    job.say(f"{res['descargados']} descargados · {res['sin']} sin encontrar ·"
+            f" {res['revisados']} revisados")
+    if res.get("detalle"):
+        job.say(res["detalle"])
+
+
 jobs.register("sagas", _runner_sagas)
 jobs.register("servers_missing", _runner_servers_missing)
+jobs.register("tmdb_extra", _runner_tmdb_extra)
+jobs.register("filmografia", _runner_filmografia)
+jobs.register("subs_lang", _runner_subs_lang)
 
 
 def _informe_texto() -> str:
@@ -436,20 +461,38 @@ async def _scheduler():
                     await asyncio.to_thread(
                         jobs.start, "pipeline", "escaneo automático",
                         ["scan", "match", "episodes", "artwork", "plan"], {}, 400, True)
-            # copia diaria de la base de datos
+            # copia diaria de la base de datos (hora fija si está puesta)
             ultima = float(config.get_setting("last_backup", "0") or 0)
-            if time.time() - ultima >= 86400:
+            hora = (config.get_setting("hora_backup", "") or "").strip()
+            if len(hora) == 5:
+                toca = (time.strftime("%Y-%m-%d") != time.strftime("%Y-%m-%d", time.localtime(ultima))
+                        and time.strftime("%H:%M") == hora)
+            else:
+                toca = time.time() - ultima >= 86400
+            if toca:
                 await asyncio.to_thread(backup.crear)
             # foto diaria del espacio para la gráfica de evolución
-            if time.time() - float(config.get_setting("last_snapshot", "0") or 0) >= 86400:
+            ultima = float(config.get_setting("last_snapshot", "0") or 0)
+            hora = (config.get_setting("hora_snapshot", "") or "").strip()
+            if len(hora) == 5:
+                toca = (time.strftime("%Y-%m-%d") != time.strftime("%Y-%m-%d", time.localtime(ultima))
+                        and time.strftime("%H:%M") == hora)
+            else:
+                toca = time.time() - ultima >= 86400
+            if toca:
                 await asyncio.to_thread(insights2.snapshot_espacio)
             # informe periódico por Apprise
             cada = int(config.get_setting("informe_cada_h", "0") or 0)
-            if cada > 0:
-                desde = float(config.get_setting("last_report", "0") or 0)
-                if time.time() - desde >= cada * 3600:
-                    config.set_setting("last_report", str(time.time()))
-                    await asyncio.to_thread(_enviar_informe)
+            hora = (config.get_setting("hora_informe", "") or "").strip()
+            desde = float(config.get_setting("last_report", "0") or 0)
+            if len(hora) == 5:
+                toca = (time.strftime("%Y-%m-%d") != time.strftime("%Y-%m-%d", time.localtime(desde))
+                        and time.strftime("%H:%M") == hora)
+            else:
+                toca = cada > 0 and time.time() - desde >= cada * 3600
+            if toca:
+                config.set_setting("last_report", str(time.time()))
+                await asyncio.to_thread(_enviar_informe)
             # guarda de espacio, aviso de disco, atoradas y papelera caducada
             if time.time() - float(config.get_setting("last_guard", "0") or 0) >= 300:
                 config.set_setting("last_guard", str(time.time()))
@@ -521,6 +564,20 @@ def index():
     return FileResponse(APP_DIR / "static" / "index.html")
 
 
+def _api_token() -> str:
+    tok = config.get_setting("api_token", "")
+    if not tok:
+        import secrets
+        tok = secrets.token_urlsafe(24)
+        config.set_setting("api_token", tok)
+    return tok
+
+
+def _token_ok(request: Request) -> bool:
+    dado = request.headers.get("x-api-key") or request.query_params.get("token") or ""
+    return bool(dado) and dado == _api_token()
+
+
 @app.get("/api/status")
 def status():
     try:
@@ -571,6 +628,14 @@ def status():
         "qb_url": config.get_setting("qb_url", ""),
         "qb_user": config.get_setting("qb_user", ""),
         "qb_configurado": bool(config.get_setting("qb_url", "")),
+        "browser_notify": config.get_setting("browser_notify", "0") == "1",
+        "abandon_meses": float(config.get_setting("abandon_meses", "6") or 6),
+        "hora_backup": config.get_setting("hora_backup", ""),
+        "hora_snapshot": config.get_setting("hora_snapshot", ""),
+        "hora_informe": config.get_setting("hora_informe", ""),
+        "api_token": _api_token(),
+        "enlaces": {"plex": next((s["url"] for s in servers.load() if s["type"] == "plex"), ""),
+                    "jellyfin": next((s["url"] for s in servers.load() if s["type"] in ("jellyfin", "emby")), "")},
         "libraries": _librerias_con_titulos(),
         "duplicados": _duplicados_resumen(),
         "version": config.version(),
@@ -828,6 +893,27 @@ async def settings(request: Request):
     for clave in ("qb_url", "qb_user", "qb_pass"):
         if clave in body:
             config.set_setting(clave, (body.get(clave) or "").strip())
+    if "browser_notify" in body:
+        config.set_setting("browser_notify", "1" if body["browser_notify"] else "0")
+    if "abandon_meses" in body:
+        try:
+            config.set_setting("abandon_meses", str(max(0.5, min(60, float(body["abandon_meses"])))))
+        except (TypeError, ValueError):
+            pass
+    for clave in ("hora_backup", "hora_snapshot", "hora_informe"):
+        if clave in body:
+            v = (body.get(clave) or "").strip()
+            vale = v == ""
+            if not vale:
+                try:
+                    hh, mm = v.split(":")
+                    vale = len(v) == 5 and 0 <= int(hh) < 24 and 0 <= int(mm) < 60
+                except (ValueError, AttributeError):
+                    vale = False
+            config.set_setting(clave, v if vale else "")
+    if body.get("api_token_regenerate"):
+        import secrets
+        config.set_setting("api_token", secrets.token_urlsafe(24))
     return {"ok": True, "checks": checks}
 
 
@@ -1276,7 +1362,7 @@ def first_letter(sort_key: str) -> str:
 @app.get("/api/library")
 def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
             limit: int = 60, lib: int = 0, audience: str = "", letter: str = "",
-            voto_min: float = 0, voto_max: float = 0):
+            voto_min: float = 0, voto_max: float = 0, tag: str = ""):
     where = ["payload IS NOT NULL", "status NOT IN ('new','ignored','missing','unmatched','error')"]
     params: list = []
     if lib:
@@ -1417,6 +1503,11 @@ def library(kind: str = "", missing: int = 0, q: str = "", offset: int = 0,
     if letter:
         want = letter.upper()
         items = [i for i in items if i["letter"] == want]
+    etiquetas = extras2.etiquetas_mapa()
+    for it in items:
+        it["tags"] = etiquetas.get(it.get("media_key") or "", [])
+    if tag:
+        items = [i for i in items if any(t["nombre"] == tag for t in i["tags"])]
     if voto_min:
         items = [i for i in items if (i.get("rating") or 0) >= voto_min]
     if voto_max:
@@ -2039,6 +2130,7 @@ def title_sheet(file_id: int, force: int = 0):
 
     return {
         "file_id": row["id"],
+        "media_key": row["media_key"],
         "kind": kind,
         "payload": payload,
         "details": details,
@@ -2799,3 +2891,218 @@ def servers_missing_get():
 async def backups_restore(request: Request):
     body = await request.json()
     return extras.restaurar_backup(str(body.get("nombre") or ""))
+
+
+# ---------------------------------------------------------------- extras 3.18
+@app.get("/api/watch")
+def watch_get(meses: float = 0):
+    return extras2.watch_status(meses or None)
+
+
+@app.post("/api/watch/refresh")
+def watch_refresh():
+    return {"ok": True, "job": jobs.start("watch", "lo visto en Plex/Jellyfin", ["watch"], {},
+                                          queue=False).as_dict()}
+
+
+@app.post("/api/tmdb/extra")
+def tmdb_extra_scan():
+    return {"ok": True, "job": jobs.start("tmdb_extra", "créditos y recomendaciones TMDB",
+                                          ["tmdb_extra"], {}, limit=200, queue=False).as_dict()}
+
+
+@app.get("/api/recos")
+def recos_get():
+    return extras2.recomendaciones()
+
+
+@app.post("/api/recos/request")
+async def recos_request(request: Request):
+    body = await request.json()
+    items = [{"kind": it.get("kind"), "tmdb": it.get("tmdb")} for it in (body.get("items") or [])]
+    if not items:
+        return {"ok": False, "detalle": "no hay títulos elegidos"}
+    return extras.pedir_catalogo(body.get("instancia") or None, items)
+
+
+@app.get("/api/filmografia")
+def filmografia_get():
+    return extras2.filmografia_guardada()
+
+
+@app.post("/api/filmografia/scan")
+def filmografia_scan():
+    return {"ok": True, "job": jobs.start("filmografia", "filmografía de directores",
+                                          ["filmografia"], {}, queue=False).as_dict()}
+
+
+@app.post("/api/filmografia/request")
+async def filmografia_request(request: Request):
+    body = await request.json()
+    ids = body.get("tmdb") or []
+    if not ids:
+        return {"ok": False, "detalle": "faltan los ids"}
+    return extras.pedir_catalogo(body.get("instancia") or None,
+                                 [{"kind": "movie", "tmdb": x} for x in ids])
+
+
+@app.get("/api/arr/reconcile")
+def arr_reconcile():
+    return extras2.descuadre()
+
+
+@app.get("/api/loose")
+def loose_get():
+    return extras2.sueltos()
+
+
+@app.post("/api/loose/move")
+async def loose_move(request: Request):
+    body = await request.json()
+    ids = [int(x) for x in (body.get("ids") or [])]
+    if not ids:
+        return {"ok": False, "detalle": "no hay títulos elegidos"}
+    return extras2.mover_sueltos(ids)
+
+
+@app.get("/api/tags")
+def tags_get(clave: str = ""):
+    if clave:
+        return {"ok": True, "tags": extras2.etiquetas_mapa().get(clave, [])}
+    return extras2.etiquetas()
+
+
+@app.post("/api/tags")
+async def tags_set(request: Request):
+    body = await request.json()
+    if body.get("claves"):
+        return extras2.etiqueta_bulk([str(c) for c in body["claves"]],
+                                     body.get("etiqueta") or "", body.get("color") or "")
+    return extras2.etiqueta_poner(str(body.get("media_key") or ""), body.get("etiqueta") or "",
+                                  body.get("color") or "", bool(body.get("quitar")))
+
+
+@app.get("/api/quality/bitrate")
+def quality_bitrate():
+    return extras2.bitrate_bajo()
+
+
+@app.get("/api/notices")
+def notices_get(desde: int = 0):
+    return extras2.avisos(desde)
+
+
+@app.get("/api/arr/uptodate")
+def arr_uptodate():
+    return extras2.series_al_dia()
+
+
+@app.post("/api/arr/unmonitor")
+async def arr_unmonitor(request: Request):
+    body = await request.json()
+    inst = body.get("instancia") or ""
+    ids = [int(x) for x in (body.get("ids") or [])]
+    if not inst or not ids:
+        return {"ok": False, "detalle": "faltan instancia o series"}
+    return extras2.desmonitorizar(inst, ids)
+
+
+@app.get("/api/anniversaries")
+def anniversaries():
+    return extras2.aniversarios()
+
+
+@app.post("/api/subtitles/lang")
+async def subs_lang(request: Request):
+    body = await request.json()
+    idiomas = [x for x in (body.get("idiomas") or ["es"]) if x in ("es", "en")]
+    if not idiomas:
+        return {"ok": False, "detalle": "idiomas no válidos"}
+    limite = max(1, min(2000, int(body.get("limit") or 200)))
+    return jobs.start("subs_lang", f"subtítulos {'/'.join(idiomas)} ({limite})", ["subs_lang"],
+                      {"idiomas": idiomas}, limit=limite, queue=False).as_dict()
+
+
+# ------------------------------------------------- API para integraciones
+@app.get("/api/ext/status")
+def ext_status(request: Request):
+    if not _token_ok(request):
+        return JSONResponse({"ok": False, "detalle": "token incorrecto"}, status_code=401)
+    completo = status()
+    return {"ok": True, **{k: completo.get(k) for k in
+                           ("version", "counts", "job", "auto", "duplicados", "libraries")}}
+
+
+@app.post("/api/ext/scan")
+async def ext_scan(request: Request):
+    if not _token_ok(request):
+        return JSONResponse({"ok": False, "detalle": "token incorrecto"}, status_code=401)
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    pasos = body.get("steps") or ["scan", "match", "episodes", "artwork", "plan"]
+    job = jobs.start("pipeline", "escaneo por API", pasos, {}, 400, True)
+    return {"ok": True, "job": job.as_dict()}
+
+
+@app.post("/api/ext/request")
+async def ext_request(request: Request):
+    if not _token_ok(request):
+        return JSONResponse({"ok": False, "detalle": "token incorrecto"}, status_code=401)
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    titulo = (body.get("title") or "").strip()
+    if not titulo:
+        return {"ok": False, "detalle": "falta el título"}
+    kind = "series" if body.get("kind") == "series" else "movie"
+    rama = "series" if kind == "series" else "movie"
+    inst = next((i for i in arr.load(mask=False) if i["kind"] == ("sonarr" if kind == "series" else "radarr")), None)
+    if not inst:
+        return {"ok": False, "detalle": "instancia no configurada"}
+    term = f"{titulo} {body.get('year')}" if body.get("year") else titulo
+    bus = arr.lookup(inst, term)
+    if not bus:
+        return {"ok": False, "detalle": "sin resultados"}
+    cand = next((c for c in bus if (c.get("title") or "").lower() == titulo.lower()), bus[0])
+    res = arr.request(inst, cand, body.get("seasons"), folder=body.get("folder") or None,
+                      profile_id=body.get("profile_id") or None,
+                      monitored=body.get("monitor", True) is not False)
+    return res
+
+
+@app.post("/api/ext/retry")
+def ext_retry(request: Request):
+    if not _token_ok(request):
+        return JSONResponse({"ok": False, "detalle": "token incorrecto"}, status_code=401)
+    return {"ok": True, "resultado": arr.reintentar()}
+
+
+@app.post("/api/webhook/arr")
+async def webhook_arr(request: Request):
+    """Radarr/Sonarr llaman aquí al importar: deja aviso y lanza un escaneo suave."""
+    if not _token_ok(request):
+        return JSONResponse({"ok": False, "detalle": "token incorrecto"}, status_code=401)
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    evento = str(body.get("eventType") or "")
+    titulo = ""
+    if isinstance(body.get("series"), dict):
+        titulo = body["series"].get("title") or ""
+    if isinstance(body.get("movie"), dict):
+        titulo = titulo or body["movie"].get("title") or ""
+    if evento.lower() == "test":
+        return {"ok": True, "test": True}
+    if evento in ("Grab", "Download", "Rename", "SeriesAdd", "MovieAdded", "EpisodeFileDelete",
+                  "MovieFileDelete"):
+        extras2.aviso("Radarr/Sonarr", f"{evento}: {titulo or 'sin título'}", "info")
+    if evento in ("Download", "Rename"):
+        en_marcha = [j for j in jobs.JOBS.values()
+                     if j.kind == "pipeline" and j.status in ("running", "queued")]
+        if not en_marcha:
+            jobs.start("pipeline", "aviso de importación", ["scan", "match", "plan"], {}, 2000, True)
+    return {"ok": True, "evento": evento}

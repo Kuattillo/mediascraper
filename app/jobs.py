@@ -88,6 +88,11 @@ def register(kind: str, runner) -> None:
 def enviar_apprise(titulo: str, cuerpo: str, tipo: str = "info") -> bool:
     """Manda un aviso por el Apprise configurado. Devuelve si lo consiguió."""
     try:
+        from . import extras2
+        extras2.aviso(titulo, cuerpo, tipo)      # también al navegador (avisos locales)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         from . import config
         url = config.get_setting("apprise_url", "")
         if not url:
@@ -100,20 +105,29 @@ def enviar_apprise(titulo: str, cuerpo: str, tipo: str = "info") -> bool:
 
 
 def _aviso(job: "Job") -> None:
-    """Aviso opcional por Apprise al terminar una tarea larga."""
+    """Aviso al terminar una tarea: al navegador siempre que importe y, si hay URL, por Apprise."""
     try:
         from . import config
+        duracion = (job.finished or time.time()) - (job.started or job.created)
+        cuerpo = f"{job.status} · {job.done} elementos · {round(duracion / 60, 1)} min"
+        if job.error:
+            cuerpo += f"\n{job.error[:300]}"
+        try:
+            from . import extras2
+            if job.status in ("error", "cancelled") or duracion >= 60:
+                extras2.aviso(("Tarea " + ("fallida" if job.status == "error" else
+                                           "cancelada" if job.status == "cancelled" else "terminada")
+                               + ": " + job.label), cuerpo,
+                              "warning" if job.status in ("error", "cancelled") else "info")
+        except Exception:  # noqa: BLE001
+            pass
         url = config.get_setting("apprise_url", "")
         if not url:
             return
-        duracion = (job.finished or time.time()) - (job.started or job.created)
         # los fallos se avisan siempre; las tareas correctas, solo si son largas
         if job.status == "done" and duracion < 120 and job.done < 500:
             return
         import httpx
-        cuerpo = f"{job.status} · {job.done} elementos · {round(duracion / 60, 1)} min"
-        if job.error:
-            cuerpo += f"\n{job.error[:300]}"
         httpx.post(url, json={"title": f"Mediascraper · {job.label}", "body": cuerpo,
                               "type": "info" if job.status == "done" else "warning"},
                    timeout=8)

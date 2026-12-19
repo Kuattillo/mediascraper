@@ -1,5 +1,42 @@
 # Cambios
 
+## 3.18.0 — 2026-12-19
+
+### Novedades
+- **Tamaño de carátulas en español**: los botones pasan de S/M/L a **P/M/G** (Pequeñas, Medianas, Grandes).
+- **Continuar viendo y abandonadas** (Análisis): series empezadas sin terminar según Plex/Jellyfin/Emby,
+  con lo que llevas visto y lo que falta; las que llevan más de N meses sin tocarse (ajustable) salen
+  como abandonadas. Botón *Actualizar visto* para releer los servidores.
+- **Filmografía incompleta** (Análisis): películas de tus directores (créditos de TMDB) que no tienes,
+  con botón para pedirlas a Radarr.
+- **Recomendaciones por similitud** (Análisis): lo que TMDB recomienda a partir de tus títulos con
+  nota ≥ 7 que aún no tienes, ordenado por cuántas veces aparece; se piden a Radarr o Sonarr.
+- **Descuadre con Radarr/Sonarr** (Descargas): títulos de la biblioteca sin monitorizar y títulos en
+  Radarr/Sonarr sin ficheros.
+- **Títulos sueltos** (Análisis): películas fuera de su carpeta (raíz de la biblioteca o carpeta
+  compartida) con propuesta de destino y *Mover seleccionados* (mueve dentro de la biblioteca, no borra).
+- **Etiquetas personales**: marca títulos (en la ficha o en lote desde la barra de selección),
+  filtro por etiqueta en la biblioteca y se ven en la tarjeta.
+- **Planificador por horas**: copia de seguridad, foto de espacio e informe con hora fija
+  (Ajustes → Barrido automático).
+- **API para integraciones**: token `X-API-Key` (o `?token=`) con `/api/ext/status`,
+  `/api/ext/scan`, `/api/ext/request`, `/api/ext/retry`, y **webhook** `/api/webhook/arr` para
+  Radarr/Sonarr (avisa al importar y lanza un escaneo suave). Token renovable desde Ajustes.
+- **Abrir en Plex / Jellyfin** desde la ficha (enlace a la búsqueda del título en cada servidor).
+- **Bitrate bajo** (Idiomas): ficheros con poco bitrate para su resolución usando tamaño y duración
+  (probe_cache; avisa si aún no hay duraciones y ofrece analizar idiomas).
+- **Subtítulos en inglés** además de los de español (botón *Subs EN que faltan*); los subtítulos
+  «forzados» ya no cuentan como subtítulo completo de un idioma.
+- **Avisos en el navegador**: notificaciones del sistema al terminar/fallar tareas y en los avisos
+  de Apprise (requiere HTTPS o localhost y el permiso del navegador; preferencia en Ajustes).
+- **Aniversarios** (Análisis): títulos que cumplen años redondos (5, 10, 15, 20, 25, 30, 40, 50).
+- **Series al día** (Descargas): series de Sonarr con todos los episodios descargados y aún
+  monitorizadas, con opción de quitarles la monitorización (no borra nada).
+
+### Correcciones
+- `restaurar_backup` y el planificador usan `int(float())` para ajustes que pueden venir con decimales.
+- Las rutas `/api/...` de TMDB van en la misma sesión que el resto (sin peticiones duplicadas).
+
 ## 3.17.0 — 2026-12-18
 
 ### Novedades

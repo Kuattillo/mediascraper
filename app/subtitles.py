@@ -46,11 +46,12 @@ def login() -> str | None:
 
 
 def search(imdb_id: str | None, season: int | None, episode: int | None,
-           title: str | None = None, year: int | None = None) -> dict | None:
-    """Devuelve el mejor subtítulo en español."""
+           title: str | None = None, year: int | None = None,
+           lang: str = "es") -> dict | None:
+    """Devuelve el mejor subtítulo en el idioma indicado."""
     if not key_ok():
         return None
-    params = {"languages": "es", "order_by": "download_count", "order_direction": "desc"}
+    params = {"languages": lang, "order_by": "download_count", "order_direction": "desc"}
     if imdb_id:
         params["imdb_id"] = imdb_id.lstrip("t").lstrip("0") or imdb_id
     elif title:
@@ -77,10 +78,10 @@ def search(imdb_id: str | None, season: int | None, episode: int | None,
     return {"file_id": archivos[0].get("file_id"),
             "nombre": archivos[0].get("file_name"),
             "descargas": atributos.get("download_count"),
-            "idioma": "es"}
+            "idioma": lang}
 
 
-def download(sub: dict, destino_base: str) -> str | None:
+def download(sub: dict, destino_base: str, lang: str | None = None) -> str | None:
     """Descarga y descomprime el .srt junto al vídeo."""
     if not sub or not sub.get("file_id"):
         return None
@@ -96,7 +97,7 @@ def download(sub: dict, destino_base: str) -> str | None:
         return None
     if not link:
         return None
-    destino = f"{destino_base}.es.srt"
+    destino = f"{destino_base}.{lang or (sub.get('idioma') or 'es')}.srt"
     if os.path.exists(destino):
         return destino
     try:
@@ -111,26 +112,37 @@ def download(sub: dict, destino_base: str) -> str | None:
     return destino
 
 
-def fetch_for(payload: dict, video_path: str) -> str | None:
-    """Busca y guarda el subtítulo del título/episodio indicado."""
+def fetch_for(payload: dict, video_path: str, lang: str = "es") -> str | None:
+    """Busca y guarda el subtítulo del título/episodio indicado en ese idioma."""
     if not key_ok():
         return None
     ids = payload.get("ids") or {}
     season = payload.get("_season")
     episode = payload.get("_episode")
     sub = search(ids.get("imdb"), season, episode,
-                 payload.get("title"), payload.get("year"))
+                 payload.get("title"), payload.get("year"), lang=lang)
     if not sub:
         return None
     base = os.path.splitext(video_path)[0]
-    return download(sub, base)
+    return download(sub, base, lang)
+
+
+MARCAS_IDIOMA = {
+    "es": (".es", ".spa", "spanish", "español", "espanol", "castellano"),
+    "en": (".en", ".eng", "english", "inglés", "ingles"),
+}
 
 
 def _tiene_sub_es(video_path: str) -> bool:
     """¿Hay ya un subtítulo en español junto al vídeo (por nombre)?"""
+    return _tiene_sub(video_path, "es")
+
+
+def _tiene_sub(video_path: str, lang: str = "es") -> bool:
+    """¿Hay ya un subtítulo en ese idioma junto al vídeo? Los «forced» no cuentan como completos."""
     carpeta = os.path.dirname(video_path)
     base = os.path.basename(os.path.splitext(video_path)[0]).lower()
-    marcas = (".es", ".spa", "spanish", "español", "espanol", "castellano", "forzados")
+    marcas = MARCAS_IDIOMA.get(lang, (f".{lang}", lang))
     try:
         nombres = os.listdir(carpeta)
     except OSError:
@@ -141,9 +153,60 @@ def _tiene_sub_es(video_path: str) -> bool:
             continue
         if not low.startswith(base):
             continue
-        if any(m in low[len(base):] for m in marcas):
+        sufijo = low[len(base):]
+        if "forzado" in sufijo or "forced" in sufijo:
+            continue
+        if any(m in sufijo for m in marcas):
             return True
     return False
+
+
+def lote(job=None, limite: int = 200, idiomas: list[str] | None = None) -> dict:
+    """Descarga subtítulos en los idiomas indicados para los vídeos que no los tengan."""
+    idiomas = [x for x in (idiomas or ["es"]) if x in MARCAS_IDIOMA] or ["es"]
+    if not key_ok():
+        return {"descargados": 0, "sin": 0, "revisados": 0, "detalle": "falta la clave de OpenSubtitles"}
+    if not login():
+        return {"descargados": 0, "sin": 0, "revisados": 0,
+                "detalle": "OpenSubtitles no acepta el usuario/contraseña"}
+    with config.connect() as conn:
+        filas = conn.execute(
+            "SELECT id, path, season, episode, payload FROM files WHERE kind='video'"
+            " AND media_key IS NOT NULL ORDER BY path").fetchall()
+    carpetas: dict[str, list] = {}
+    for r in filas:
+        carpetas.setdefault(os.path.dirname(r["path"]), []).append(r)
+    if job:
+        job.set_total(len(carpetas))
+    descargados = sin = revisados = 0
+    for num, (carpeta, ficheros) in enumerate(carpetas.items()):
+        if job:
+            job.check()
+            if num % 25 == 0:
+                job.say(f"subtítulos {'/'.join(idiomas)} · {num}/{len(carpetas)} carpetas"
+                        f" · {descargados} descargados")
+        for r in ficheros:
+            ruta = r["path"]
+            try:
+                payload = json.loads(r["payload"] or "{}")
+            except ValueError:
+                payload = {}
+            payload["_season"] = r["season"]
+            payload["_episode"] = r["episode"]
+            for lang in idiomas:
+                if _tiene_sub(ruta, lang):
+                    continue
+                revisados += 1
+                nuevo = fetch_for(payload, ruta, lang=lang)
+                if nuevo:
+                    descargados += 1
+                else:
+                    sin += 1
+                if descargados + sin >= limite:
+                    return {"descargados": descargados, "sin": sin, "revisados": revisados}
+        if job:
+            job.tick(1)
+    return {"descargados": descargados, "sin": sin, "revisados": revisados}
 
 
 def lote_es(job=None, limite: int = 200) -> dict:

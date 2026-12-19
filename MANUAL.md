@@ -482,6 +482,26 @@ la API los exige— cada ficha muestra un botón **Subtítulos** que busca en es
 - **Deshacer por sesión**: en Historial, las operaciones se agrupan en bloques de 10 minutos y
   se revierten en bloque.
 
+## 20 quinquies. Lo visto, etiquetas, API y aniversarios
+
+- **Continuar viendo** (Análisis): series a medio ver y abandonadas según Plex/Jellyfin/Emby.
+  «Actualizar visto» relee los servidores; el umbral de abandono se ajusta en la misma fila.
+- **Filmografía** y **Recomendaciones** (Análisis): dos trabajos de TMDB. «Calcular recomendaciones»
+  descarga créditos y recomendaciones de los títulos con nota ≥ 7; «Buscar filmografía» busca las
+  películas de esos directores que faltan.
+- **Títulos sueltos**: películas fuera de su carpeta propia con destino propuesto y *Mover
+  seleccionados* (dentro de la misma biblioteca).
+- **Etiquetas**: en la ficha (tarjeta Etiquetas) o en lote desde la barra de selección; filtro en
+  la barra de vistas de la biblioteca.
+- **API e integraciones** (Ajustes): token de API con `/api/ext/status`, `/api/ext/scan`,
+  `/api/ext/request` y `/api/ext/retry` (cabecera `X-API-Key`); webhook `/api/webhook/arr?token=…`
+  para Radarr/Sonarr.
+- **Avisos del navegador**: casilla en Ajustes y botón «Permitir avisos»; hay que usar HTTPS o
+  localhost y tener la pestaña abierta.
+- **Bitrate bajo** y **Subs EN que faltan** están en el panel de idiomas.
+- **Descargas**: «Ver descuadre» (biblioteca frente a Radarr/Sonarr) y «Series al día».
+- **Aniversarios** en Análisis.
+
 ## 20 quater. Disco, calidad, sagas, bloqueados y servidores
 
 - **Guarda de espacio** (Ajustes → Disco y descargas): pausa qBittorrent si un disco baja del

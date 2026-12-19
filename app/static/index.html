@@ -429,7 +429,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.17.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.18.0">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -528,9 +528,9 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <button id="libClear" title="Limpiar búsqueda">×</button>
         </div>
         <div class="seg" id="segCard" title="Tamaño de las carátulas">
-          <button class="abtn cardbtn" data-card="120" title="Carátulas pequeñas">S</button>
-          <button class="abtn cardbtn" data-card="150" title="Tamaño normal">M</button>
-          <button class="abtn cardbtn" data-card="205" title="Carátulas grandes">L</button>
+          <button class="abtn cardbtn" data-card="120" title="Carátulas pequeñas">P</button>
+          <button class="abtn cardbtn" data-card="150" title="Carátulas medianas">M</button>
+          <button class="abtn cardbtn" data-card="205" title="Carátulas grandes">G</button>
         </div>
         <select id="libVoto" title="Filtrar por nota de TMDB">
           <option value="">Cualquier nota</option>
@@ -544,6 +544,9 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <span class="dim" style="font-size:11.5px">Vistas</span>
         <span id="viewsChips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></span>
         <span class="spacer"></span>
+        <select id="libTag" title="Filtrar por etiqueta personal" style="min-width:130px">
+          <option value="">Cualquier etiqueta</option>
+        </select>
         <input id="viewName" placeholder="Nombre de la vista" style="width:170px;display:none">
         <button id="btnSaveView" title="Guarda los filtros actuales con un nombre para volver a ellos con un clic">Guardar vista</button>
       </div>
@@ -726,6 +729,56 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       <div id="smBody" class="dim">—</div>
     </div>
 
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="wtInfo">Continuar viendo · series empezadas sin terminar según Plex/Jellyfin</span>
+        <span class="spacer"></span>
+        <label style="font-size:11.5px" class="dim">abandonada tras <input id="wtMeses" type="number" min="1" max="60" step="1" style="width:52px"> meses</label>
+        <button onclick="refreshWatch()" title="Vuelve a leer lo visto en Plex, Jellyfin y Emby">Actualizar visto</button>
+        <button onclick="loadWatch()">Ver lo que estás viendo</button>
+      </div>
+      <div id="wtBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="fgInfo">Filmografía · películas de tus directores que no tienes</span>
+        <span class="spacer"></span>
+        <button onclick="scanFilmografia()" title="Descarga créditos de TMDB y busca las filmografías de los directores con más títulos">Buscar filmografía</button>
+        <button onclick="loadFilmografia()">Ver filmografía</button>
+      </div>
+      <div id="fgBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="rcInfo">Recomendaciones · por similitud con tus títulos mejor valorados</span>
+        <span class="spacer"></span>
+        <button onclick="scanRecos()" title="Pide a TMDB las recomendaciones de los títulos con nota ≥ 7">Calcular recomendaciones</button>
+        <button onclick="loadRecos()">Ver recomendaciones</button>
+      </div>
+      <div id="rcBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="loInfo">Títulos sueltos · películas fuera de su propia carpeta</span>
+        <span class="spacer"></span>
+        <button onclick="loadLoose()">Buscar sueltos</button>
+        <button class="primary" onclick="moverLoose()" title="Mueve las películas marcadas a su carpeta de título">Mover seleccionados</button>
+      </div>
+      <div id="loBody" class="dim">—</div>
+    </div>
+
+    <div class="panel" style="margin-bottom:14px">
+      <div class="filters">
+        <span class="dim" id="anInfo">Aniversarios · títulos que cumplen años redondos</span>
+        <span class="spacer"></span>
+        <button onclick="loadAniversarios()">Ver aniversarios</button>
+      </div>
+      <div id="anBody" class="dim">—</div>
+    </div>
+
     <div class="panel">
       <div class="filters">
         <span class="dim" id="lgInfo">Idiomas de audio y subtítulos</span>
@@ -735,6 +788,8 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <button onclick="bajarSubsEs()"
                 title="Busca en OpenSubtitles subtítulos en español para los vídeos que no tienen ninguno y los guarda junto al vídeo">Subs ES que faltan</button>
         <button onclick="loadIdiomas()">Actualizar</button>
+        <button onclick="loadBitrate()" title="Ficheros con poco bitrate para su resolución, según tamaño y duración">Bitrate bajo</button>
+        <button onclick="pedirSubsEn()" title="Baja subtítulos en inglés para los vídeos que no los tienen">Subs EN que faltan</button>
       </div>
       <div id="lgBody" class="dim">—</div>
     </div>
@@ -758,6 +813,14 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
         <span class="spacer"></span>
         <button onclick="loadDownloads()" title="Volver a consultar las instancias">Actualizar</button>
       </div>
+      <div class="filters" style="border-bottom:none;padding:0 0 10px">
+        <span class="dim">Reconciliación con Radarr/Sonarr</span>
+        <span class="spacer"></span>
+        <button onclick="loadReconcile()" title="Títulos en la biblioteca sin monitorizar en Radarr/Sonarr, y títulos en Radarr/Sonarr sin ficheros">Ver descuadre</button>
+        <button onclick="loadUptodate()" title="Series de Sonarr con todos los episodios descargados">Series al día</button>
+      </div>
+      <div id="dlReconcile" style="margin-bottom:14px"></div>
+      <div id="dlUptodate" style="margin-bottom:14px"></div>
       <div id="dlStalled" style="margin-bottom:14px"></div>
       <div id="dlHealth"></div>
     </div>
@@ -994,6 +1057,12 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <input type="time" id="sWinTo" style="width:120px">
           <span class="dim" style="font-size:11px">(p. ej. 02:00 → 07:00)</span>
         </div>
+        <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <label style="font-size:12px">Copia de seguridad a las <input type="time" id="sHoraBk" style="width:110px"></label>
+          <label style="font-size:12px">Foto de espacio a las <input type="time" id="sHoraSnap" style="width:110px"></label>
+          <label style="font-size:12px">Informe a las <input type="time" id="sHoraInf" style="width:110px"></label>
+        </div>
+        <p class="dim" style="font-size:11px;margin:6px 0 0">Vacío = cada 24 h (o según el intervalo elegido arriba).</p>
         <hr style="border:none;border-top:1px solid var(--border-subtle);margin:14px 0 10px">
         <label for="sInforme" style="font-size:12px;color:var(--texto-3)">Informe periódico por Apprise</label>
         <div class="row" style="gap:8px;margin-top:6px;align-items:center">
@@ -1053,6 +1122,29 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
       </div>
 
       <div class="card2">
+        <h3>Avisos del navegador · API e integraciones</h3>
+        <p class="dim" style="font-size:11.5px;margin:0 0 10px">
+          Avisos del navegador: notificaciones del sistema (requiere HTTPS o localhost y esta pestaña abierta).
+          Token de API: para Home Assistant o scripts, y para que Radarr/Sonarr llamen al webhook al importar.</p>
+        <label class="opt"><span><b>Avisos en el navegador</b>
+          <small>Al terminar o fallar una tarea, y en los avisos del Apprise.</small></span>
+          <input type="checkbox" id="sBrowserNotify"></label>
+        <div class="row" style="gap:8px;margin-bottom:10px">
+          <button onclick="activarAvisos()" title="Pide permiso al navegador para mostrar notificaciones">Permitir avisos</button>
+          <span class="dim" id="notifState" style="font-size:11.5px"></span>
+        </div>
+        <label style="font-size:12px;color:var(--texto-3)">Token de API</label>
+        <div class="row" style="gap:8px;margin-top:4px">
+          <input id="sApiToken" readonly style="flex:1;font-family:var(--mono);font-size:11.5px">
+          <button onclick="navigator.clipboard.writeText($('#sApiToken').value).then(()=>toast('Token copiado'))">Copiar</button>
+          <button onclick="regenerarToken()" title="Invalida el token actual y crea otro">Nuevo</button>
+        </div>
+        <p class="dim" style="font-size:11px;margin:8px 0 0">
+          Webhook de Radarr/Sonarr: <code id="whUrl"></code> · cabecera <code>X-API-Key</code>
+        </p>
+      </div>
+
+      <div class="card2">
         <h3>Mantenimiento</h3>
         <label style="font-size:12px;color:var(--texto-3)">Patrones excluidos (uno por línea, regex)</label>
         <textarea id="sExclude" rows="4" style="width:100%;font-family:var(--mono);font-size:12px"
@@ -1098,6 +1190,9 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
   <button onclick="selFaltantes()" title="Pide a Sonarr los episodios que faltan de las series seleccionadas que ya estén allí">Faltantes → Sonarr</button>
   <button class="danger" id="btnSelDelete" data-del onclick="selDelete()"
           title="Borra el título: el fichero de contenido y todo lo asociado en su carpeta.">Borrar</button>
+  <button onclick="selTagToggle()" title="Pon una etiqueta a los títulos seleccionados">Etiquetar</button>
+  <input id="selTagInput" placeholder="etiqueta" style="width:130px;display:none" onkeydown="if(event.key==='Enter')selTagGo()">
+  <button id="selTagGo" style="display:none" onclick="selTagGo()">OK</button>
   <button class="primary" onclick="applySelection()" data-ren>Renombrar</button>
   <button onclick="clearSel()">Quitar</button>
 </div>
@@ -1821,13 +1916,13 @@ function fillLibSelect(){
 }
 
 /* ---------------- biblioteca ---------------- */
-let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:"", voto:""};
+let LIB = {offset:0, kind:"", missing:false, q:"", total:0, lib:0, audience:"", letter:"", voto:"", tag:""};
 
 function guardarFiltros(){
   try {
     localStorage.setItem("ms-filtros", JSON.stringify({
       kind: LIB.kind, lib: LIB.lib, audience: LIB.audience,
-      missing: LIB.missing, q: LIB.q, voto: LIB.voto
+      missing: LIB.missing, q: LIB.q, voto: LIB.voto, tag: LIB.tag
     }));
   } catch(e){}
 }
@@ -1840,6 +1935,7 @@ function restaurarFiltros(){
     LIB.missing = !!g.missing;
     LIB.q = g.q || "";
     LIB.voto = g.voto || "";
+    LIB.tag = g.tag || "";
   } catch(e){}
   document.querySelectorAll(".kbtn").forEach(b =>
     b.classList.toggle("on", (b.dataset.kind || "") === LIB.kind));
@@ -1848,6 +1944,8 @@ function restaurarFiltros(){
   const cq = document.querySelector("#libQuery"); if(cq) cq.value = LIB.q;
   const cm = document.querySelector("#libMissing"); if(cm) cm.checked = LIB.missing;
   const cv = document.querySelector("#libVoto"); if(cv) cv.value = LIB.voto || "";
+  const ct = document.querySelector("#libTag"); if(ct) ct.value = LIB.tag || "";
+  cargarEtiquetas();
 }
 let LIB_SEQ = 0;
 async function loadLibrary(){
@@ -1857,7 +1955,8 @@ async function loadLibrary(){
   let d;
   try {
     const _v = LIB.voto || "";
-    const _extra = _v === "low5" ? "&voto_max=4.99" : (_v ? `&voto_min=${_v}` : "");
+    const _extra = (_v === "low5" ? "&voto_max=4.99" : (_v ? `&voto_min=${_v}` : ""))
+      + (LIB.tag ? `&tag=${encodeURIComponent(LIB.tag)}` : "");
     d = await api(`/api/library?kind=${LIB.kind}&missing=${LIB.missing?1:0}&q=${encodeURIComponent(LIB.q)}`
       + `&offset=0&limit=4000&lib=${LIB.lib}&audience=${LIB.audience}${_extra}`);
   } catch(e){
@@ -1909,7 +2008,7 @@ async function loadLibrary(){
         ${i.has_poster?'':'<span class="noartflag">SIN CARTEL</span>'}
         <input type="checkbox" class="pick" data-id="${i.id}" onclick="event.stopPropagation();togglePick(${i.id},this.checked)" ${SEL.has(i.id)?'checked':''}>
       </div>
-      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${colorEmision?`<i class="estado2" style="background:${colorEmision}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}${i.rating?` · ★ ${Number(i.rating).toFixed(1)}`:''}</div></div>
+      <div class="meta"><div class="tt">${esc(i.title)}</div><div class="yy">${color?`<i class="estado" style="background:${color}" title="${esc(tituloEstado)}"></i>`:''}${colorEmision?`<i class="estado2" style="background:${colorEmision}" title="${esc(tituloEstado)}"></i>`:''}${esc(sub||'')}${i.rating?` · ★ ${Number(i.rating).toFixed(1)}`:''}${(i.tags||[]).map(t=>` · #${esc(t.nombre)}`).join("")}</div></div>
     </div>`;
   }).join("");
 }
@@ -2185,6 +2284,7 @@ $("#libSel").onchange=()=>{
 };
 $("#libMissing").onchange=()=>{ LIB.missing=$("#libMissing").checked; LIB.offset=0; guardarFiltros(); loadLibrary(); };
 $("#libVoto").onchange=()=>{ LIB.voto=$("#libVoto").value; LIB.offset=0; guardarFiltros(); loadLibrary(); };
+$("#libTag").onchange=()=>{ LIB.tag=$("#libTag").value; LIB.offset=0; guardarFiltros(); loadLibrary(); };
 $("#libQuery").oninput=(()=>{let t;return()=>{clearTimeout(t);
   const texto = $("#libQuery").value;
   if(texto === LIB.q) return;
@@ -2214,6 +2314,7 @@ async function openSheet(id){
   const d = await api(`/api/title/${id}`);
   CUR = d; EPS.clear();
   renderSheet(d);
+  pintarEtiquetas();
 }
 async function reloadSheet(id, force){
   const caja = document.createElement("div");
@@ -2391,6 +2492,8 @@ function renderSheet(d){
         <div class="chips" style="margin-top:12px">
           <button class="primary playbtn" onclick="playFile(${d.file_id})">▶ Reproducir</button>
           <button onclick="playExternal(${d.file_id})" title="Abrir en el reproductor externo configurado en Ajustes">Reproducción externa</button>
+          ${STATUS.enlaces && STATUS.enlaces.plex ? `<a class="mini" target="_blank" rel="noopener" href="${esc(verEn("plex", det.title || p.title || ""))}" title="Buscar este título en Plex">Ver en Plex</a>` : ""}
+          ${STATUS.enlaces && STATUS.enlaces.jellyfin ? `<a class="mini" target="_blank" rel="noopener" href="${esc(verEn("jellyfin", det.title || p.title || ""))}" title="Buscar este título en Jellyfin">Ver en Jellyfin</a>` : ""}
           <button onclick="reloadSheet(${d.file_id}, true)">Refrescar datos</button>
           <button onclick="checkTitle(${d.file_id})" title="Revisa la carpeta por si hay ficheros nuevos o cambiados">Comprobar cambios</button>
           ${isSeries?`<button onclick="enrichTitle(${d.file_id})" title="Vuelve a pedir al proveedor el estado de emisión y el número de episodios">Estado y episodios</button>`:''}
@@ -2425,6 +2528,13 @@ function renderSheet(d){
       <div id="cands"></div>
     </div>
     <div id="artPicker" class="card2" style="display:none"></div>
+    <div class="card2" id="tagCard"><h3>Etiquetas</h3>
+      <div id="tagChips" class="chips" style="margin-bottom:8px"></div>
+      <div class="row" style="gap:8px">
+        <input id="tagNew" placeholder="nueva etiqueta (p. ej. Navidad)" style="flex:1;max-width:260px" onkeydown="if(event.key==='Enter')ponerEtiqueta()">
+        <button onclick="ponerEtiqueta()">Añadir</button>
+      </div>
+    </div>
     <div class="sheetcols" style="${isSeries?'':'grid-template-columns:1fr'}">
       <div>
         <div class="card2"><h3>Argumento</h3>
@@ -3268,6 +3378,13 @@ async function loadSettings(){
   if($("#sQbUser")) $("#sQbUser").value = s.qb_user || "";
   if($("#sQbPass")){ $("#sQbPass").value = ""; $("#sQbPass").placeholder = s.qb_configurado ? "guardada" : "contraseña"; }
   if($("#sTrashDays")) $("#sTrashDays").value = s.trash_keep_days ?? 0;
+  if($("#sHoraBk")) $("#sHoraBk").value = s.hora_backup || "";
+  if($("#sHoraSnap")) $("#sHoraSnap").value = s.hora_snapshot || "";
+  if($("#sHoraInf")) $("#sHoraInf").value = s.hora_informe || "";
+  if($("#sBrowserNotify")) $("#sBrowserNotify").checked = s.browser_notify === true;
+  if($("#sApiToken")) $("#sApiToken").value = s.api_token || "";
+  if($("#whUrl")) $("#whUrl").textContent = `${location.origin}/api/webhook/arr?token=${s.api_token || ""}`;
+  pintarNotifState();
   loadBackups();
   $("#sThemes").checked = s.themes !== false;
   $("#sTips").checked = s.tooltips !== false;
@@ -3362,6 +3479,10 @@ $("#btnSave").onclick = async ()=>{
   body.disk_alert_pct = parseFloat(($("#sDiskAlert")||{}).value || "0") || 0;
   body.stall_min = parseInt(($("#sStallMin")||{}).value || "30", 10) || 30;
   body.trash_keep_days = parseInt(($("#sTrashDays")||{}).value || "0", 10) || 0;
+  body.hora_backup = (($("#sHoraBk")||{}).value || "");
+  body.hora_snapshot = (($("#sHoraSnap")||{}).value || "");
+  body.hora_informe = (($("#sHoraInf")||{}).value || "");
+  body.browser_notify = $("#sBrowserNotify") ? $("#sBrowserNotify").checked : false;
   body.qb_url = (($("#sQbUrl")||{}).value || "").trim();
   body.qb_user = (($("#sQbUser")||{}).value || "").trim();
   if(($("#sQbPass")||{}).value) body.qb_pass = $("#sQbPass").value;
@@ -3752,16 +3873,18 @@ function pintarVistas(){
     : `<span class="dim" style="font-size:11.5px">ninguna</span>`;
 }
 function vistaActual(){ return {kind:LIB.kind, lib:LIB.lib, audience:LIB.audience, missing:LIB.missing,
-  q:LIB.q, voto:(($("#libVoto")||{}).value)||""}; }
+  q:LIB.q, voto:(($("#libVoto")||{}).value)||"", tag:(($("#libTag")||{}).value)||""}; }
 function aplicarVista(i){
   const v = vistasGuardadas()[i]; if(!v) return;
   LIB.kind = v.kind || ""; LIB.audience = v.audience || ""; LIB.lib = v.lib || 0;
-  LIB.missing = !!v.missing; LIB.q = v.q || ""; LIB.voto = v.voto || ""; LIB.letter = ""; LIB.offset = 0;
+  LIB.missing = !!v.missing; LIB.q = v.q || ""; LIB.voto = v.voto || ""; LIB.tag = v.tag || "";
+  LIB.letter = ""; LIB.offset = 0;
   document.querySelectorAll(".kbtn").forEach(b=>b.classList.toggle("on",(b.dataset.kind||"")===LIB.kind));
   document.querySelectorAll(".abtn[data-aud]").forEach(b=>b.classList.toggle("on",(b.dataset.aud||"")===LIB.audience));
   if($("#libQuery")) $("#libQuery").value = LIB.q;
   if($("#libMissing")) $("#libMissing").checked = LIB.missing;
   if($("#libVoto")) $("#libVoto").value = LIB.voto;
+  if($("#libTag")) $("#libTag").value = LIB.tag;
   fillLibSelect(); if($("#libSel")) $("#libSel").value = String(LIB.lib||0);
   guardarFiltros(); loadLibrary();
 }
@@ -3899,6 +4022,276 @@ async function restaurarBackup(nombre){
   const r = await post("/api/backups/restore", {nombre});
   toast(r.ok ? `Copia restaurada. Seguridad previa: ${r.seguridad}` : (r.detalle || "No se pudo restaurar"), r.ok ? "" : "err");
   if(r.ok) loadBackups();
+}
+
+/* ---------------- apertura en Plex / Jellyfin ---------------- */
+function verEn(servidor, titulo){
+  const t = encodeURIComponent(titulo || "");
+  const e = STATUS.enlaces || {};
+  if(!t || !e[servidor]) return "#";
+  return servidor === "plex" ? `${e.plex}/web/index.html#!/search?query=${t}`
+    : `${e.jellyfin}/web/#/search.html?query=${t}`;
+}
+
+/* ---------------- continuar viendo ---------------- */
+async function refreshWatch(){
+  try{ const r = await post("/api/watch/refresh", {}); toast("Leyendo lo visto en los servidores…", ""); }catch(e){ toast("No se pudo lanzar", "err"); }
+}
+async function loadWatch(){
+  const caja = $("#wtBody"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando…</div>`;
+  let d; try{
+    const m = ($("#wtMeses")||{}).value;
+    d = await api("/api/watch" + (m ? `?meses=${encodeURIComponent(m)}` : ""));
+  }catch(e){ caja.innerHTML = ""; return; }
+  if($("#wtMeses") && !$("#wtMeses").value) $("#wtMeses").value = d.meses;
+  const fuentes = (d.fuentes || []).join(", ");
+  $("#wtInfo").textContent = `Continuar viendo · a medio ver: ${d.total_en_curso} · abandonadas: ${d.total_abandonadas}`
+    + (fuentes ? ` · fuentes: ${fuentes}` : " · aún sin datos de Plex/Jellyfin: pulsa «Actualizar visto»");
+  const fila = x => `<div class="sp-row"><b>${esc(x.title)}${x.year?` <span class="dim">(${x.year})</span>`:""}</b>
+    <span class="dim">${x.vistos} de ${x.total} vistos · faltan ${x.restan}${x.meses?` · abandonada hace ${x.meses} meses`:""}</span></div>`;
+  caja.innerHTML = (d.en_curso.length ? `<h4 style="margin:6px 0">A medio ver</h4>` + d.en_curso.map(fila).join("") : "")
+    + (d.abandonadas.length ? `<h4 style="margin:14px 0 6px">Abandonadas</h4>` + d.abandonadas.map(fila).join("") : "")
+    + (!d.en_curso.length && !d.abandonadas.length ? `<div class="dim" style="font-size:12px">Nada a medio ver.</div>` : "");
+}
+
+/* ---------------- filmografía ---------------- */
+async function scanFilmografia(){
+  try{ const r = await post("/api/tmdb/extra", {}); toast("Descargando créditos de TMDB (tarda unos minutos)…", ""); }catch(e){}
+  try{ await post("/api/filmografia/scan", {}); toast("Buscando filmografías…", ""); }catch(e){}
+}
+async function loadFilmografia(){
+  const caja = $("#fgBody"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando…</div>`;
+  let d; try{ d = await api("/api/filmografia"); }catch(e){ caja.innerHTML = ""; return; }
+  window.__FG = d.personas || [];
+  if(!window.__FG.length){ caja.innerHTML = `<div class="dim" style="font-size:12px">Sin resultado todavía. Pulsa «Buscar filmografía».</div>`; return; }
+  $("#fgInfo").textContent = `Filmografía · ${window.__FG.length} directores con títulos fuera de la biblioteca`;
+  caja.innerHTML = window.__FG.map((p,i)=>`
+    <div class="sp-row"><b>${esc(p.name)} <span class="dim">(${p.tengo} en tu biblioteca)</span></b>
+      <span class="dim">faltan ${p.total_faltan}: ${(p.faltan||[]).slice(0,6).map(f=>esc(f.title)+(f.year?` (${f.year})`:"")).join(", ")}${p.total_faltan>6?"…":""}</span>
+      <button class="mini" onclick="pedirFilmografia(${i})" title="Pide a Radarr las películas que faltan de este director">Pedir faltantes</button>
+    </div>`).join("");
+}
+async function pedirFilmografia(i){
+  const p = (window.__FG||[])[i]; if(!p) return;
+  const ok = await confirmAsk(`Se pedirán a Radarr <b>${p.faltan.length}</b> película(s) de <b>${esc(p.name)}</b>.<br><br>¿Continuar?`,
+    {title:"Pedir filmografía", ok:"Pedir"});
+  if(!ok) return;
+  const r = await post("/api/filmografia/request", {tmdb: p.faltan.map(f=>f.tmdb)});
+  toast(r.ok ? `Pedidas: ${(r.pedidas||[]).join(", ")}${(r.errores||[]).length?` · ${r.errores.length} con error`:""}`
+            : ((r.errores||[])[0] || r.detalle || "No se pudo pedir"), r.ok ? "" : "err");
+}
+
+/* ---------------- recomendaciones ---------------- */
+async function scanRecos(){
+  try{ await post("/api/tmdb/extra", {}); toast("Calculando recomendaciones con TMDB (tarda unos minutos)…", ""); }catch(e){}
+}
+async function loadRecos(){
+  const caja = $("#rcBody"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando…</div>`;
+  let d; try{ d = await api("/api/recos"); }catch(e){ caja.innerHTML = ""; return; }
+  window.__RC = d.items || [];
+  $("#rcInfo").textContent = `Recomendaciones · ${d.total} candidatas según ${d.analizados} títulos analizados`;
+  if(!d.items.length){ caja.innerHTML = `<div class="dim" style="font-size:12px">Sin recomendaciones todavía. Pulsa «Calcular recomendaciones».</div>`; return; }
+  caja.innerHTML = d.items.map((x,i)=>`<div class="sp-row">
+      <b>${esc(x.title)}${x.year?` <span class="dim">(${x.year})</span>`:""}${x.rating?` · ★ ${Number(x.rating).toFixed(1)}`:""}</b>
+      <span class="dim">${x.kind==="movie"?"película":"serie"} · recomendada ${x.veces}×${(x.porque||[]).length?` · porque tienes: ${x.porque.map(esc).join(", ")}`:""}</span>
+      <button class="mini" onclick="pedirReco(${i})" title="Pedir a Radarr/Sonarr">Pedir</button>
+    </div>`).join("");
+}
+async function pedirReco(i){
+  const x = (window.__RC||[])[i]; if(!x) return;
+  const ok = await confirmAsk(`Se pedirá a ${x.kind==="movie"?"Radarr":"Sonarr"} <b>${esc(x.title)}</b>${x.year?` (${x.year})`:""}.<br><br>¿Continuar?`,
+    {title:"Pedir título", ok:"Pedir"});
+  if(!ok) return;
+  const r = await post("/api/recos/request", {items:[{kind:x.kind, tmdb:x.tmdb}]});
+  toast(r.ok ? `Pedido: ${(r.pedidas||[]).join(", ")}` : ((r.errores||[])[0] || r.detalle || "No se pudo pedir"), r.ok ? "" : "err");
+}
+
+/* ---------------- títulos sueltos ---------------- */
+async function loadLoose(){
+  const caja = $("#loBody"); if(!caja) return; caja.innerHTML = `<div class="empty">buscando…</div>`;
+  let d; try{ d = await api("/api/loose"); }catch(e){ caja.innerHTML = ""; return; }
+  window.__LO = d.items || [];
+  $("#loInfo").textContent = `Títulos sueltos · ${d.total} películas fuera de su carpeta`;
+  caja.innerHTML = d.items.length ? d.items.map(x=>`<div class="sp-row">
+      <input type="checkbox" class="lck" value="${x.id}" checked>
+      <b>${esc(x.title)}${x.year?` <span class="dim">(${x.year})</span>`:""}</b>
+      <span class="dim">${esc(x.motivo)} · → ${esc(x.dst.split("/").slice(-2).join("/"))}</span>
+    </div>`).join("") : `<div class="dim" style="font-size:12px">No hay películas sueltas.</div>`;
+}
+async function moverLoose(){
+  const ids = $$("#loBody .lck:checked").map(x=>+x.value);
+  if(!ids.length){ toast("No hay ninguna marcada"); return; }
+  const ok = await confirmAsk(`Se moverán <b>${ids.length}</b> película(s) a su carpeta de título dentro de la misma biblioteca.<br><br>No se borra nada. ¿Continuar?`,
+    {title:"Mover títulos sueltos", ok:"Mover"});
+  if(!ok) return;
+  const r = await post("/api/loose/move", {ids});
+  toast(r.ok ? `${r.movidas} movida(s)${(r.errores||[]).length?` · ${r.errores.length} con error`:""}`
+            : ((r.errores||[])[0] || "No se pudo mover"), r.ok ? "" : "err");
+  loadLoose();
+}
+
+/* ---------------- aniversarios ---------------- */
+async function loadAniversarios(){
+  const caja = $("#anBody"); if(!caja) return; caja.innerHTML = `<div class="empty">calculando…</div>`;
+  let d; try{ d = await api("/api/anniversaries"); }catch(e){ caja.innerHTML = ""; return; }
+  $("#anInfo").textContent = `Aniversarios · en ${d.anio} se cumplen años redondos`;
+  caja.innerHTML = (d.grupos||[]).map(g=>`<div class="sp-row">
+      <b>${g.anios} años</b><span class="dim">${esc(g.items.map(i=>`${i.title} (${i.year})`).join(" · "))}${g.total>6?" …":""}</span>
+    </div>`).join("") || `<div class="dim" style="font-size:12px">Nada que celebrar este año.</div>`;
+}
+
+/* ---------------- bitrate bajo ---------------- */
+async function loadBitrate(){
+  const caja = $("#qlBody"); if(!caja) return; caja.innerHTML = `<div class="empty">midiendo bitrate…</div>`;
+  let d; try{ d = await api("/api/quality/bitrate"); }catch(e){ caja.innerHTML = ""; return; }
+  if(d.falta_probe){
+    $("#qlInfo").textContent = "Bitrate bajo · aún no hay duraciones analizadas";
+    caja.innerHTML = `<div class="empty">El bitrate necesita la duración de cada fichero (probe_cache).
+      <div style="margin-top:10px"><button class="primary" onclick="analizarIdiomas()"
+        title="Analiza pistas de audio y subtítulos; guarda también la duración">Analizar idiomas ahora</button></div></div>`;
+    return;
+  }
+  $("#qlInfo").textContent = `Bitrate bajo · ${d.total} de ${d.analizados} ficheros analizados (con duración conocida)`;
+  caja.innerHTML = (d.items||[]).map(x=>`<div class="sp-row">
+      <b>${esc(x.title||"?")}${x.season!=null?` <span class="dim">T${x.season}E${x.episode||"?"}</span>`:""}</b>
+      <span class="dim">${x.res} · ${x.mbps} Mbps (umbral ${x.umbral}) · ${x.gb} GB · ${x.min} min</span>
+    </div>`).join("") || `<div class="dim" style="font-size:12px">Ninguno por debajo del umbral.</div>`;
+}
+
+/* ---------------- subtítulos en inglés ---------------- */
+async function pedirSubsEn(){
+  try{ const r = await post("/api/subtitles/lang", {idiomas:["en"], limit:200});
+    toast(r.status ? "Buscando subtítulos en inglés…" : (r.detalle || "No se pudo lanzar"), ""); pollJobs(); }catch(e){ toast("No se pudo lanzar", "err"); }
+}
+
+/* ---------------- descuadre con Radarr/Sonarr ---------------- */
+async function loadReconcile(){
+  const caja = $("#dlReconcile"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando Radarr/Sonarr…</div>`;
+  let d; try{ d = await api("/api/arr/reconcile"); }catch(e){ caja.innerHTML = ""; return; }
+  const lista = (arr, max) => (arr||[]).slice(0,max).map(x=>`<div class="sp-row"><b>${esc(x.title||"")}${x.year?` <span class="dim">(${x.year})</span>`:""}</b>
+      <span class="dim">${x.kind==="movie"?"película":"serie"}${x.instancia?` · ${esc(x.instancia)}`:""}${x.monitored===false?" · sin monitorizar":""}</span></div>`).join("");
+  caja.innerHTML = `<div class="card2">
+    <h3>Descuadre con Radarr/Sonarr <span class="dim" style="font-weight:400">· biblioteca ${d.total_sin_arr} · sin ficheros ${d.total_sin_ficheros}</span></h3>
+    <h4 style="margin:6px 0 4px">En tu biblioteca y sin monitorizar en Radarr/Sonarr (${d.total_sin_arr})</h4>
+    ${lista(d.sin_arr, 40) || `<div class="dim" style="font-size:12px">Nada.</div>`}
+    <h4 style="margin:12px 0 4px">En Radarr/Sonarr y sin ficheros todavía (${d.total_sin_ficheros})</h4>
+    ${lista(d.sin_ficheros, 40) || `<div class="dim" style="font-size:12px">Nada.</div>`}
+  </div>`;
+}
+
+/* ---------------- series al día ---------------- */
+async function loadUptodate(){
+  const caja = $("#dlUptodate"); if(!caja) return; caja.innerHTML = `<div class="empty">consultando Sonarr…</div>`;
+  let d; try{ d = await api("/api/arr/uptodate"); }catch(e){ caja.innerHTML = ""; return; }
+  window.__UD = d.items || [];
+  if(!window.__UD.length){ caja.innerHTML = `<div class="card2"><h3>Series al día</h3><div class="dim" style="font-size:12px">Ninguna serie monitorizada tiene ya todos sus episodios.</div></div>`; return; }
+  caja.innerHTML = `<div class="card2">
+    <h3>Series al día (${d.items.length} de ${d.total}) <span style="flex:1"></span>
+      <button class="danger" onclick="desmarcarAlDia()" title="Quita la monitorización en Sonarr; no borra nada">Desmarcar seleccionadas</button></h3>
+    <div class="dim" style="font-size:11.5px;margin-bottom:6px">Series de Sonarr con todos los episodios descargados y aún monitorizadas.</div>
+    ${d.items.map(x=>`<div class="sp-row"><input type="checkbox" class="uck" value="${x.id}" data-inst="${esc(x.instancia)}" checked>
+      <b>${esc(x.title)}${x.year?` <span class="dim">(${x.year})</span>`:""}</b>
+      <span class="dim">${x.episodios} episodios · ${esc(x.nombre_inst)}</span></div>`).join("")}
+  </div>`;
+}
+async function desmarcarAlDia(){
+  const cajas = $$("#dlUptodate .uck:checked");
+  if(!cajas.length){ toast("No hay ninguna marcada"); return; }
+  const porInst = {};
+  cajas.forEach(c=>{ (porInst[c.dataset.inst] = porInst[c.dataset.inst] || []).push(+c.value); });
+  const ok = await confirmAsk(`Se quitará la monitorización en Sonarr de <b>${cajas.length}</b> serie(s) ya completas.<br><br>No se borra ningún fichero. ¿Continuar?`,
+    {title:"Desmarcar series al día", ok:"Desmarcar"});
+  if(!ok) return;
+  let hechas = 0, errores = [];
+  for(const [inst, ids] of Object.entries(porInst)){
+    const r = await post("/api/arr/unmonitor", {instancia: inst, ids});
+    hechas += (r.desmarcadas||[]).length; errores = errores.concat(r.errores||[]);
+  }
+  toast(`${hechas} desmarcada(s)${errores.length?` · ${errores.length} con error`:""}`, hechas ? "" : "err");
+  loadUptodate();
+}
+
+/* ---------------- etiquetas ---------------- */
+async function cargarEtiquetas(){
+  const sel = $("#libTag"); if(!sel) return;
+  let d; try{ d = await api("/api/tags"); }catch(e){ return; }
+  const actual = sel.value;
+  sel.innerHTML = `<option value="">Cualquier etiqueta</option>` +
+    (d.etiquetas||[]).map(e=>`<option value="${esc(e.nombre)}">${esc(e.nombre)} (${e.n})</option>`).join("");
+  sel.value = actual;
+}
+async function ponerEtiqueta(){
+  const inp = $("#tagNew"), clave = (CUR||{}).media_key;
+  const nombre = (inp ? inp.value : "").trim();
+  if(!clave || !nombre){ toast("Escribe una etiqueta"); return; }
+  const r = await post("/api/tags", {media_key: clave, etiqueta: nombre});
+  if(r.ok){ inp.value = ""; await pintarEtiquetas(); cargarEtiquetas(); toast(`Etiqueta «${nombre}» puesta`); }
+  else toast(r.detalle || "No se pudo", "err");
+}
+async function quitarEtiqueta(nombre){
+  const clave = (CUR||{}).media_key; if(!clave) return;
+  await post("/api/tags", {media_key: clave, etiqueta: nombre, quitar: true});
+  pintarEtiquetas(); cargarEtiquetas();
+}
+async function pintarEtiquetas(){
+  const caja = $("#tagChips"); if(!caja) return;
+  const clave = (CUR||{}).media_key; if(!clave){ caja.innerHTML = ""; return; }
+  let d; try{ d = await api(`/api/tags?clave=${encodeURIComponent(clave)}`); }catch(e){ return; }
+  const tags = d.tags || [];
+  caja.innerHTML = tags.length ? tags.map(t=>`<span class="chip">${esc(t.nombre)}
+      <b style="margin-left:4px;cursor:pointer;opacity:.6" onclick="quitarEtiqueta('${esc(t.nombre)}')" title="Quitar">×</b></span>`).join("")
+    : `<span class="dim" style="font-size:11.5px">Sin etiquetas</span>`;
+}
+function selTagToggle(){
+  const inp = $("#selTagInput"), go = $("#selTagGo");
+  const mostrar = inp.style.display === "none";
+  inp.style.display = mostrar ? "" : "none";
+  go.style.display = mostrar ? "" : "none";
+  if(mostrar) inp.focus();
+}
+async function selTagGo(){
+  const nombre = ($("#selTagInput").value || "").trim();
+  const claves = [...SEL].map(id=>(LIBM[id]||{}).media_key).filter(Boolean);
+  if(!nombre || !claves.length){ toast("Escribe una etiqueta"); return; }
+  const r = await post("/api/tags", {claves, etiqueta: nombre});
+  toast(r.ok ? `Etiqueta «${nombre}» puesta en ${r.puestos} título(s)` : (r.detalle || "No se pudo"), r.ok ? "" : "err");
+  if(r.ok){ $("#selTagInput").value = ""; selTagToggle(); cargarEtiquetas(); loadLibrary(); }
+}
+
+/* ---------------- avisos del navegador ---------------- */
+let _lastNotice = Number(localStorage.getItem("ms-notice-id") || 0);
+function pintarNotifState(){
+  const caja = $("#notifState"); if(!caja) return;
+  if(!("Notification" in window)){ caja.textContent = "este navegador no tiene notificaciones"; return; }
+  const p = Notification.permission;
+  caja.textContent = p === "granted" ? "permiso concedido" : (p === "denied" ? "permiso denegado" : "sin permiso");
+}
+function activarAvisos(){
+  if(!("Notification" in window)){ toast("Este navegador no tiene notificaciones", "err"); return; }
+  Notification.requestPermission().then(()=>{ pintarNotifState();
+    toast(Notification.permission === "granted" ? "Avisos activados en este navegador" : "Permiso no concedido",
+          Notification.permission === "granted" ? "" : "err"); });
+}
+async function pollNotices(){
+  if(!(typeof STATUS !== "undefined" && STATUS.browser_notify)) return;
+  try{
+    const d = await api(`/api/notices?desde=${_lastNotice}`);
+    if(!_lastNotice){ _lastNotice = d.ultimo || 0; localStorage.setItem("ms-notice-id", String(_lastNotice)); return; }
+    if(d.ultimo && d.ultimo < _lastNotice){ _lastNotice = 0; return; }
+    (d.items||[]).forEach(n=>{
+      if("Notification" in window && Notification.permission === "granted")
+        try{ new Notification(n.titulo || "MediaScraper", {body: n.cuerpo || ""}); }catch(e){}
+    });
+    if(d.ultimo && d.ultimo > _lastNotice){ _lastNotice = d.ultimo; localStorage.setItem("ms-notice-id", String(_lastNotice)); }
+  }catch(e){}
+}
+setInterval(pollNotices, 20000);
+async function regenerarToken(){
+  const ok = await confirmAsk("Se creará un token de API nuevo y el anterior dejará de servir (tendrás que actualizarlo en Home Assistant, Radarr y Sonarr). ¿Continuar?",
+    {title:"Nuevo token de API", ok:"Crear nuevo"});
+  if(!ok) return;
+  await post("/api/settings", {api_token_regenerate: true});
+  await refreshStatus(); loadSettings(); toast("Token renovado");
 }
 
 const ORDEN_TABS = ["library","queue","review","plan","activity","upcoming","downloads","analysis","stats","settings"];

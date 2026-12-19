@@ -427,6 +427,56 @@ def pedir_saga(inst_id: str | None, tmdb_ids: list) -> dict:
     return {"ok": bool(hechas), "pedidas": hechas, "errores": errores}
 
 
+def pedir_catalogo(inst_id: str | None, items: list[dict]) -> dict:
+    """Pide títulos a Radarr o Sonarr por id TMDB: items [{"kind": "movie"|"series", "tmdb": ...}]."""
+    hechas, errores = [], []
+    for it in items or []:
+        kind = "series" if it.get("kind") == "series" else "movie"
+        tmdb = str(it.get("tmdb") or "").strip()
+        if not tmdb:
+            continue
+        rama = "series" if kind == "series" else "movie"
+        inst = arr.get(inst_id) if inst_id else None
+        if not inst or inst["kind"] != ("sonarr" if kind == "series" else "radarr"):
+            inst = next((i for i in arr.load(mask=False)
+                         if i["kind"] == ("sonarr" if kind == "series" else "radarr")), None)
+        if not inst:
+            errores.append(f"no hay {'Sonarr' if kind == 'series' else 'Radarr'} configurado")
+            continue
+        bus = arr._get(inst, f"{rama}/lookup", {"term": f"tmdb:{tmdb}"}) or []
+        if not bus:
+            errores.append(f"tmdb-{tmdb}: no aparece en la búsqueda")
+            continue
+        cand = bus[0]
+        if cand.get("id"):
+            errores.append(f"{cand.get('title')}: ya está en {inst['nombre']}")
+            continue
+        try:
+            opciones = arr.options(inst)
+        except Exception:  # noqa: BLE001
+            opciones = {}
+        carpetas = opciones.get("folders") or []
+        perfiles = opciones.get("profiles") or []
+        carpeta = inst.get("folder") or (carpetas[0] if carpetas else "")
+        perfil = inst.get("profile_id") or (perfiles[0].get("id") if perfiles else None)
+        temporadas = None
+        if kind == "series":
+            temporadas = [int(x.get("seasonNumber")) for x in (cand.get("seasons") or [])
+                          if x.get("seasonNumber") is not None] or None
+        res = arr.request(inst, {"title": cand.get("title"), "year": cand.get("year"),
+                                 "tmdb": tmdb, "tvdb": cand.get("tvdbId"),
+                                 "seasons": temporadas or []},
+                          seasons=temporadas, folder=carpeta, profile_id=perfil, monitored=True)
+        if res.get("ok"):
+            hechas.append(cand.get("title"))
+        else:
+            errores.append(f"{cand.get('title')}: {res.get('detalle')}")
+    if hechas:
+        _op("peticion", ", ".join(str(h) for h in hechas[:15]), "desde recomendaciones/sagas",
+            "ok" if not errores else "parcial", json.dumps(errores[:8], ensure_ascii=False))
+    return {"ok": bool(hechas), "pedidas": hechas, "errores": errores}
+
+
 # -------------------------------------------------- importaciones bloqueadas
 def _alnum(texto: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (texto or "").lower())
