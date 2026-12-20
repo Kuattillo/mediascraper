@@ -1,5 +1,18 @@
 # Cambios
 
+## 3.19.0 — 2026-12-19
+
+### Novedades
+- **Fichas de actores y directores sin desbordes**: la ventana de filmografía ya no se sale por
+  arriba ni por abajo. La cabecera (foto, nombre, biografía resumida a 4 líneas) queda fija,
+  la lista de series y películas se desplaza dentro de la ventana y el botón de cerrar siempre
+  está visible en la esquina. Se adapta a ventanas pequeñas.
+- **Iconos en todos los botones**: cada botón de función del programa (escaneo, identificación,
+  refrescar, guardar, borrar, papelera, etiquetar, subtítulos, Radarr/Sonarr, análisis, ajustes,
+  etc.) lleva un icono vectorial acorde con su función. Los botones que se crean dinámicamente
+  también se decoran solos, y los controles que ya son icono (navegación lateral, cerrar, tamaño
+  de carátula P/M/G) se mantienen como estaban.
+
 ## 3.18.1 — 2026-12-19
 
 ### Correcciones
