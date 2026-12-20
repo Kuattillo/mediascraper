@@ -1,5 +1,13 @@
 # Cambios
 
+## 3.19.1 — 2026-12-19
+
+### Correcciones
+- **Ventanas de episodios y de fichas de actores**: ahora dejan un margen superior de unos 3 cm
+  (112 px; 2 cm / 76 px en pantallas bajas o estrechas) y ~1,5 cm por abajo, de modo que la ficha
+  empieza más abajo en pantalla y nunca queda cortada por arriba. La altura máxima se calcula
+  sobre el hueco disponible y la lista sigue desplazándose dentro de la ventana.
+
 ## 3.19.0 — 2026-12-19
 
 ### Novedades

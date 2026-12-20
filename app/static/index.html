@@ -404,10 +404,16 @@ body.hasjobs main,body.hasjobs header{margin-right:var(--w-jobs)}
 td.chk,th.chk{width:34px;text-align:center}
 td.chk input{accent-color:var(--acento);cursor:pointer}
 .eppanel{position:fixed;inset:0;background:#000b;z-index:110;display:none;align-items:center;
-   justify-content:center;padding:26px;backdrop-filter:blur(2px)}
+   justify-content:center;padding:112px 26px 56px;backdrop-filter:blur(2px)}
 .eppanel.on{display:flex}
 .eppanel .box{background:var(--superficie);border:1px solid var(--borde);border-radius:16px;
-   width:min(980px,96vw);max-height:90vh;overflow:auto;box-shadow:var(--sombra-2);position:relative}
+   width:min(980px,100%);max-height:100%;overflow:auto;box-shadow:var(--sombra-2);position:relative}
+@media (max-height:800px){
+  .eppanel{padding:76px 20px 40px}
+}
+@media (max-width:720px){
+  .eppanel{padding:76px 10px 30px}
+}
 .ephero{position:relative;height:min(340px,42vh);background-size:cover;
    background-position:center;border-radius:16px 16px 0 0;overflow:hidden}
 .ephero::after{content:"";position:absolute;inset:0;
@@ -452,7 +458,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.19.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.19.1">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
