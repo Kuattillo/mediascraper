@@ -114,6 +114,11 @@ def _runner(job) -> None:
         elif step == "episodes":
             job.say("descargando datos de los episodios")
             claves = _series_tocadas(job.started or 0) | _series_sin_datos(root_ids=root_ids)
+            if file_ids:
+                with config.connect(busy=3000) as conn:
+                    claves |= {r["media_key"] for r in conn.execute(
+                        f"SELECT DISTINCT media_key FROM files WHERE media_key IS NOT NULL"
+                        f" AND id IN ({','.join('?' * len(file_ids))})", file_ids) if r["media_key"]}
             if claves:
                 d = match.rescrape_series(media_keys=claves, reidentify="auto", job=job)
                 job.say(f"{d['actualizados']} episodios con datos ·"
@@ -222,6 +227,15 @@ def _runner_check(job) -> None:
     if total["nuevos"] or total["cambiados"]:
         job.say("emparejando los nuevos")
         match.match_pending(limit=len(tocar) + 10, file_ids=tocar, job=job)
+        # las series tocadas necesitan los datos de episodios (títulos, sinopsis, still)
+        with config.connect(busy=3000) as conn:
+            claves = {r["media_key"] for r in conn.execute(
+                f"SELECT DISTINCT media_key FROM files WHERE media_key IS NOT NULL"
+                f" AND id IN ({','.join('?' * len(tocar))})", tocar) if r["media_key"]} if tocar else set()
+        if claves:
+            job.say("descargando datos de los episodios")
+            d = match.rescrape_series(media_keys=claves, reidentify="auto", job=job)
+            job.say(f"{d['actualizados']} episodios con datos")
         job.say("recalculando el plan")
         plan.plan_all(file_ids=tocar, job=job)
     job.scope["resultado"] = total
@@ -977,6 +991,8 @@ def files(status: str = "", q: str = "", limit: int = 100, offset: int = 0):
     if status:
         where.append("status IN (%s)" % ",".join("?" * len(status.split(","))))
         params += status.split(",")
+    else:
+        where.append("status != 'missing'")      # los borrados no salen en «Todos»
     if q:
         where.append("(name LIKE ? OR title LIKE ? OR path LIKE ?)")
         params += [f"%{q}%"] * 3
@@ -2081,6 +2097,12 @@ def title_sheet(file_id: int, force: int = 0):
     with config.connect() as conn:
         files = (conn.execute("SELECT * FROM files WHERE media_key=? ORDER BY season, episode",
                               (media_key,)).fetchall() if media_key else [row])
+    # los ficheros borrados (status 'missing') ya no son episodios de la serie
+    vivos = [f for f in files if f["status"] != "missing"]
+    if vivos:
+        files = vivos
+    elif row["status"] != "missing":
+        files = [row]
     STATUS_MAP = {
         "applied": "scrapeado", "ok": "scrapeado", "planned": "identificado",
         "matched": "identificado", "review": "pendiente", "unmatched": "pendiente",
@@ -2239,7 +2261,7 @@ async def scrape_episodes(request: Request):
     ids = [int(i) for i in (body.get("titles") or [])]
     if not ids:
         return {"ok": False, "detail": "sin episodios seleccionados"}
-    job = jobs.start("pipeline", f"scrapeo de {len(ids)} episodios", ["metadata"],
+    job = jobs.start("pipeline", f"scrapeo de {len(ids)} episodios", ["episodes", "metadata"],
                      {"file_ids": ids}, limit=10000, queue=bool(body.get("queue")))
     return {"ok": True, "job": job.as_dict()}
 

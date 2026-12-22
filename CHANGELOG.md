@@ -1,5 +1,23 @@
 # Cambios
 
+## 3.20.0 — 2026-12-19
+
+### Correcciones
+- **Ficheros borrados que seguían apareciendo**: al reemplazar ficheros de una serie o película,
+  los antiguos (marcados como `missing` por el escaneo) ya no se listan en la ficha del título ni
+  en el estado «Todos» de Pendientes; tampoco cuentan como episodios presentes para calcular los
+  faltantes. Se añade en Pendientes el estado **«Perdidos (borrados del disco)»** para consultarlos
+  aparte. Los ficheros que reaparecen en su sitio vuelven solos al catálogo (`matched`/`new`) al
+  comprobar la carpeta.
+- **Nombres de episodio sin actualizar tras comprobar o scrapear**:
+  - «Comprobar cambios» / botón *Refrescar* de la selección ahora, tras emparejar los nuevos,
+    descarga también los datos de episodios de las series tocadas (título, sinopsis, fecha y
+    miniatura de cada episodio) y recalcula el plan.
+  - «Scrapear seleccionados» baja antes los datos de episodios y luego escribe NFO/artwork, de
+    modo que los episodios nuevos se muestran con su nombre.
+  - La ficha se recarga cuando termina el trabajo de scrapeo (antes se reabría a los 5 s fijos,
+    aunque la tarea siguiera en marcha); el paso de episodios respeta los ficheros seleccionados.
+
 ## 3.19.1 — 2026-12-19
 
 ### Correcciones

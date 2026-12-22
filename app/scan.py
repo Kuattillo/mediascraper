@@ -202,7 +202,11 @@ def rescan_folder(folder: str, root_id: int, job=None) -> dict:
                     (st.st_size, st.st_mtime, ahora, ahora, row["id"]))
                 stats["cambiados"] += 1
             else:
-                conn.execute("UPDATE files SET last_seen=? WHERE id=?", (ahora, row["id"]))
+                # vuelve al catálogo si estaba dado por perdido y sigue en su sitio
+                conn.execute(
+                    "UPDATE files SET last_seen=?, status=CASE WHEN status='missing'"
+                    " THEN (CASE WHEN payload IS NOT NULL THEN 'matched' ELSE 'new' END)"
+                    " ELSE status END WHERE id=?", (ahora, row["id"]))
         for r in conn.execute("SELECT id, path FROM files WHERE root_id=?", (root_id,)).fetchall():
             if r["path"].startswith(folder + "/") and r["path"] not in vistos:
                 conn.execute("UPDATE files SET status='missing' WHERE id=?", (r["id"],))

@@ -458,7 +458,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.19.1">
+<link rel="stylesheet" href="/static/v3.css?v=3.20.0">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -622,6 +622,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
           <option value="applied">Aplicados</option>
           <option value="duplicate">Duplicados (ficheros)</option>
           <option value="ignored">Ignorados</option>
+          <option value="missing">Perdidos (borrados del disco)</option>
           <option value="">Todos</option>
         </select>
         <input id="fQuery" placeholder="Buscar…" style="flex:1;min-width:200px">
@@ -2772,7 +2773,17 @@ async function scrapeSelected(){
   if(!await confirmAsk(`Se scrapearán ${EPS.size} episodio(s): NFO, carátulas y tema en su carpeta actual.\\nNo se renombra ni se mueve nada. ¿Continuar?`)) return;
   const d = await post("/api/episodes/scrape", {titles:[...EPS]});
   if(!d.ok){ toast(d.detail); return; }
-  toast("Scrapeo encolado."); const id = CUR.file_id; EPS.clear(); setTimeout(()=>openSheet(id), 5000);
+  toast("Scrapeando episodios…"); const id = CUR.file_id; const jid = d.job && d.job.id; EPS.clear();
+  pollJobs();
+  if(!jid){ setTimeout(()=>openSheet(id), 4000); return; }
+  const t = setInterval(async ()=>{
+    let st; try{ st = await api(`/api/jobs/${jid}`); }catch(e){ return; }
+    if(st.status && st.status !== "running" && st.status !== "queued"){
+      clearInterval(t);
+      toast(st.status === "done" ? "Episodios scrapeados" : (st.message || "Scrapeo terminado"));
+      if(CUR && CUR.file_id === id) openSheet(id);
+    }
+  }, 1500);
 }
 function toggleReidentify(){ const el=$("#reid"); el.style.display = el.style.display==='none'?'block':'none'; }
 async function searchCands(id){
