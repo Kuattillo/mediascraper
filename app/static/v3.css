@@ -385,6 +385,7 @@ body{padding-left:var(--w-side)}
 .side-nav button[data-tab="analysis"]{--tab:#a78bfa}
 .side-nav button[data-tab="stats"]{--tab:#34d399}
 .side-nav button[data-tab="settings"]{--tab:#f472b6}
+.side-nav button[data-tab="creditos"]{--tab:#e879f9}
 .side-foot{padding-top:12px;margin-top:6px;border-top:1px solid var(--border-subtle)}
 .side-foot .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin-bottom:7px}
 .atm-row{display:flex;flex-wrap:wrap;gap:7px}

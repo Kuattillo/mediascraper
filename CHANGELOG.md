@@ -1,5 +1,18 @@
 # Cambios
 
+## 3.22.0 — 2026-12-19
+
+### Novedades
+- **Créditos pasa a tener pestaña propia** en la navegación lateral (justo debajo de Ajustes):
+  misma tarjeta con versión, «Hecho con», datos de terceros y los cuatro accesos de contacto
+  (GitHub, Telegram, correo e incidencias). Ya no está dentro de Ajustes.
+
+### Correcciones
+- **Ajustes sin desborde horizontal**: la rejilla de tarjetas de Ajustes desbordaba en ventanas
+  de menos de ~1600 px (aparecía scroll horizontal y la columna derecha quedaba cortada). Ahora
+  las columnas usan `minmax(0, 1fr)`, los campos se encogen y las filas se envuelven; por debajo
+  de 1100 px pasa a una sola columna. Comprobado sin desborde a 1920, 1600, 1366 y 1280 px.
+
 ## 3.21.0 — 2026-12-19
 
 ### Novedades
