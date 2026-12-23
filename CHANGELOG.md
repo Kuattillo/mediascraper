@@ -1,5 +1,14 @@
 # Cambios
 
+## 3.21.0 — 2026-12-19
+
+### Novedades
+- **Créditos y contacto** (última tarjeta de Ajustes): nombre y versión del programa, quién lo ha
+  hecho y con qué (Hermes Agent · DeepSeek · Pulse Core · FastAPI/SQLite/FFmpeg), datos de
+  terceros (TMDB, TVDB, Fanart.tv, OMDb, OpenSubtitles · Radarr, Sonarr, qBittorrent, Plex,
+  Jellyfin, Emby) y botones de contacto: GitHub del proyecto, Telegram (@Kuatto), correo e
+  incidencias/sugerencias. La versión se rellena sola; los enlaces abren en pestaña nueva.
+
 ## 3.20.0 — 2026-12-19
 
 ### Correcciones
