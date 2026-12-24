@@ -1,5 +1,15 @@
 # Cambios
 
+## 3.23.0 — 2026-12-19
+
+### Novedades
+- **«Refrescar biblioteca» respeta la ubicación seleccionada**: si en Biblioteca hay una
+  ubicación elegida en el selector, el botón escanea, identifica, scrapea episodios y planifica
+  **solo esa ubicación**; con «Todas las ubicaciones» se ejecuta sobre todas, como antes. El
+  aviso de confirmación, el aviso flotante y el texto de ayuda del botón indican sobre qué se
+  va a actuar.
+- El botón «Actualizar esta ubicación» (duplicado de la misma acción) desaparece de la barra.
+
 ## 3.22.0 — 2026-12-19
 
 ### Novedades
