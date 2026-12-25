@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -102,7 +102,12 @@ def _runner(job) -> None:
         job.done = 0
         job.total = 0
         if step == "scan":
-            job.say("escaneando bibliotecas")
+            if root_ids:
+                nombres = [l.get("label") or l.get("path") or str(l["id"])
+                           for l in config.libraries() if l["id"] in root_ids]
+                job.say("escaneando " + (", ".join(nombres) if nombres else "la ubicación elegida"))
+            else:
+                job.say("escaneando todas las bibliotecas")
             scan.scan_all(root_ids=root_ids, job=job)
         elif step == "match":
             job.say("emparejando con los proveedores")
@@ -575,7 +580,10 @@ def _counts() -> dict:
 
 @app.get("/")
 def index():
-    return FileResponse(APP_DIR / "static" / "index.html")
+    """Sin caché y con la versión incrustada: la página detecta cuándo ha quedado vieja."""
+    html = (APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
+    html = html.replace("__APP_VERSION__", config.version())
+    return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
 
 
 def _api_token() -> str:
@@ -1197,7 +1205,7 @@ async def servers_test(request: Request):
 
 @app.get("/api/jobs")
 def jobs_list():
-    return {"items": jobs.list_jobs()}
+    return {"items": jobs.list_jobs(), "version": config.version()}
 
 
 @app.get("/api/jobs/{job_id}")

@@ -1,5 +1,20 @@
 # Cambios
 
+## 3.24.0 — 2026-12-25
+
+### Correcciones
+- **La interfaz vieja se recarga sola tras una actualización**: si la pestaña abierta tiene una
+  versión distinta de la que está corriendo en el servidor, la página lo detecta en su sondeo
+  habitual (cada 2 s) y se recarga. Si hay un campo con foco o un diálogo abierto, en lugar de
+  recargar de golpe muestra un aviso «Hay una versión nueva de la interfaz» con botón
+  *Recargar ahora*. El HTML se sirve con `Cache-Control: no-store` y la versión incrustada, y
+  `/api/jobs` devuelve la versión del servidor. Esto evita que una pestaña antigua siga lanzando
+  acciones con el comportamiento de la versión anterior (p. ej. el viejo «Refrescar biblioteca»
+  que ignoraba la ubicación elegida).
+- **Mensajes de escaneo fieles a lo que se escanea**: durante un escaneo limitado a una
+  ubicación la tarea muestra «escaneando <nombre de la ubicación>» y «recorriendo <etiqueta>»,
+  y en un escaneo completo «escaneando todas las bibliotecas».
+
 ## 3.23.0 — 2026-12-19
 
 ### Novedades

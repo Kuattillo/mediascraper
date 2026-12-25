@@ -475,6 +475,10 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .epx{position:absolute;top:12px;right:14px;z-index:3;cursor:pointer;font-size:20px;line-height:1;
    padding:6px 11px;border-radius:999px;background:color-mix(in srgb,var(--superficie) 80%,transparent);
    border:1px solid var(--borde);color:var(--texto)}
+#verBar{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:130;display:flex;
+  align-items:center;gap:10px;padding:10px 14px;border-radius:12px;font-size:12.5px;
+  background:var(--superficie);border:1px solid var(--acento);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#verBar button{padding:5px 10px;font-size:12px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;
    background:var(--superficie);border:1px solid var(--borde);border-left:3px solid var(--acento);
    border-radius:10px;padding:11px 16px;font-size:13px;box-shadow:var(--sombra-2);
@@ -497,7 +501,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.23.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.24.0">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1396,6 +1400,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 <div class="progress" id="progress"><div class="spin"></div><span id="progressText">trabajando…</span></div>
 
 <script>
+const UI_VERSION = "__APP_VERSION__";
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => (s ?? "").toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3988,10 +3993,26 @@ async function restoreIgnored(key){
 /* ---------------- tareas ---------------- */
 let JOBS = [];
 let __jobsAntes = new Set();
+function avisoVersionUI(nueva){
+  if(window.__recargando) return;
+  const ae = document.activeElement;
+  const editando = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+  const ocupado = document.querySelector(".modal.show, #sheet.on, #personPanel.on");
+  if(!editando && !ocupado){ window.__recargando = true; location.reload(); return; }
+  if(document.getElementById("verBar")) return;
+  const d = document.createElement("div"); d.id = "verBar";
+  const t = document.createElement("span");
+  t.textContent = `Hay una versión nueva de la interfaz (${nueva}).`;   // texto plano, sin HTML
+  d.appendChild(t);
+  const b = document.createElement("button"); b.className = "primary"; b.textContent = "Recargar ahora";
+  b.onclick = ()=>{ window.__recargando = true; location.reload(); };
+  d.appendChild(b); document.body.appendChild(d);
+}
 async function pollJobs(){
   try {
     const d = await api("/api/jobs");
     JOBS = d.items || [];
+    if(d.version && UI_VERSION && d.version !== UI_VERSION) avisoVersionUI(d.version);
   } catch(e){ return; }
   const activos = new Set(JOBS.filter(j => j.status === "running").map(j=>j.id));
   const terminado = [...__jobsAntes].some(id => !activos.has(id));

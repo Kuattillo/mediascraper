@@ -73,7 +73,7 @@ def scan_all(progress=None, root_ids: list[int] | None = None, job=None) -> dict
                 continue
             recorridas[lib["id"]] = 0
             if job:
-                job.say(f"recorriendo {lib['path']}")
+                job.say(f"recorriendo {lib.get('label') or lib['path']}")
             def _anota(dirpath, poster, fanart):
                 arte[dirpath] = (poster, fanart)
 
