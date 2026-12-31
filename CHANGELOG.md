@@ -1,5 +1,20 @@
 # Cambios
 
+## 3.25.0 — 2026-12-25
+
+### Correcciones
+- **«Refrescar biblioteca» con «Todas» respeta el filtro de tipo/audiencia**: al tener
+  seleccionado, por ejemplo, *Películas* (o *Series*, *Infantil*…), el selector «Todas · N
+  ubicaciones» abarca solo esas ubicaciones; antes la tarea se lanzaba sin alcance y recorría
+  todas las bibliotecas, incluidas las de series. Ahora se envía la lista explícita de
+  ubicaciones visibles (`libraries: [...]`), el diálogo, el toast, la etiqueta de la tarea y el
+  tooltip del botón indican exactamente qué conjunto se va a revisar.
+- Los botones globales de la cabecera (*Escanear*, *Identificar*, *Planificar*) llevan ahora
+  texto de ayuda explícito de que actúan sobre todas las bibliotecas, para distinguirlos de
+  «Refrescar biblioteca».
+- El mensaje de la tarea de escaneo dice «escaneando todas las bibliotecas» solo cuando
+  realmente se recorren todas; si es un subconjunto, enumera las etiquetas.
+
 ## 3.24.0 — 2026-12-25
 
 ### Correcciones

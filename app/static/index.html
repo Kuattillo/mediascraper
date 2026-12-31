@@ -501,7 +501,7 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 .lib{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .lib input{flex:1}
 </style>
-<link rel="stylesheet" href="/static/v3.css?v=3.24.0">
+<link rel="stylesheet" href="/static/v3.css?v=3.25.0">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -571,9 +571,9 @@ td.chk input{accent-color:var(--acento);cursor:pointer}
 <header>
   <span id="keyPill" class="pill">TMDB</span>
   <div class="spacer"></div>
-  <button id="btnScan">Escanear</button>
-  <button id="btnMatch">Identificar</button>
-  <button id="btnPlan">Planificar</button>
+  <button id="btnScan" title="Escanea todas las bibliotecas, sin filtros ni selección. Para una ubicación concreta usa «Refrescar biblioteca».">Escanear</button>
+  <button id="btnMatch" title="Identifica los ficheros nuevos o con error en todas las bibliotecas.">Identificar</button>
+  <button id="btnPlan" title="Calcula rutas destino para los ficheros identificados en todas las bibliotecas.">Planificar</button>
   <button id="btnApply" class="primary">Renombrar…</button>
 </header>
 
@@ -2199,6 +2199,7 @@ function fillLibSelect(){
   const total = lista.reduce((n,l)=>n + (l.titulos||0), 0);
   sel.innerHTML = `<option value="0">Todas · ${lista.length} ubicaciones · ${total.toLocaleString("es-ES")} títulos</option>` +
     lista.map(l=>`<option value="${l.id}" ${l.id===cur?"selected":""}>${esc(l.label||l.path)} · ${(l.titulos||0).toLocaleString("es-ES")} títulos</option>`).join("");
+  if(typeof syncBtnLibAll === "function") syncBtnLibAll();
 }
 
 /* ---------------- biblioteca ---------------- */
@@ -2586,21 +2587,49 @@ $("#btnSaveArr").onclick = guardarArr;
 function syncBtnLibAll(){
   const sel = $("#libSel"), btn = $("#btnLibAll"); if(!sel || !btn) return;
   const id = +sel.value, nombre = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
+  const vis = typeof libreriasVisibles === "function" ? libreriasVisibles() : [];
+  const filtro = [LIB.kind === "movie" ? "Películas" : LIB.kind === "series" ? "Series" :
+                  LIB.kind === "music" ? "Música" : "",
+                  LIB.audience === "kids" ? "infantil" : LIB.audience === "adult" ? "adulto" : ""]
+                 .filter(Boolean).join(" · ");
   btn.title = id
-    ? `Busca contenido nuevo en la ubicación seleccionada (${nombre}), lo identifica y scrapea lo que falte. Ignora los filtros de búsqueda de arriba.`
-    : "Busca contenido nuevo en todas las bibliotecas (películas y series), lo identifica y scrapea lo que falte. Ignora los filtros de arriba.";
+    ? `Busca contenido nuevo en la ubicación seleccionada (${nombre}), lo identifica y scrapea lo que falte. Ignora el texto de búsqueda y los filtros de arriba.`
+    : filtro
+      ? `Busca contenido nuevo en las ${vis.length} ubicaciones visibles (${filtro}), las identifica y scrapea lo que falte.`
+      : `Busca contenido nuevo en todas las bibliotecas (${vis.length} ubicaciones), las identifica y scrapea lo que falte. Ignora el texto de búsqueda y los filtros de arriba.`;
 }
 $("#btnLibAll").onclick = async ()=>{
   const sel = $("#libSel");
   const id = +sel.value, nombre = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "";
-  const donde = id ? `la ubicación <b>${esc(nombre)}</b>`
-                   : "<b>todas</b> las bibliotecas (películas y series)";
+  const vis = libreriasVisibles();
+  if(!vis.length){ toast("No hay ubicaciones visibles que refrescar.", "err"); return; }
+  const filtro = [LIB.kind === "movie" ? "Películas" : LIB.kind === "series" ? "Series" :
+                  LIB.kind === "music" ? "Música" : "",
+                  LIB.audience === "kids" ? "infantil" : LIB.audience === "adult" ? "adulto" : ""]
+                 .filter(Boolean).join(" · ");
+  const body = {steps:["scan","match","episodes","plan"]};
+  let donde, label, hecho;
+  if(id){
+    donde = `la ubicación <b>${esc(nombre)}</b>`;
+    body.library = id;
+    label = `refrescar «${nombre}»`;
+    hecho = `Refrescando «${nombre}»…`;
+  } else if(filtro){
+    donde = `las <b>${vis.length}</b> ubicaciones visibles (${esc(filtro)})`;
+    body.libraries = vis.map(l => l.id);
+    label = `refrescar · ${filtro}`;
+    hecho = `Refrescando las ubicaciones de ${filtro}…`;
+  } else {
+    donde = `<b>todas</b> las bibliotecas (${vis.length} ubicaciones)`;
+    body.libraries = vis.map(l => l.id);
+    label = "refrescar todas las bibliotecas";
+    hecho = "Refrescando todas las bibliotecas…";
+  }
   if(!await confirmAsk(`Se buscará contenido nuevo en ${donde}, se identificará y se scrapeará lo que falte.<br><br>Puede tardar. ¿Continuar?`,
       {title:"Refrescar biblioteca", ok:"Empezar"})) return;
-  const body = {steps:["scan","match","episodes","plan"], label: id ? `refrescar «${nombre}»` : "refrescar biblioteca"};
-  if(id) body.library = id;
+  body.label = label;
   const d = await post("/api/run", body);
-  toast(d.ok ? (id ? `Refrescando «${nombre}»…` : "Refrescando todas las bibliotecas…") : (d.detail || "no se pudo lanzar"), d.ok?"":"err");
+  toast(d.ok ? hecho : (d.detail || "no se pudo lanzar"), d.ok?"":"err");
   pollJobs(); refreshStatus();
 };
 

@@ -103,9 +103,13 @@ def _runner(job) -> None:
         job.total = 0
         if step == "scan":
             if root_ids:
-                nombres = [l.get("label") or l.get("path") or str(l["id"])
-                           for l in config.libraries() if l["id"] in root_ids]
-                job.say("escaneando " + (", ".join(nombres) if nombres else "la ubicación elegida"))
+                todos = {l["id"] for l in config.libraries()}
+                if set(root_ids) >= todos:
+                    job.say("escaneando todas las bibliotecas")
+                else:
+                    nombres = [l.get("label") or l.get("path") or str(l["id"])
+                               for l in config.libraries() if l["id"] in root_ids]
+                    job.say("escaneando " + (", ".join(nombres) if nombres else "la ubicación elegida"))
             else:
                 job.say("escaneando todas las bibliotecas")
             scan.scan_all(root_ids=root_ids, job=job)
